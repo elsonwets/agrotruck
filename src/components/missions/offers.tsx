@@ -12,6 +12,7 @@ import { VehicleIcon } from "~/components/vehicle-icon";
 import { useCachedQuery } from "~/lib/cached-query";
 import { cn } from "~/lib/cn";
 import { ThreadDetails } from "~/components/messages/thread-view";
+import { PayoutLine } from "~/components/trucks/market-parts";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { isOnline } from "~/lib/outbox-client";
@@ -153,6 +154,7 @@ export function OfferForm({ mission }: { mission: MissionView }) {
         <Field id="offer-price" label={t.offers.price}>
           <Input id="offer-price" type="number" inputMode="numeric" min="1" step="1" placeholder={t.offers.pricePlaceholder} value={price} onChange={(event) => setPrice(event.target.value)} required />
         </Field>
+        <PayoutLine activity="transport" price={Number(price) || null} className="sm:col-span-2 sm:order-last" />
         <Field id="offer-truck" label={t.offers.truck}>
           <Select id="offer-truck" value={selectedTruck} onChange={(event) => setTruckId(event.target.value)}>
             <option value="">{t.offers.anyTruck}</option>

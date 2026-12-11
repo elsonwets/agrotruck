@@ -69,8 +69,9 @@ export async function view(ctx: QueryCtx, mission: Doc<"missions">, viewer: Doc<
   return {
     ...mission,
     createdAt: mission._creationTime,
-    producer: contact(producer, isAssigned || isOwner || isAdmin),
-    transporter: contact(transporter, isOwner || isAssigned || isAdmin),
+    // Numéros masqués : client et transporteur échangent par la messagerie interne ; seul l'admin les voit.
+    producer: contact(producer, isAdmin),
+    transporter: contact(transporter, isAdmin),
     truck: isOwner || isAssigned || isAdmin ? await truckSummary(ctx, mission.truckId) : null,
     myOffer: myOffer ? { _id: myOffer._id, price: myOffer.price, truckId: myOffer.truckId, message: myOffer.message, status: myOffer.status } : null,
     pendingOffers,

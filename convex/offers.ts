@@ -71,7 +71,7 @@ export const forMission = query({
         status: offer.status,
         updatedAt: offer.updatedAt,
         transporterId: offer.transporterId,
-        transporter: transporter && !transporter.disabled ? contact(transporter, true) : null,
+        transporter: transporter && !transporter.disabled ? contact(transporter, user.role === "admin") : null, // numéro réservé à l'admin
         truck: await truckSummary(ctx, offer.truckId),
       };
     }))).filter((offer) => offer.transporter);

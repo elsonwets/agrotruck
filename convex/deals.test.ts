@@ -208,7 +208,7 @@ describe("location / vente : proposition de prix", () => {
     await t.mutation(api.deals.answerOffer, { token: owner, requestId: summary._id, accept: true });
     await expect(t.mutation(api.deals.answerOffer, { token: owner, requestId: summary._id, accept: false })).rejects.toThrow(/offer_closed/);
     // 5 jours (10 au 14 janvier) au prix haut de la fourchette.
-    expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: summary._id })).toMatchObject({ offerStatus: "accepted", agreedPrice: 200_000 });
+    expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: summary._id })).toMatchObject({ offerStatus: "accepted", agreedPrice: 200_000, commission: 14_000 }); // tracteur loué : 7 %
     expect((await t.query(api.deals.mine, { token: client }))[0].offer).toEqual({ min: 35_000, max: 40_000, status: "accepted" });
   });
 

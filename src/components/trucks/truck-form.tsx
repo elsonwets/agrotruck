@@ -13,7 +13,8 @@ import { errorMessage } from "~/lib/errors";
 import { useT } from "~/lib/i18n";
 import { useToken } from "~/lib/session";
 import { AVAILABILITIES, LISTING_MODES, type Availability, type ListingMode, type VehicleCategory } from "~/shared/domain";
-import { CONDITIONS, isMarketplace, meterUnit, MIN_MARKETPLACE_PHOTOS, missingForMarketplace, PHOTO_GUIDES, type Condition } from "~/shared/marketplace";
+import { PayoutLine } from "./market-parts";
+import { commissionActivity, CONDITIONS, isMarketplace, meterUnit, MIN_MARKETPLACE_PHOTOS, missingForMarketplace, PHOTO_GUIDES, type Condition } from "~/shared/marketplace";
 import { zones, type Zone } from "~/shared/zones";
 
 export type OwnedTruck = FunctionReturnType<typeof api.trucks.mine>[number];
@@ -225,6 +226,8 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
               {t.market.negotiableField}
             </label>
           </div>}
+      {/* Prix demandé − commission AgroTrucks = ce que reçoit le propriétaire (location : par jour). */}
+      <PayoutLine activity={commissionActivity(mode === "sale" ? "sale" : "rental", category)} price={toNumber(mode === "sale" ? form.salePrice : form.priceDay)} />
     </Card>}
 
     {!marketplace && photoCard}

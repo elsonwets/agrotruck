@@ -14,7 +14,7 @@ import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
-import { DEAL_STATUSES, nextDealStatuses, type DealStatus } from "~/shared/marketplace";
+import { commissionActivity, commissionAmount, DEAL_STATUSES, nextDealStatuses, ratePercent, type DealStatus } from "~/shared/marketplace";
 import { zoneLabels } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/admin/deals/")({
@@ -64,7 +64,17 @@ function DealCard({ deal }: { deal: Deal }) {
   const t = useT();
   const token = useToken();
   const update = useMutation(api.deals.adminUpdate);
-  const [form, setForm] = useState({ notes: deal.notes, agreedPrice: deal.agreedPrice?.toString() ?? "", commission: deal.commission?.toString() ?? "" });
+  // Commission pré-calculée selon la grille (location / vente, camion / engin) ; l'admin peut la modifier.
+  const activity = commissionActivity(deal.kind, deal.truckCategory);
+  const suggest = (agreed: string) => commissionAmount(activity, agreed.trim() ? Number(agreed.replace(/\s/g, "")) : null);
+  const [form, setForm] = useState({
+    notes: deal.notes,
+    agreedPrice: deal.agreedPrice?.toString() ?? "",
+    commission: (deal.commission ?? suggest(deal.agreedPrice?.toString() ?? ""))?.toString() ?? "",
+  });
+  const [commissionEdited, setCommissionEdited] = useState(deal.commission !== undefined);
+  const suggested = suggest(form.agreedPrice);
+  const rate = t.pricing.rate(ratePercent(activity));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const truck = deal.truck;
@@ -121,8 +131,18 @@ function DealCard({ deal }: { deal: Deal }) {
     </p>}
 
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-      <Field id={`agreed-${deal._id}`} label={t.market.agreedPrice}><Input id={`agreed-${deal._id}`} type="number" inputMode="numeric" min="0" value={form.agreedPrice} onChange={(event) => setForm({ ...form, agreedPrice: event.target.value })} /></Field>
-      <Field id={`commission-${deal._id}`} label={t.market.commission}><Input id={`commission-${deal._id}`} type="number" inputMode="numeric" min="0" value={form.commission} onChange={(event) => setForm({ ...form, commission: event.target.value })} /></Field>
+      <Field id={`agreed-${deal._id}`} label={t.market.agreedPrice}><Input id={`agreed-${deal._id}`} type="number" inputMode="numeric" min="0" value={form.agreedPrice} onChange={(event) => setForm({
+        ...form, agreedPrice: event.target.value,
+        // Tant que l'admin n'a pas saisi sa propre commission, elle suit le prix convenu.
+        ...(commissionEdited ? {} : { commission: suggest(event.target.value)?.toString() ?? "" }),
+      })} /></Field>
+      <Field id={`commission-${deal._id}`} label={t.market.commission}><Input id={`commission-${deal._id}`} type="number" inputMode="numeric" min="0" value={form.commission} onChange={(event) => { setCommissionEdited(true); setForm({ ...form, commission: event.target.value }); }} />
+        {suggested !== null && <p className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+          {t.market.autoCommission(t.common.price(suggested), rate)}
+          {form.commission !== String(suggested) && <button type="button" className="font-semibold text-brand-700 underline"
+            onClick={() => { setCommissionEdited(false); setForm({ ...form, commission: String(suggested) }); }}>{t.market.applyCommission}</button>}
+        </p>}
+      </Field>
       <Field id={`notes-${deal._id}`} label={t.market.notes} className="sm:col-span-2"><Textarea id={`notes-${deal._id}`} rows={2} placeholder={t.market.notesPlaceholder} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></Field>
     </div>
     {message && <div className="mt-3"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}

@@ -6,7 +6,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ThreadDetails } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
-import { ConditionBadge, dealTone, mainPrice } from "~/components/trucks/market-parts";
+import { ConditionBadge, dealTone, mainPrice, PayoutLine } from "~/components/trucks/market-parts";
 import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
 import { FormMessage } from "~/components/ui/form";
@@ -15,7 +15,7 @@ import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
-import { isOpenDeal } from "~/shared/marketplace";
+import { commissionActivity, isOpenDeal } from "~/shared/marketplace";
 import { zoneLabels } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/owner/")({
@@ -79,6 +79,8 @@ function OwnerHome() {
                 <span className="font-semibold">{mine.length ? t.market.requests(mine.length) : t.market.noRequests}</span>
                 {mine.slice(0, 6).map((request) => <Badge key={request._id} tone={dealTone[request.status]}>{t.market.status[request.status]}</Badge>)}
               </p>
+              {truck.listingMode !== "transport" && <PayoutLine className="mt-2" activity={commissionActivity(truck.listingMode, truck.category)}
+                price={truck.listingMode === "sale" ? truck.salePrice : truck.priceDay} />}
               {truck.missing.length > 0 && <p className="mt-2 text-sm text-harvest-700"><strong>{t.market.completeTitle}</strong> — {t.market.completeText(truck.missing.map((item) => t.market.missing[item]).join(", "))}</p>}
             </div>
             <div className="flex flex-wrap gap-2 sm:flex-col">

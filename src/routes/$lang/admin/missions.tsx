@@ -15,6 +15,7 @@ import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { MISSION_STATUSES, PRODUCT_TYPES, type MissionStatus, type ProductType } from "~/shared/domain";
 import { filterMissions, toCsv, type MissionFilters } from "~/shared/missions";
+import { commissionAmount, ratePercent } from "~/shared/marketplace";
 import { zoneLabels, zones, type Zone } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/admin/missions")({
@@ -122,6 +123,9 @@ function AdminMissionRow({ mission, transporters, onDone }: { mission: AdminMiss
       {mission.transporter && <> · {t.producer.transporter} : <span className="font-semibold">{mission.transporter.name}</span> {mission.transporter.phone}</>}
       <span className="text-muted"> · {t.common.date(mission.createdAt)} · {missionQuantity(mission, t)}</span>
     </p>
+    {mission.agreedPrice && mission.status !== "cancelled" ? <p className="w-full text-sm font-semibold text-brand-800">
+      {t.admin.missionCommission(t.common.price(commissionAmount("transport", mission.agreedPrice) ?? 0), t.pricing.rate(ratePercent("transport")))}
+    </p> : null}
     {mission.status === "pending" && <div data-print-hidden className="flex w-full flex-wrap items-center gap-2">
       {mission.candidateIds?.length === 0 && <p className="w-full text-sm font-semibold text-[#a3201b]">{t.admin.noCandidate}</p>}
       <Select aria-label={t.admin.chooseTransporter} className="min-h-10 w-full sm:w-72" value={choice} onChange={(event) => setChoice(event.target.value)}>

@@ -102,6 +102,8 @@ function Contract() {
         {deal.offerMin !== undefined && deal.offerMax !== undefined && deal.offerStatus === "accepted"
           && row(t.owner.offerTitle, `${t.owner.offerRange(t.common.price(deal.offerMin), t.common.price(deal.offerMax))} ${t.owner.offerUnit[kind]} — ${t.client.offerStatus.accepted}`)}
         {row(c.agreedPrice, deal.agreedPrice !== undefined ? t.common.price(deal.agreedPrice) : null)}
+        {row(t.market.commission.replace(/\s*\(FCFA\)$/, ""), deal.commission !== undefined ? t.common.price(deal.commission) : null)}
+        {row(c.netToOwner, deal.agreedPrice !== undefined && deal.commission !== undefined ? t.common.price(deal.agreedPrice - deal.commission) : null)}
         {kind === "rental" && row(c.deposit, null)}
         {row(c.paymentTerms, null)}
       </tbody></table>

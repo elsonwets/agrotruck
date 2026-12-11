@@ -9,6 +9,7 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { missionStats } from "~/shared/missions";
+import { commissionTotals, ratePercent } from "~/shared/marketplace";
 
 export const Route = createFileRoute("/$lang/admin/")({
   head: ({ params }) => privateHead(params.lang),
@@ -23,11 +24,12 @@ function Dashboard() {
   const t = useT();
   const token = useToken();
   const missions = useQuery(api.missions.adminList, { token });
-  const deals = useQuery(api.deals.adminList, { token, status: "new" });
+  const deals = useQuery(api.deals.adminList, { token });
   const [month, setMonth] = useState(currentMonth);
   const stats = missionStats(missions ?? [], month);
   const waiting = missions?.filter((mission) => mission.candidateIds !== undefined) ?? [];
   const orphans = waiting.filter((mission) => mission.candidateIds?.length === 0).length;
+  const commissions = commissionTotals(missions ?? [], (deals?.items ?? []).map((deal) => ({ ...deal, createdAt: deal._creationTime })), month);
   const maxRoute = Math.max(1, ...stats.topRoutes.map((route) => route.count));
 
   const tiles = [
@@ -56,6 +58,16 @@ function Dashboard() {
       className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-harvest-300 bg-harvest-100 p-4 font-semibold">
       <span>{t.admin.waiting(waiting.length, orphans)}</span><span className="text-brand-800">{t.admin.assignCta} →</span>
     </Link>}
+
+    <div className="mt-3 grid grid-cols-2 gap-3">
+      {([[t.admin.commissionsEstimated, commissions.estimated], [t.admin.commissionsConcluded, commissions.concluded]] as const).map(([label, value]) => (
+        <Card key={label} className="p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
+          <p className="mt-2 text-2xl font-bold text-brand-800 sm:text-3xl">{missions === undefined || deals === undefined ? "…" : t.common.price(value)}</p>
+        </Card>
+      ))}
+      <p className="col-span-2 text-xs text-muted">{t.admin.commissionsHint(t.pricing.rate(ratePercent("transport")))}</p>
+    </div>
 
     {deals && deals.counts.new > 0 && <Link to="/$lang/admin/deals" params={{ lang }} search={{ status: "new" }}
       className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50 p-4 font-semibold">

@@ -29,7 +29,7 @@ async function setup(t: T) {
 }
 
 describe("offers", () => {
-  it("lets matching transporters offer a price, and hides the producer's phone until an offer is chosen", async () => {
+  it("lets matching transporters offer a price, and never shows phone numbers between client and transporter", async () => {
     const t = convexTest(schema, modules);
     const { producer, good, other, wrongType, missionId } = await setup(t);
 
@@ -47,7 +47,7 @@ describe("offers", () => {
 
     const offers = await t.query(api.offers.forMission, { token: producer, missionId });
     expect(offers.map((offer) => offer.price)).toEqual([150_000, 160_000]);
-    expect(offers[1].transporter).toEqual({ name: "Transportes A", phone: "+245955000701" });
+    expect(offers[1].transporter).toEqual({ name: "Transportes A" }); // numéro masqué : messagerie interne
     expect((await t.query(api.missions.mine, { token: producer }))[0].pendingOffers).toBe(2);
     await expect(t.query(api.offers.forMission, { token: good, missionId })).rejects.toThrow();
   });
@@ -61,10 +61,10 @@ describe("offers", () => {
     await expect(t.mutation(api.offers.choose, { token: good, offerId: chosenId })).rejects.toThrow();
     const chosen = await t.mutation(api.offers.choose, { token: producer, offerId: chosenId });
     expect(chosen).toMatchObject({ status: "assigned", agreedPrice: 160_000 });
-    expect(chosen.transporter).toEqual({ name: "Transportes A", phone: "+245955000701" });
+    expect(chosen.transporter).toEqual({ name: "Transportes A" });
 
     const seenByWinner = await t.query(api.missions.get, { token: good, missionId });
-    expect(seenByWinner?.producer?.phone).toBe("+245955000700");
+    expect(seenByWinner?.producer).toEqual({ name: "producer +245955000700" }); // nom seulement, jamais le numéro
     expect(seenByWinner?.myOffer?.status).toBe("accepted");
     const seenByLoser = await t.query(api.missions.get, { token: other, missionId });
     expect(seenByLoser?.myOffer?.status).toBe("declined");
@@ -138,8 +138,13 @@ describe("missions", () => {
     const missionId = await t.mutation(api.missions.create, { token: producer, ...missionInput });
     const [listed] = await t.query(api.missions.adminList, { token: admin.token });
     expect(listed.candidateIds).toEqual([transporterId]);
+    expect(listed.producer?.phone).toBe("+245955000730"); // seul l'admin voit les numéros
     await expect(t.mutation(api.missions.act, { token: admin.token, missionId, action: "assign", transporterId: producerId })).rejects.toThrow(/transporter_required/);
     const assigned = await t.mutation(api.missions.act, { token: admin.token, missionId, action: "assign", transporterId });
     expect(assigned.transporterId).toBe(transporterId);
+    expect(assigned.transporter?.phone).toBe("+245955000731");
+    const seenByProducer = await t.query(api.missions.get, { token: producer, missionId });
+    expect(seenByProducer?.transporter).not.toHaveProperty("phone");
+    expect(seenByProducer?.producer).not.toHaveProperty("phone");
   });
 });

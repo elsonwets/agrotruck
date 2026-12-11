@@ -3,7 +3,7 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "../src/shared/domain";
 import {
-  canMoveDeal, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
+  canMoveDeal, commissionActivity, commissionAmount, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
 } from "../src/shared/marketplace";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
@@ -238,10 +238,15 @@ export const answerOffer = mutation({
     if (request.offerStatus !== "pending" || request.offerMax === undefined || !isOpenDeal(request.status)) throw new ConvexError({ code: "offer_closed" });
     const now = Date.now();
     const days = request.kind === "rental" ? rentalDays(request.startDate, request.endDate) ?? 1 : 1;
+    const agreedPrice = request.offerMax * days;
     await ctx.db.patch("dealRequests", requestId, {
       offerStatus: accept ? "accepted" : "refused",
       offerAnsweredAt: now,
-      ...(accept && request.agreedPrice === undefined ? { agreedPrice: request.offerMax * days } : {}),
+      // Prix convenu et commission pré-calculée (grille AgroTrucks), modifiables ensuite par l'admin.
+      ...(accept && request.agreedPrice === undefined ? {
+        agreedPrice,
+        ...(request.commission === undefined ? { commission: commissionAmount(commissionActivity(request.kind, request.truckCategory), agreedPrice) ?? undefined } : {}),
+      } : {}),
       updatedAt: now,
     });
     await dealEvent(ctx, request, accept ? "offer_accepted" : "offer_refused", { kind: request.kind, min: request.offerMin, max: request.offerMax });

@@ -4,7 +4,7 @@ import type { Dict } from "~/i18n";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 import type { ListingMode } from "~/shared/domain";
-import type { Condition, DealStatus } from "~/shared/marketplace";
+import { ownerPayout, ratePercent, type CommissionActivity, type Condition, type DealStatus } from "~/shared/marketplace";
 
 export const dealTone: Record<DealStatus, "harvest" | "brand" | "success" | "danger" | "neutral"> = {
   new: "harvest", contacted: "brand", contract_ready: "brand", closed: "success", cancelled: "neutral",
@@ -71,5 +71,16 @@ export function MarketplaceSteps() {
         </li>
       ))}
     </ol>
+  </div>;
+}
+
+// Côté propriétaire / transporteur : prix demandé − commission AgroTrucks = ce qu'il reçoit (grille partagée).
+export function PayoutLine({ activity, price, className }: { activity: CommissionActivity; price: number | null | undefined; className?: string }) {
+  const t = useT();
+  const split = ownerPayout(activity, price);
+  if (!split || !price) return null;
+  return <div className={cn("rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-900", className)}>
+    <p className="font-semibold">{t.market.payout(t.common.price(price), t.pricing.rate(ratePercent(activity)), t.common.price(split.commission), t.common.price(split.net))}</p>
+    <p className="text-xs text-brand-800">{t.market.payoutHint}</p>
   </div>;
 }
