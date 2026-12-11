@@ -49,7 +49,7 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
     setError(null);
     try {
       const result = await create({
-        truckId, ...input, clientZone: (value("clientZone") || undefined) as Zone | undefined, message: form.message,
+        truckId, clientName: input.clientName, clientPhone: input.clientPhone, startDate: input.startDate, endDate: input.endDate, clientZone: (value("clientZone") || undefined) as Zone | undefined, message: form.message,
         offerMin: offer.min, offerMax: offer.max,
         token: token ?? undefined, website: form.website || undefined,
       });
