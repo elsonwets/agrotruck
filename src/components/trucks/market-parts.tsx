@@ -48,7 +48,7 @@ const conditionTone: Record<Condition, "success" | "brand" | "harvest" | "danger
 export function ConditionBadge({ condition, className }: { condition: Condition | null; className?: string }) {
   const t = useT();
   if (!condition) return null;
-  return <Badge tone={conditionTone[condition]} className={className}>{t.market.conditionLabel} : {t.market.conditions[condition]}</Badge>;
+  return <Badge tone={conditionTone[condition]} className={className}>{t.market.conditionBadge(t.market.conditions[condition])}</Badge>;
 }
 
 // Bandeau « Location / vente encadrée par AgroTrucks · contrat ».

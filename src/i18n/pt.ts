@@ -620,6 +620,7 @@ export const pt: Dict = {
     badge: "Aluguer / venda com a AgroTrucks · contrato",
     badgeShort: "Via AgroTrucks",
     conditionLabel: "Estado",
+    conditionBadge: (value: string) => `Estado: ${value}`,
     conditions: { excellent: "Excelente", good: "Bom", fair: "Razoável", needs_repair: "Precisa de reparações" },
     conditionHints: {
       excellent: "Como nova, sem defeitos",

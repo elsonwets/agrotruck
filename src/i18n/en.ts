@@ -620,6 +620,7 @@ export const en: Dict = {
     badge: "Rental / sale handled by AgroTrucks · contract",
     badgeShort: "Via AgroTrucks",
     conditionLabel: "Condition",
+    conditionBadge: (value: string) => `Condition: ${value}`,
     conditions: { excellent: "Excellent", good: "Good", fair: "Fair", needs_repair: "Needs repairs" },
     conditionHints: {
       excellent: "Like new, no defects",

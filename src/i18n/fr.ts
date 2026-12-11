@@ -621,6 +621,7 @@ export const fr = {
     badge: "Location / vente encadrée par AgroTrucks · contrat",
     badgeShort: "Via AgroTrucks",
     conditionLabel: "État",
+    conditionBadge: (value: string) => `État : ${value}`,
     conditions: { excellent: "Excellent", good: "Bon", fair: "Correct", needs_repair: "Réparations à prévoir" },
     conditionHints: {
       excellent: "Comme neuf, aucun défaut",
