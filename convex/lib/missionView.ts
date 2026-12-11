@@ -20,6 +20,7 @@ export function profileOf(user: Doc<"users">) {
 
 // La mission est-elle proposée à ce transporteur (bon type de véhicule + bonne région, mission en attente) ?
 export async function isOfferedTo(ctx: QueryCtx, mission: Doc<"missions">, user: Doc<"users">): Promise<boolean> {
+  if (mission.producerId === user._id) return false;
   return matchesTransporter(mission, profileOf(user), await truckCategories(ctx, user._id));
 }
 

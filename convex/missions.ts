@@ -78,7 +78,8 @@ export const available = query({
     const user = await requireUser(ctx, token, ["transporter"]);
     const categories = await truckCategories(ctx, user._id);
     const pending = await ctx.db.query("missions").withIndex("by_status", (q) => q.eq("status", "pending")).order("desc").take(300);
-    const offered = pending.filter((mission) => matchesTransporter(mission, profileOf(user), categories));
+    // Un compte client et transporteur ne voit pas ses propres missions parmi les missions disponibles.
+    const offered = pending.filter((mission) => mission.producerId !== user._id && matchesTransporter(mission, profileOf(user), categories));
     return Promise.all(offered.map((mission) => view(ctx, mission, user)));
   },
 });

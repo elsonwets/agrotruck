@@ -64,6 +64,7 @@ describe("profils", () => {
     const missionId = await t.mutation(api.missions.create, { token, ...missionInput });
     expect(await t.query(api.missions.mine, { token })).toHaveLength(1);
     await expect(t.mutation(api.offers.send, { token, missionId, price: 50_000 })).rejects.toThrow(/not_offered/);
+    expect(await t.query(api.missions.available, { token })).toEqual([]); // pas ses propres missions
   });
 
   it("keeps the rental listing's mode tied to the owner profile on update", async () => {
