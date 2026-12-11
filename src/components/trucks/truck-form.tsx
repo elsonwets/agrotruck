@@ -23,13 +23,16 @@ const MAX_PHOTOS = 6;
 const numberText = (value: number | undefined) => (value === undefined ? "" : String(value));
 const toNumber = (value: string) => (value.trim() ? Number(value.replace(/[\s.]/g, "").replace(",", ".")) : undefined);
 
-export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () => void }) {
+// `modes` : types d'offre du profil (Transporteur : transport ; Propriétaire : location et vente).
+export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones = [] }: {
+  truck?: OwnedTruck; onSaved: () => void; modes?: readonly ListingMode[]; defaultZones?: Zone[];
+}) {
   const t = useT();
   const token = useToken();
   const create = useMutation(api.trucks.create);
   const update = useMutation(api.trucks.update);
   const uploadUrl = useMutation(api.trucks.generateUploadUrl);
-  const [mode, setMode] = useState<ListingMode>(truck?.listingMode ?? "transport");
+  const [mode, setMode] = useState<ListingMode>(truck?.listingMode ?? modes[0] ?? "transport");
   const [form, setForm] = useState({
     name: truck?.name ?? "", brand: truck?.brand ?? "", model: truck?.model ?? "", plate: truck?.plate ?? "",
     availability: truck?.availability ?? "available",
@@ -41,7 +44,7 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
   const [category, setCategory] = useState<VehicleCategory | undefined>(truck?.category);
   const [condition, setCondition] = useState<Condition | undefined>(truck?.condition);
   const [negotiable, setNegotiable] = useState(truck?.negotiable ?? false);
-  const [serviceZones, setServiceZones] = useState<Zone[]>(truck?.serviceZones ?? []);
+  const [serviceZones, setServiceZones] = useState<Zone[]>(truck?.serviceZones ?? defaultZones);
   const [photos, setPhotos] = useState<Photo[]>(truck ? truck.photoIds.map((id, index) => ({ id, url: truck.photoUrls[index] ?? "" })) : []);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
       priceWeek: mode === "rental" ? toNumber(form.priceWeek) : undefined,
       priceMonth: mode === "rental" ? toNumber(form.priceMonth) : undefined,
       salePrice: mode === "sale" ? toNumber(form.salePrice) : undefined,
-      negotiable: mode === "sale" ? negotiable : undefined,
+      negotiable: marketplace ? negotiable : undefined,
     };
     // Même contrôle que le serveur, pour un message immédiat.
     const [missing] = missingForMarketplace(fields);
@@ -132,11 +135,11 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
   </Card>;
 
   return <form onSubmit={submit} className="grid gap-6">
-    <Card className="p-5 sm:p-6">
+    {modes.length > 1 && <Card className="p-5 sm:p-6">
       <fieldset>
         <legend className="text-sm font-semibold">{t.market.modeTitle}</legend>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-          {LISTING_MODES.map((value) => (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {modes.map((value) => (
             <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
               className={cn("rounded-xl border p-4 text-left", mode === value ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white hover:border-brand-200")}>
               <span className="block font-semibold">{t.modes[value]}</span>
@@ -146,7 +149,7 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
         </div>
       </fieldset>
       {marketplace && <p className="mt-4 flex gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900"><ShieldCheck className="size-5 shrink-0 text-brand-700" aria-hidden="true" />{t.market.privacyNote}</p>}
-    </Card>
+    </Card>}
 
     <Card className="p-5 sm:p-6"><CategoryPicker value={category} onChange={setCategory} /></Card>
 
@@ -207,11 +210,15 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
     {marketplace && <Card className="grid gap-4 p-5 sm:p-6">
       <p className="text-sm font-semibold">{t.market.priceTitle}</p>
       {mode === "rental"
-        ? <div className="grid gap-4 sm:grid-cols-3">
+        ? <><div className="grid gap-4 sm:grid-cols-3">
             <Field id="truck-price-day" label={t.market.priceDay}><Input id="truck-price-day" type="number" inputMode="numeric" min="0" step="500" value={form.priceDay} onChange={set("priceDay")} required /></Field>
             <Field id="truck-price-week" label={`${t.market.priceWeek} (${t.common.optional})`}><Input id="truck-price-week" type="number" inputMode="numeric" min="0" step="500" value={form.priceWeek} onChange={set("priceWeek")} /></Field>
             <Field id="truck-price-month" label={`${t.market.priceMonth} (${t.common.optional})`}><Input id="truck-price-month" type="number" inputMode="numeric" min="0" step="500" value={form.priceMonth} onChange={set("priceMonth")} /></Field>
           </div>
+          <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-white px-4 text-sm font-semibold">
+            <input type="checkbox" className="size-5 accent-[var(--color-brand-800)]" checked={negotiable} onChange={(event) => setNegotiable(event.target.checked)} />
+            {t.market.negotiableRentalField}
+          </label></>
         : <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
             <Field id="truck-sale-price" label={t.market.salePrice}><Input id="truck-sale-price" type="number" inputMode="numeric" min="0" step="1000" value={form.salePrice} onChange={set("salePrice")} required /></Field>
             <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-white px-4 text-sm font-semibold">

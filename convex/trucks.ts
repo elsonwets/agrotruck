@@ -1,7 +1,7 @@
 import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { requireUser } from "./lib/session";
+import { hasProfile, requireUser } from "./lib/session";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
 import { vAvailability, vCategory, vCondition, vListingMode, vZone } from "./lib/validators";
 import { isMarketplace, missingForMarketplace } from "../src/shared/marketplace";
@@ -77,7 +77,7 @@ function clean(input: ObjectType<typeof truckFields>) {
     priceWeek: price(input.priceWeek),
     priceMonth: price(input.priceMonth),
     salePrice: price(input.salePrice),
-    negotiable: input.negotiable ?? undefined,
+    negotiable: marketplace ? input.negotiable ?? false : undefined,
   };
   const missing = missingForMarketplace(fields);
   if (missing.length) throw new ConvexError({ code: `incomplete_${missing[0]}`, missing });
@@ -204,11 +204,15 @@ export const sitemap = query({
 
 // --- Espace transporteur ---
 
+// Le profil Transporteur gère les véhicules de transport, le profil Propriétaire les annonces de location / vente.
+const profileForMode = (mode: Doc<"trucks">["listingMode"]) => (isMarketplace(mode) ? "owner" as const : "transporter" as const);
+
 export const mine = query({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    const user = await requireUser(ctx, token, ["transporter"]);
-    const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
+  args: { token: v.string(), scope: v.optional(v.union(v.literal("transport"), v.literal("marketplace"))) },
+  handler: async (ctx, { token, scope = "transport" }) => {
+    const user = await requireUser(ctx, token, [scope === "transport" ? "transporter" : "owner"]);
+    const all = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
+    const trucks = all.filter((truck) => isMarketplace(truck.listingMode) === (scope === "marketplace"));
     return Promise.all(trucks.map(async (truck) => ({ ...truck, photoUrls: await photoUrls(ctx, truck.photoIds), missing: missingForMarketplace(truck) })));
   },
 });
@@ -216,28 +220,31 @@ export const mine = query({
 export const generateUploadUrl = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token, ["transporter"]);
+    await requireUser(ctx, token, ["transporter", "owner"]);
     return ctx.storage.generateUploadUrl();
   },
 });
 
-async function ownedTruck(ctx: MutationCtx, token: string, truckId: Id<"trucks">) {
-  const user = await requireUser(ctx, token, ["transporter", "admin"]);
+// Annonce du compte (ou admin), et profil requis pour le mode visé (ex. passer en location exige Propriétaire).
+async function ownedTruck(ctx: MutationCtx, token: string, truckId: Id<"trucks">, nextMode?: Doc<"trucks">["listingMode"]) {
+  const user = await requireUser(ctx, token, ["transporter", "owner", "admin"]);
   const truck = await ctx.db.get("trucks", truckId);
   if (!truck) throw new ConvexError({ code: "not_found" });
-  if (user.role !== "admin" && truck.ownerId !== user._id) throw new ConvexError({ code: "forbidden" });
+  if (user.role === "admin") return truck;
+  if (truck.ownerId !== user._id) throw new ConvexError({ code: "forbidden" });
+  if (!hasProfile(user, profileForMode(truck.listingMode)) || (nextMode && !hasProfile(user, profileForMode(nextMode)))) throw new ConvexError({ code: "forbidden" });
   return truck;
 }
 
 export const create = mutation({
   args: { token: v.string(), ...truckFields },
   handler: async (ctx, { token, ...input }) => {
-    const user = await requireUser(ctx, token, ["transporter"]);
+    const user = await requireUser(ctx, token, [profileForMode(input.listingMode)]);
     const fields = clean(input);
     const id = await ctx.db.insert("trucks", { ...fields, ownerId: user._id, slug: slugify(fields.name), hidden: false, updatedAt: Date.now() });
-    // Le type du véhicule s'ajoute aux types du transporteur : il verra les missions correspondantes.
+    // Véhicule de transport : son type s'ajoute aux types du transporteur, qui verra les missions correspondantes.
     const categories = new Set(user.vehicleCategories ?? []);
-    if (!categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
+    if (fields.listingMode === "transport" && !categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
     return id;
   },
 });
@@ -245,7 +252,7 @@ export const create = mutation({
 export const update = mutation({
   args: { token: v.string(), truckId: v.id("trucks"), ...truckFields },
   handler: async (ctx, { token, truckId, ...input }) => {
-    const truck = await ownedTruck(ctx, token, truckId);
+    const truck = await ownedTruck(ctx, token, truckId, input.listingMode);
     const fields = clean(input);
     for (const photoId of truck.photoIds) if (!fields.photoIds.includes(photoId)) await ctx.storage.delete(photoId);
     await ctx.db.patch("trucks", truckId, { ...fields, updatedAt: Date.now() });

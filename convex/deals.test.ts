@@ -13,7 +13,7 @@ const OWNER_PHONE = "+245955000800";
 const OWNER_WHATSAPP = "+245966123456";
 const OWNER_NAME = "Djaló Locações";
 
-async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
+async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
   const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
@@ -36,9 +36,9 @@ const rentalInput = (photoIds: Id<"_storage">[]) => ({
 });
 
 async function setup(t: T) {
-  const owner = await signup(t, "transporter", OWNER_PHONE, { companyName: OWNER_NAME });
+  const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
   const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 4)) });
-  const slug = (await t.query(api.trucks.mine, { token: owner }))[0].slug;
+  const slug = (await t.query(api.trucks.mine, { token: owner, scope: "marketplace" }))[0].slug;
   return { owner, truckId, slug };
 }
 
@@ -57,12 +57,12 @@ describe("location / vente : annonce", () => {
     expect(detail?.photoUrls).toHaveLength(4);
     expect(live).toHaveLength(0); // pas sur la page « en direct »
     const published = JSON.stringify([catalogue, detail, live]);
-    for (const secret of [OWNER_NAME, "955000800", "966123456", "transporter +245"]) expect(published).not.toContain(secret);
+    for (const secret of [OWNER_NAME, "955000800", "966123456", "owner +245"]) expect(published).not.toContain(secret);
   });
 
   it("requires photos, condition, regions and a price for rental and sale", async () => {
     const t = convexTest(schema, modules);
-    const owner = await signup(t, "transporter", OWNER_PHONE);
+    const owner = await signup(t, "owner", OWNER_PHONE);
     const ids = await photos(t, 3);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids.slice(0, 2)) })).rejects.toThrow(/incomplete_photos/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), condition: undefined })).rejects.toThrow(/incomplete_condition/);
@@ -70,14 +70,14 @@ describe("location / vente : annonce", () => {
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), priceDay: undefined })).rejects.toThrow(/incomplete_price/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), listingMode: "sale", priceDay: undefined })).rejects.toThrow(/incomplete_price/);
     await t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), listingMode: "sale", priceDay: undefined, salePrice: 9_500_000, negotiable: true });
-    const [truck] = await t.query(api.trucks.mine, { token: owner });
+    const [truck] = await t.query(api.trucks.mine, { token: owner, scope: "marketplace" });
     expect(truck).toMatchObject({ salePrice: 9_500_000, negotiable: true, missing: [] });
     expect(truck.whatsapp).toBeUndefined(); // jamais gardé pour la location / vente
   });
 
   it("keeps an older incomplete listing visible and asks its owner to complete it", async () => {
     const t = convexTest(schema, modules);
-    const owner = await signup(t, "transporter", OWNER_PHONE);
+    const owner = await signup(t, "owner", OWNER_PHONE);
     const session = await t.query(api.auth.session, { token: owner });
     await t.run(async (ctx) => {
       await ctx.db.insert("trucks", {
@@ -87,7 +87,7 @@ describe("location / vente : annonce", () => {
     });
     expect(await t.query(api.trucks.list, { listingMode: "rental" })).toHaveLength(1);
     expect((await t.query(api.trucks.bySlug, { slug: "ancien-tracteur-aa11bb" }))?.ownerPhone).toBeNull();
-    expect((await t.query(api.trucks.mine, { token: owner }))[0].missing).toEqual(["photos", "condition", "regions", "price"]);
+    expect((await t.query(api.trucks.mine, { token: owner, scope: "marketplace" }))[0].missing).toEqual(["photos", "condition", "regions", "price"]);
   });
 });
 
@@ -98,6 +98,7 @@ describe("location / vente : demandes", () => {
     expect(await t.mutation(api.deals.create, { truckId, ...request })).toEqual({ ok: true });
     expect(await t.mutation(api.deals.create, { truckId, ...request, startDate: undefined })).toEqual({ ok: false, error: "invalid_date" });
     expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: "12" })).toEqual({ ok: false, error: "invalid_phone" });
+    await t.mutation(api.users.addProfile, { token: owner, profile: "transporter" });
     const transportId = await t.mutation(api.trucks.create, {
       token: owner, name: "Camion", category: "camion", listingMode: "transport", capacityTons: 10, zone: "gabu", location: "Gabú",
       serviceZones: [], goods: [], availability: "available", description: "", photoIds: [],
@@ -131,7 +132,7 @@ describe("location / vente : demandes", () => {
     const list = await t.query(api.deals.adminList, { token: adminToken });
     expect(list.counts.new).toBe(1);
     const [item] = list.items;
-    expect(item.owner).toMatchObject({ name: `transporter ${OWNER_PHONE}`, company: OWNER_NAME, phone: OWNER_PHONE });
+    expect(item.owner).toMatchObject({ name: `owner ${OWNER_PHONE}`, company: OWNER_NAME, phone: OWNER_PHONE });
     expect(item.clientPhone).toBe("+245 955 111 222");
     expect(item.truck).toMatchObject({ condition: "good", priceDay: 45_000, meterUnit: "hours" });
 
@@ -165,5 +166,55 @@ describe("location / vente : demandes", () => {
     expect(summary[0]).toMatchObject({ truckId, status: "new", kind: "rental", startDate: "2027-01-10" });
     const visible = JSON.stringify(summary);
     for (const secret of ["Fatumata", "955 111 222", "955111222", "récolte"]) expect(visible).not.toContain(secret);
+  });
+});
+
+describe("location / vente : proposition de prix", () => {
+  async function negotiableSetup(t: T, negotiable: boolean) {
+    const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
+    const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3)), negotiable });
+    return { owner, truckId };
+  }
+
+  it("refuses a price range when the price is not negotiable, and checks min and max", async () => {
+    const t = convexTest(schema, modules);
+    const fixed = await negotiableSetup(t, false);
+    expect(await t.mutation(api.deals.create, { truckId: fixed.truckId, ...request, offerMin: 30_000, offerMax: 40_000 })).toEqual({ ok: false, error: "not_negotiable" });
+
+    const t2 = convexTest(schema, modules);
+    const { truckId } = await negotiableSetup(t2, true);
+    for (const [offerMin, offerMax] of [[40_000, 30_000], [0, 30_000], [30_000, 50_000], [30_000, undefined]] as const) {
+      expect(await t2.mutation(api.deals.create, { truckId, ...request, offerMin, offerMax })).toEqual({ ok: false, error: "invalid_offer" });
+    }
+    expect(await t2.mutation(api.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000 })).toEqual({ ok: true });
+  });
+
+  it("lets only the listing's owner accept, pre-fills the agreed price and never shows the client to the owner", async () => {
+    const t = convexTest(schema, modules);
+    const { owner, truckId } = await negotiableSetup(t, true);
+    const adminToken = await admin(t);
+    const otherOwner = await signup(t, "owner", "+245955000810");
+    const client = await signup(t, "producer", "+245 955 111 222");
+    await t.mutation(api.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000, token: client });
+
+    const [summary] = await t.query(api.deals.ownerSummary, { token: owner });
+    expect(summary.offer).toEqual({ min: 35_000, max: 40_000, status: "pending", answeredAt: null });
+    const visible = JSON.stringify(summary);
+    for (const secret of ["Fatumata", "955 111 222", "955111222", "récolte"]) expect(visible).not.toContain(secret);
+
+    for (const token of [otherOwner, client, adminToken]) {
+      await expect(t.mutation(api.deals.answerOffer, { token, requestId: summary._id, accept: true })).rejects.toThrow(/not_found|forbidden/);
+    }
+    await t.mutation(api.deals.answerOffer, { token: owner, requestId: summary._id, accept: true });
+    await expect(t.mutation(api.deals.answerOffer, { token: owner, requestId: summary._id, accept: false })).rejects.toThrow(/offer_closed/);
+    // 5 jours (10 au 14 janvier) au prix haut de la fourchette.
+    expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: summary._id })).toMatchObject({ offerStatus: "accepted", agreedPrice: 200_000 });
+    expect((await t.query(api.deals.mine, { token: client }))[0].offer).toEqual({ min: 35_000, max: 40_000, status: "accepted" });
+  });
+
+  it("refuses a request on one's own listing", async () => {
+    const t = convexTest(schema, modules);
+    const { owner, truckId } = await negotiableSetup(t, true);
+    expect(await t.mutation(api.deals.create, { truckId, ...request, token: owner })).toEqual({ ok: false, error: "own_listing" });
   });
 });

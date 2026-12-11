@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { normalizePhone, PIN_PATTERN } from "../src/shared/domain";
+import { ensureProfiles } from "./lib/profiles";
 import { hashPassword } from "./lib/security";
-import { publicUser, requireUser } from "./lib/session";
-import { vCategory, vLang, vRole, vZone } from "./lib/validators";
+import { hasProfile, profilesOf, publicUser, requireUser } from "./lib/session";
+import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
 
 const text = (value: string | undefined, max: number) => (value === undefined ? undefined : value.trim().slice(0, max));
 
@@ -25,6 +26,7 @@ export const updateProfile = mutation({
     workZones: v.optional(v.array(vZone)),
     mainZone: v.optional(v.union(vZone, v.null())),
     mainLocation: v.optional(v.string()),
+    ownerZones: v.optional(v.array(vZone)),
   },
   handler: async (ctx, { token, ...input }) => {
     const user = await requireUser(ctx, token);
@@ -43,15 +45,47 @@ export const updateProfile = mutation({
     }
     if (input.companyName !== undefined) patch.companyName = text(input.companyName, 80) || undefined;
     if (input.lang !== undefined) patch.lang = input.lang;
-    if (user.role === "transporter") {
+    if (hasProfile(user, "transporter")) {
       if (input.vehicleCategories !== undefined) patch.vehicleCategories = [...new Set(input.vehicleCategories)];
       if (input.workZones !== undefined) patch.workZones = [...new Set(input.workZones)];
       if (input.capacityTons !== undefined) patch.capacityTons = Math.max(0, input.capacityTons);
     }
-    if (user.role === "producer") {
+    if (hasProfile(user, "producer")) {
       if (input.mainZone !== undefined) patch.mainZone = input.mainZone ?? undefined;
       if (input.mainLocation !== undefined) patch.mainLocation = text(input.mainLocation, 120) || undefined;
     }
+    if (hasProfile(user, "owner") && input.ownerZones !== undefined) patch.ownerZones = [...new Set(input.ownerZones)];
+    await ctx.db.patch("users", user._id, patch);
+    return publicUser({ ...user, ...patch });
+  },
+});
+
+// « Ajouter une activité » : un compte (un numéro) peut être client, transporteur et propriétaire à la fois.
+// Les réponses de l'étape d'accueil du profil sont enregistrées en même temps.
+export const addProfile = mutation({
+  args: {
+    token: v.string(),
+    profile: vProfile,
+    vehicleCategories: v.optional(v.array(vCategory)),
+    workZones: v.optional(v.array(vZone)),
+    mainZone: v.optional(vZone),
+    mainLocation: v.optional(v.string()),
+    ownerZones: v.optional(v.array(vZone)),
+  },
+  handler: async (ctx, { token, profile, ...answers }) => {
+    const user = await requireUser(ctx, token);
+    if (user.role === "admin") throw new ConvexError({ code: "forbidden" });
+    const profiles = await ensureProfiles(ctx, user);
+    const patch: Partial<typeof user> = { profiles: profiles.includes(profile) ? profiles : [...profiles, profile], updatedAt: Date.now() };
+    if (profile === "transporter") {
+      if (answers.vehicleCategories) patch.vehicleCategories = [...new Set([...(user.vehicleCategories ?? []), ...answers.vehicleCategories])];
+      if (answers.workZones) patch.workZones = [...new Set([...(user.workZones ?? []), ...answers.workZones])];
+    }
+    if (profile === "producer") {
+      if (answers.mainZone) patch.mainZone = answers.mainZone;
+      if (answers.mainLocation !== undefined) patch.mainLocation = text(answers.mainLocation, 120) || undefined;
+    }
+    if (profile === "owner" && answers.ownerZones) patch.ownerZones = [...new Set([...(user.ownerZones ?? []), ...answers.ownerZones])];
     await ctx.db.patch("users", user._id, patch);
     return publicUser({ ...user, ...patch });
   },
@@ -63,10 +97,9 @@ export const list = query({
   args: { token: v.string(), role: v.optional(vRole) },
   handler: async (ctx, { token, role }) => {
     await requireUser(ctx, token, ["admin"]);
-    const users = role
-      ? await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", role)).take(500)
-      : await ctx.db.query("users").order("desc").take(500);
-    return users.map(publicUser);
+    // Filtre par profil d'activité (un compte peut en avoir plusieurs) ou admin.
+    const users = await ctx.db.query("users").order("desc").take(1000);
+    return users.filter((user) => !role || (role === "admin" ? user.role === "admin" : profilesOf(user).includes(role))).map(publicUser);
   },
 });
 

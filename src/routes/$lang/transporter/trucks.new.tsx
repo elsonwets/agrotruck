@@ -16,6 +16,6 @@ function NewTruck() {
   const navigate = useNavigate();
   return <div className="mx-auto max-w-3xl">
     <PageTitle title={t.transporter.truckFormNew} />
-    <div className="mt-6"><TruckForm onSaved={() => void navigate({ to: "/$lang/transporter/trucks", params: { lang } })} /></div>
+    <div className="mt-6"><TruckForm modes={["transport"]} onSaved={() => void navigate({ to: "/$lang/transporter/trucks", params: { lang } })} /></div>
   </div>;
 }

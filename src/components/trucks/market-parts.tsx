@@ -4,7 +4,11 @@ import type { Dict } from "~/i18n";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 import type { ListingMode } from "~/shared/domain";
-import type { Condition } from "~/shared/marketplace";
+import type { Condition, DealStatus } from "~/shared/marketplace";
+
+export const dealTone: Record<DealStatus, "harvest" | "brand" | "success" | "danger" | "neutral"> = {
+  new: "harvest", contacted: "brand", contract_ready: "brand", closed: "success", cancelled: "neutral",
+};
 
 // Éléments communs des annonces de location / vente (catalogue, fiche, espace du propriétaire, admin).
 
@@ -30,6 +34,7 @@ export function secondaryPrices(listing: MarketPrices, t: Dict): string[] {
     return [
       listing.priceWeek ? t.market.perWeek(t.common.price(listing.priceWeek)) : null,
       listing.priceMonth ? t.market.perMonth(t.common.price(listing.priceMonth)) : null,
+      listing.priceDay ? (listing.negotiable ? t.market.negotiable : t.market.fixedPrice) : null,
     ].filter((value): value is string => Boolean(value));
   }
   if (listing.listingMode === "sale" && listing.salePrice) return [listing.negotiable ? t.market.negotiable : t.market.fixedPrice];

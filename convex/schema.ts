@@ -1,16 +1,18 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
-  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vRole, vZone,
+  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vPriceOfferStatus, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vProfile, vRole, vZone,
 } from "./lib/validators";
 
 export default defineSchema({
-  // Comptes : producteurs et transporteurs s'inscrivent eux-mêmes ; l'admin est créé par `admin:bootstrap`.
+  // Comptes : clients, transporteurs et propriétaires s'inscrivent eux-mêmes ; l'admin est créé par
+  // `users:bootstrapAdmin`. Un compte peut avoir plusieurs profils (`profiles`) ; `role` = profil principal ou admin.
   users: defineTable({
     phone: v.string(),
     phoneKey: v.string(), // chiffres seuls, pour l'unicité
     passwordHash: v.string(),
     role: vRole,
+    profiles: v.optional(v.array(vProfile)), // absent sur les anciens comptes : [role] (voir migrations.ts)
     displayName: v.string(),
     companyName: v.optional(v.string()),
     disabled: v.optional(v.boolean()),
@@ -22,6 +24,8 @@ export default defineSchema({
     // Producteur
     mainZone: v.optional(vZone),
     mainLocation: v.optional(v.string()),
+    // Propriétaire (location / vente) : régions proposées par défaut dans ses annonces
+    ownerZones: v.optional(v.array(vZone)),
     updatedAt: v.optional(v.number()),
   })
     .index("by_phoneKey", ["phoneKey"])
@@ -181,6 +185,11 @@ export default defineSchema({
     startDate: v.optional(v.string()), // YYYY-MM-DD (location)
     endDate: v.optional(v.string()),
     message: v.string(),
+    // Fourchette proposée par le client (prix négociable) et réponse du propriétaire
+    offerMin: v.optional(v.number()), // FCFA, par jour (location) ou total (vente)
+    offerMax: v.optional(v.number()),
+    offerStatus: v.optional(vPriceOfferStatus),
+    offerAnsweredAt: v.optional(v.number()),
     status: vDealStatus,
     history: v.array(v.object({ status: vDealStatus, at: v.number() })),
     notes: v.string(), // notes internes de l'admin
@@ -191,7 +200,8 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_truckId", ["truckId"])
     .index("by_ownerId", ["ownerId"])
-    .index("by_clientPhoneKey_and_truckId", ["clientPhoneKey", "truckId"]),
+    .index("by_clientPhoneKey_and_truckId", ["clientPhoneKey", "truckId"])
+    .index("by_clientUserId", ["clientUserId"]),
 
   // Dernière position connue de chaque camion : une ligne par camion, remplacée à chaque envoi (pas d'historique).
   positions: defineTable({

@@ -10,14 +10,17 @@
 
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
+import type * as deals from "../deals.js";
 import type * as drivers from "../drivers.js";
 import type * as fleet from "../fleet.js";
 import type * as lib_attempts from "../lib/attempts.js";
 import type * as lib_fleet from "../lib/fleet.js";
 import type * as lib_missionView from "../lib/missionView.js";
+import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_security from "../lib/security.js";
 import type * as lib_session from "../lib/session.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as migrations from "../migrations.js";
 import type * as missions from "../missions.js";
 import type * as offers from "../offers.js";
 import type * as tracking from "../tracking.js";
@@ -33,14 +36,17 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   crons: typeof crons;
+  deals: typeof deals;
   drivers: typeof drivers;
   fleet: typeof fleet;
   "lib/attempts": typeof lib_attempts;
   "lib/fleet": typeof lib_fleet;
   "lib/missionView": typeof lib_missionView;
+  "lib/profiles": typeof lib_profiles;
   "lib/security": typeof lib_security;
   "lib/session": typeof lib_session;
   "lib/validators": typeof lib_validators;
+  migrations: typeof migrations;
   missions: typeof missions;
   offers: typeof offers;
   tracking: typeof tracking;

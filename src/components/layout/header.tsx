@@ -19,7 +19,8 @@ const navLinks = [
 export function Header() {
   const lang = useLang();
   const t = useT();
-  const { status, session, signOut } = useSession();
+  const { status, session, signOut, space } = useSession();
+  const home = homePath[space ?? session?.role ?? "producer"];
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   const navClass = "whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-medium text-muted hover:bg-brand-50 hover:text-ink";
@@ -35,25 +36,27 @@ export function Header() {
             {t.nav[key]}
           </Link>
         ))}
-        <div className="ml-1"><HelpMenu /></div>
       </nav>
 
       <div className="hidden items-center gap-2 lg:flex">
-        <LanguageSwitcher />
         {status === "loading" && <div className="h-10 w-52" aria-hidden="true" />}
         {session && <>
-          <Link to={homePath[session.role]} params={{ lang }} className={buttonClass("primary", "sm", "whitespace-nowrap")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
+          <Link to={home} params={{ lang }} className={buttonClass("primary", "sm", "whitespace-nowrap")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
           <AccountMenu />
         </>}
         {status === "unauthenticated" && <>
           <Link to="/$lang/login" params={{ lang }} className={buttonClass("ghost", "sm", "whitespace-nowrap")}>{t.nav.login}</Link>
           <Link to="/$lang/signup" params={{ lang }} className={buttonClass("primary", "sm", "whitespace-nowrap")}>{t.nav.signup}</Link>
         </>}
+        {/* Langue et aide « ? » tout à droite, côte à côte. */}
+        <LanguageSwitcher />
+        <HelpMenu />
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden">
+        {session && <Link to={home} params={{ lang }} aria-label={t.nav.mySpace}><Avatar name={session.displayName} size="lg" /></Link>}
+        <LanguageSwitcher />
         <HelpMenu />
-        {session && <Link to={homePath[session.role]} params={{ lang }} aria-label={t.nav.mySpace}><Avatar name={session.displayName} size="lg" /></Link>}
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
           className="grid size-10 place-items-center rounded-xl border border-line bg-white text-ink sm:size-11">
           {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
@@ -68,14 +71,13 @@ export function Header() {
             {t.nav[key]}
           </Link>
         ))}
-        <div className="mt-3 border-t border-line pt-4"><LanguageSwitcher align="left" /></div>
         <div className="mt-3 grid gap-2">
           {session && <>
             <div className="flex items-center gap-3 rounded-xl bg-canvas p-3">
               <Avatar name={session.displayName} size="lg" />
-              <div className="min-w-0"><p className="truncate font-semibold">{session.displayName}</p><p className="text-xs text-muted">{t.roles[session.role]}</p></div>
+              <div className="min-w-0"><p className="truncate font-semibold">{session.displayName}</p><p className="text-xs text-muted">{t.roles[space ?? session.role]}</p></div>
             </div>
-            <Link to={homePath[session.role]} params={{ lang }} onClick={close} className={buttonClass("primary", "lg")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
+            <Link to={home} params={{ lang }} onClick={close} className={buttonClass("primary", "lg")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
             <Link to="/$lang/profile" params={{ lang }} onClick={close} className={buttonClass("secondary", "lg")}><UserRound aria-hidden="true" />{t.nav.profile}</Link>
             <button type="button" onClick={() => { close(); void signOut(lang); }} className={buttonClass("ghost", "lg", "text-[#a3201b] hover:bg-flag-50")}><LogOut aria-hidden="true" />{t.nav.logout}</button>
           </>}

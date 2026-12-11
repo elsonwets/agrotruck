@@ -2,17 +2,18 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { normalizePhone, PIN_PATTERN } from "../src/shared/domain";
+import { normalizePhone, PIN_PATTERN, type Profile } from "../src/shared/domain";
+import { ensureProfiles } from "./lib/profiles";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
 import { hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
-import { getSessionUser, SESSION_DAYS } from "./lib/session";
-import { vCategory, vLang, vZone } from "./lib/validators";
+import { getSessionUser, profilesOf, SESSION_DAYS } from "./lib/session";
+import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
 // Connexion par téléphone + PIN. Les échecs sont renvoyés comme résultats (pas comme erreurs) :
 // une erreur annulerait la transaction et la tentative ratée ne serait pas comptée.
 
 type AuthResult =
-  | { ok: true; token: string; role: "admin" | "transporter" | "producer"; displayName: string }
+  | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string }
   | { ok: false; error: "invalid_phone" | "invalid_pin" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -30,7 +31,7 @@ async function phoneTaken(ctx: MutationCtx, phone: string) {
 
 export const signup = mutation({
   args: {
-    role: v.union(v.literal("producer"), v.literal("transporter")),
+    role: vProfile, // profil principal choisi à l'inscription (« producer » = Client)
     phone: v.string(),
     pin: v.string(),
     displayName: v.optional(v.string()),
@@ -40,6 +41,7 @@ export const signup = mutation({
     mainLocation: v.optional(v.string()),
     vehicleCategories: v.optional(v.array(vCategory)),
     workZones: v.optional(v.array(vZone)),
+    ownerZones: v.optional(v.array(vZone)),
   },
   handler: async (ctx, args): Promise<AuthResult> => {
     const now = Date.now();
@@ -55,14 +57,15 @@ export const signup = mutation({
       phoneKey: normalizePhone(phone),
       passwordHash: await hashPassword(args.pin),
       role: args.role,
+      profiles: [args.role],
       displayName,
       companyName: args.companyName?.trim().slice(0, 80) || undefined,
       lang: args.lang,
-      ...(args.role === "producer"
-        ? { mainZone: args.mainZone, mainLocation: args.mainLocation?.trim().slice(0, 120) || undefined }
-        : { vehicleCategories: args.vehicleCategories ?? [], workZones: args.workZones ?? [] }),
+      ...(args.role === "producer" ? { mainZone: args.mainZone, mainLocation: args.mainLocation?.trim().slice(0, 120) || undefined } : {}),
+      ...(args.role === "transporter" ? { vehicleCategories: [...new Set(args.vehicleCategories ?? [])], workZones: [...new Set(args.workZones ?? [])] } : {}),
+      ...(args.role === "owner" ? { ownerZones: [...new Set(args.ownerZones ?? [])] } : {}),
     });
-    return { ok: true, token: await openSession(ctx, userId, now), role: args.role, displayName };
+    return { ok: true, token: await openSession(ctx, userId, now), role: args.role, profiles: [args.role], displayName };
   },
 });
 
@@ -79,7 +82,8 @@ export const login = mutation({
     }
     await clearAttempts(ctx, key);
     if (user.disabled) return { ok: false, error: "disabled" };
-    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, displayName: user.displayName };
+    const profiles = await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
+    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName };
   },
 });
 
@@ -98,7 +102,7 @@ export const session = query({
   args: { token: v.optional(v.string()) },
   handler: async (ctx, { token }) => {
     const user = await getSessionUser(ctx, token);
-    return user ? { userId: user._id, role: user.role, displayName: user.displayName } : null;
+    return user ? { userId: user._id, role: user.role, profiles: profilesOf(user), displayName: user.displayName } : null;
   },
 });
 

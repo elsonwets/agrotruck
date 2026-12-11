@@ -34,8 +34,8 @@ function HomePage() {
           <h1 className="mt-5 max-w-2xl text-balance text-4xl font-bold leading-[1.1] tracking-tight text-ink sm:text-5xl">{t.home.title}</h1>
           <p className="mt-5 max-w-xl text-lg text-muted">{t.home.subtitle}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to="/$lang/signup" params={{ lang }} search={{ role: "producer" }} className={buttonClass("primary", "lg")}>{t.home.ctaProducer}</Link>
-            <Link to="/$lang/signup" params={{ lang }} search={{ role: "transporter" }} className={buttonClass("secondary", "lg")}>{t.home.ctaTransporter}</Link>
+            <Link to="/$lang/signup" params={{ lang }} search={{ profile: "producer" }} className={buttonClass("primary", "lg")}>{t.home.ctaProducer}</Link>
+            <Link to="/$lang/signup" params={{ lang }} search={{ profile: "transporter" }} className={buttonClass("secondary", "lg")}>{t.home.ctaTransporter}</Link>
           </div>
           <ul className="mt-8 grid gap-2.5 text-sm text-ink sm:grid-cols-3">
             {t.home.trust.map((item) => <li key={item} className="flex items-center gap-2"><CheckCircle2 className="size-5 shrink-0 text-brand-600" aria-hidden="true" />{item}</li>)}
@@ -81,7 +81,7 @@ function HomePage() {
           <h2 className="text-2xl font-bold">{t.home.ctaBandTitle}</h2>
           <p className="mt-2 max-w-xl text-white/80">{t.home.ctaBandText}</p>
         </div>
-        <Link to="/$lang/signup" params={{ lang }} search={{ role: "transporter" }} className={buttonClass("harvest", "lg")}>{t.home.ctaBandButton}</Link>
+        <Link to="/$lang/signup" params={{ lang }} search={{ profile: "transporter" }} className={buttonClass("harvest", "lg")}>{t.home.ctaBandButton}</Link>
       </div>
     </section>
   </>;

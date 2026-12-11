@@ -2,14 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import type { Lang, Role } from "~/shared/domain";
+import type { Lang, Profile, Role } from "~/shared/domain";
 import { clearQueryCache } from "./cached-query";
 import { getOutbox } from "./outbox-client";
 
 const TOKEN_KEY = "agrotrucks.session";
 const USER_KEY = "agrotrucks.session.user"; // dernière session connue : on reste connecté hors ligne
+const SPACE_KEY = "agrotrucks.space"; // dernier espace ouvert (Client, Transporteur, Propriétaire)
 
-export interface Session { userId: Id<"users">; role: Role; displayName: string }
+export interface Session { userId: Id<"users">; role: Role; profiles: Profile[]; displayName: string }
+// Espace = un profil d'activité, ou l'administration.
+export type Space = Role;
 type Status = "loading" | "authenticated" | "unauthenticated";
 
 interface SessionValue {
@@ -18,16 +21,23 @@ interface SessionValue {
   token: string | null;
   signIn: (token: string) => void;
   signOut: (lang: Lang) => Promise<void>;
+  space: Space | null; // espace courant (pour « Mon espace » et la navigation)
+  setSpace: (space: Space) => void;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
 
 // Espace d'accueil de chaque rôle.
-export const homePath: Record<Role, "/$lang/admin" | "/$lang/transporter" | "/$lang/producer"> = {
+export const homePath: Record<Space, "/$lang/admin" | "/$lang/transporter" | "/$lang/producer" | "/$lang/owner"> = {
   admin: "/$lang/admin",
   transporter: "/$lang/transporter",
   producer: "/$lang/producer",
+  owner: "/$lang/owner",
 };
+
+// Espaces d'un compte : l'administration, ou ses profils d'activité.
+export const spacesOf = (session: Session): Space[] => (session.role === "admin" ? ["admin"] : session.profiles);
+export const canEnter = (session: Session, spaces: Space[]) => spaces.some((space) => spacesOf(session).includes(space));
 
 function read(key: string): string | null {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -40,6 +50,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   // undefined = pas encore lu (rendu serveur et premier rendu client identiques : pas de décalage d'hydratation).
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [cached, setCached] = useState<Session | null>(null);
+  const [storedSpace, setStoredSpace] = useState<Space | null>(null);
   const live = useQuery(api.auth.session, token ? { token } : "skip");
   const logoutMutation = useMutation(api.auth.logout);
 
@@ -49,7 +60,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // Lecture unique au montage : localStorage n'existe pas côté serveur.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setToken(stored);
-    if (stored && user) setCached(JSON.parse(user) as Session);
+    if (stored && user) {
+      const parsed = JSON.parse(user) as Session;
+      // Session gardée avant les profils multiples : son rôle tient lieu de profil.
+      setCached({ ...parsed, profiles: parsed.profiles ?? (parsed.role === "admin" ? [] : [parsed.role]) });
+    }
+    setStoredSpace(read(SPACE_KEY) as Space | null);
   }, []);
 
   // Synchronise le stockage du téléphone avec la réponse du serveur (système externe : pas d'état React ici).
@@ -86,8 +102,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const session = live !== undefined ? live : token ? cached : null;
   const status: Status = token === undefined ? "loading" : !token || live === null ? "unauthenticated" : session ? "authenticated" : "loading";
 
+  const setSpace = useCallback((next: Space) => {
+    write(SPACE_KEY, next);
+    setStoredSpace(next);
+  }, []);
+  // Espace courant : le dernier ouvert s'il fait partie du compte, sinon le profil principal.
+  const space: Space | null = !session ? null
+    : storedSpace && spacesOf(session).includes(storedSpace) ? storedSpace
+    : spacesOf(session).includes(session.role) ? session.role : spacesOf(session)[0] ?? session.role;
+
   const activeToken = live === null ? null : token ?? null;
-  const value = useMemo(() => ({ status, session, token: activeToken, signIn, signOut }), [status, session, activeToken, signIn, signOut]);
+  const value = useMemo(() => ({ status, session, token: activeToken, signIn, signOut, space, setSpace }), [status, session, activeToken, signIn, signOut, space, setSpace]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

@@ -3,10 +3,11 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { normalizePhone } from "../src/shared/domain";
 import {
-  canMoveDeal, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, meterUnit, type DealStatus,
+  canMoveDeal, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
 } from "../src/shared/marketplace";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
-import { getSessionUser, requireUser } from "./lib/session";
+import { ensureProfiles } from "./lib/profiles";
+import { getSessionUser, hasProfile, requireUser } from "./lib/session";
 import { vDealStatus, vZone } from "./lib/validators";
 import { visibleOwner } from "./trucks";
 
@@ -17,7 +18,10 @@ import { visibleOwner } from "./trucks";
 export const DEAL_PHONE_LIMIT: AttemptLimit = { max: 5, windowMinutes: 60, lockMinutes: 60 };
 export const DEAL_GLOBAL_LIMIT: AttemptLimit = { max: 120, windowMinutes: 10, lockMinutes: 10 };
 
-type CreateResult = { ok: true } | { ok: false; error: "rate_limited" | "not_found" | "invalid_name" | "invalid_phone" | "invalid_date" };
+type CreateResult = { ok: true } | {
+  ok: false;
+  error: "rate_limited" | "not_found" | "invalid_name" | "invalid_phone" | "invalid_date" | "not_negotiable" | "invalid_offer" | "own_listing";
+};
 
 const clip = (value: string | undefined, max: number) => value?.trim().slice(0, max) ?? "";
 
@@ -30,7 +34,10 @@ export const create = mutation({
     startDate: v.optional(v.string()),
     endDate: v.optional(v.string()),
     message: v.optional(v.string()),
-    token: v.optional(v.string()), // facultatif : relie la demande au compte connecté
+    // Fourchette proposée (annonce « prix négociable ») : par jour pour la location, totale pour la vente
+    offerMin: v.optional(v.number()),
+    offerMax: v.optional(v.number()),
+    token: v.optional(v.string()), // facultatif : relie la demande au compte connecté (profil Client)
     website: v.optional(v.string()), // piège à robots : champ caché, toujours vide pour un humain
   },
   handler: async (ctx, args): Promise<CreateResult> => {
@@ -53,18 +60,31 @@ export const create = mutation({
     };
     const error = dealInputError(input);
     if (error) return { ok: false, error };
+    const offer = { min: args.offerMin, max: args.offerMax };
+    const offerError = priceOfferError(offer, { negotiable: truck.negotiable ?? false, listedPrice: listedPrice(kind, truck) });
+    if (offerError) return { ok: false, error: offerError };
+    const client = await getSessionUser(ctx, args.token);
+    if (client && client._id === truck.ownerId) return { ok: false, error: "own_listing" };
 
     // Les demandes valides comptent : 5 par numéro et par heure, 120 par 10 minutes pour tout le site.
     await recordAttempt(ctx, "deal", DEAL_GLOBAL_LIMIT, now);
     await recordAttempt(ctx, `deal:${phoneKey}`, DEAL_PHONE_LIMIT, now);
 
-    const client = await getSessionUser(ctx, args.token);
+    // Compte connecté : la demande est rattachée à son profil Client (ajouté s'il ne l'avait pas encore).
+    if (client && client.role !== "admin" && !hasProfile(client, "producer")) {
+      await ctx.db.patch("users", client._id, { profiles: [...(await ensureProfiles(ctx, client)), "producer"] });
+    }
+    const hasOffer = offer.min !== undefined && offer.max !== undefined;
     const fields = {
       ...input,
       clientPhoneKey: phoneKey,
       clientZone: args.clientZone,
       clientUserId: client?._id,
       message: clip(args.message, DEAL_TEXT_LIMITS.message),
+      offerMin: hasOffer ? Math.round(offer.min!) : undefined,
+      offerMax: hasOffer ? Math.round(offer.max!) : undefined,
+      offerStatus: hasOffer ? "pending" as const : undefined,
+      offerAnsweredAt: undefined,
       updatedAt: now,
     };
     // Même numéro, même véhicule, demande encore ouverte : on la met à jour au lieu d'en créer une deuxième.
@@ -161,6 +181,28 @@ const amount = (value: number | null) => {
   return Math.round(value);
 };
 
+// Le propriétaire de l'annonce accepte ou refuse la fourchette proposée (pas de contre-proposition pour l'instant).
+// Acceptée : le prix convenu est pré-rempli pour le contrat (borne haute de la fourchette). Refusée : AgroTrucks
+// recontacte le client.
+export const answerOffer = mutation({
+  args: { token: v.string(), requestId: v.id("dealRequests"), accept: v.boolean() },
+  handler: async (ctx, { token, requestId, accept }) => {
+    const user = await requireUser(ctx, token, ["owner"]);
+    const request = await ctx.db.get("dealRequests", requestId);
+    if (!request || request.ownerId !== user._id) throw new ConvexError({ code: "not_found" });
+    if (request.offerStatus !== "pending" || request.offerMax === undefined || !isOpenDeal(request.status)) throw new ConvexError({ code: "offer_closed" });
+    const now = Date.now();
+    const days = request.kind === "rental" ? rentalDays(request.startDate, request.endDate) ?? 1 : 1;
+    await ctx.db.patch("dealRequests", requestId, {
+      offerStatus: accept ? "accepted" : "refused",
+      offerAnsweredAt: now,
+      ...(accept && request.agreedPrice === undefined ? { agreedPrice: request.offerMax * days } : {}),
+      updatedAt: now,
+    });
+    return null;
+  },
+});
+
 export const adminUpdate = mutation({
   args: {
     token: v.string(),
@@ -189,20 +231,60 @@ export const adminUpdate = mutation({
   },
 });
 
+// --- Espace du client : ses demandes de location / d'achat et leur statut (jamais le propriétaire) ---
+
+export const mine = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const user = await requireUser(ctx, token, ["producer"]);
+    // Demandes faites connecté, et celles envoyées avec son numéro avant de se connecter.
+    const linked = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", user._id)).take(200);
+    const byPhone = await ctx.db.query("dealRequests").withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", user.phoneKey)).take(200);
+    const requests = [...new Map([...linked, ...byPhone].map((request) => [request._id, request])).values()]
+      .sort((a, b) => b._creationTime - a._creationTime);
+    return Promise.all(requests.map(async (request) => {
+      const truck = await ctx.db.get("trucks", request.truckId);
+      const visible = truck && !truck.hidden && isMarketplace(truck.listingMode);
+      return {
+        _id: request._id,
+        kind: request.kind,
+        status: request.status,
+        truckName: request.truckName,
+        truckCategory: request.truckCategory,
+        slug: visible ? truck.slug : null,
+        photoUrl: visible && truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
+        startDate: request.startDate ?? null,
+        endDate: request.endDate ?? null,
+        message: request.message,
+        offer: request.offerMax !== undefined && request.offerMin !== undefined
+          ? { min: request.offerMin, max: request.offerMax, status: request.offerStatus ?? "pending" }
+          : null,
+        agreedPrice: request.status === "contract_ready" || request.status === "closed" ? request.agreedPrice ?? null : null,
+        createdAt: request._creationTime,
+        updatedAt: request.updatedAt,
+      };
+    }));
+  },
+});
+
 // --- Espace du propriétaire : nombre et statut des demandes, jamais les coordonnées du client ---
 
 export const ownerSummary = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const user = await requireUser(ctx, token, ["transporter"]);
+    const user = await requireUser(ctx, token, ["owner"]);
     const requests = await ctx.db.query("dealRequests").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).order("desc").take(500);
     return requests.map((request) => ({
       _id: request._id,
       truckId: request.truckId,
+      truckName: request.truckName,
       kind: request.kind,
       status: request.status,
       startDate: request.startDate ?? null,
       endDate: request.endDate ?? null,
+      offer: request.offerMax !== undefined && request.offerMin !== undefined
+        ? { min: request.offerMin, max: request.offerMax, status: request.offerStatus ?? "pending", answeredAt: request.offerAnsweredAt ?? null }
+        : null,
       createdAt: request._creationTime,
     }));
   },

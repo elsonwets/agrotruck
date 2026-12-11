@@ -1,25 +1,23 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
-import { Sprout, Truck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
+import { answersFor, emptyAnswers, ProfileCards, ProfileQuestions, StepHeader, type ProfileAnswers } from "~/components/profiles/onboarding";
 import { GuestOnly } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
+import { Field, FormMessage, Input } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
-import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
-import { VEHICLE_CATEGORIES, type Lang, type VehicleCategory } from "~/shared/domain";
-import { zones, type Zone } from "~/shared/zones";
-
-type SignupRole = "producer" | "transporter";
+import { isProfile, PIN_PATTERN, PROFILES, type Lang, type Profile } from "~/shared/domain";
 
 export const Route = createFileRoute("/$lang/signup")({
-  validateSearch: (search: Record<string, unknown>): { role?: SignupRole } => ({
-    role: search.role === "producer" || search.role === "transporter" ? search.role : undefined,
+  // ?profile=producer|transporter|owner pré-sélectionne le profil (boutons de l'accueil) ; ?role= reste accepté.
+  validateSearch: (search: Record<string, unknown>): { profile?: Profile } => ({
+    profile: isProfile(search.profile) ? search.profile : isProfile(search.role) ? search.role : undefined,
   }),
   head: ({ params }) => {
     const lang = params.lang as Lang;
@@ -29,35 +27,47 @@ export const Route = createFileRoute("/$lang/signup")({
   component: () => <GuestOnly><SignupPage /></GuestOnly>,
 });
 
+// Inscription en 3 étapes courtes : compte (téléphone + PIN), activité, questions du profil. Rien ne part sur le
+// réseau avant la dernière étape : un seul envoi, adapté aux connexions faibles, et pas de compte à moitié créé.
 function SignupPage() {
   const lang = useLang();
   const t = useT();
-  const { signIn } = useSession();
+  const { signIn, setSpace } = useSession();
   const signup = useMutation(api.auth.signup);
-  const [role, setRole] = useState<SignupRole>(Route.useSearch().role ?? "producer");
-  const [form, setForm] = useState({ displayName: "", companyName: "", phone: "", pin: "", pinConfirm: "", mainZone: "", mainLocation: "" });
-  const [vehicleCategories, setVehicleCategories] = useState<VehicleCategory[]>([]);
-  const [workZones, setWorkZones] = useState<Zone[]>([]);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [profile, setProfile] = useState<Profile | undefined>(Route.useSearch().profile);
+  const [form, setForm] = useState({ displayName: "", companyName: "", phone: "", pin: "", pinConfirm: "" });
+  const [answers, setAnswers] = useState<ProfileAnswers>(emptyAnswers);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [key]: event.target.value });
-  const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
+  const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
 
-  const submit = async (event: React.FormEvent) => {
+  const account = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!/^\+?[\d\s-]{7,20}$/.test(form.phone.trim())) { setError(t.errors.invalid_phone ?? null); return; }
+    if (!PIN_PATTERN.test(form.pin)) { setError(t.errors.invalid_pin ?? null); return; }
     if (form.pin !== form.pinConfirm) { setError(t.auth.pinMismatch); return; }
+    setError(null);
+    setStep(2);
+  };
+
+  const finish = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!profile) return;
     setBusy(true);
     setError(null);
     try {
       const result = await signup({
-        role, lang, phone: form.phone, pin: form.pin,
-        displayName: form.displayName || undefined, companyName: form.companyName || undefined,
-        ...(role === "producer"
-          ? { mainZone: (form.mainZone || undefined) as Zone | undefined, mainLocation: form.mainLocation || undefined }
-          : { vehicleCategories, workZones }),
+        role: profile, lang, phone: form.phone, pin: form.pin,
+        displayName: form.displayName || undefined, companyName: form.companyName || undefined, ...answersFor(profile, answers),
       });
-      if (result.ok) signIn(result.token);
-      else setError(t.errors[result.error] ?? t.common.genericError);
+      if (result.ok) {
+        setSpace(profile);
+        signIn(result.token);
+      } else {
+        setError(t.errors[result.error] ?? t.common.genericError);
+        if (result.error === "invalid_phone" || result.error === "invalid_pin" || result.error === "phone_taken") setStep(1);
+      }
     } catch {
       setError(t.common.offlineAction);
     } finally {
@@ -65,55 +75,38 @@ function SignupPage() {
     }
   };
 
-  const roleOption = (value: SignupRole, Icon: typeof Sprout, title: string, hint: string) => (
-    <button type="button" onClick={() => setRole(value)} aria-pressed={role === value}
-      className={cn("flex items-start gap-3 rounded-2xl border p-4 text-left", role === value ? "border-brand-800 bg-brand-50 ring-2 ring-brand-800" : "border-line bg-white hover:border-brand-200")}>
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", role === value ? "bg-brand-800 text-white" : "bg-brand-50 text-brand-800")}><Icon className="size-5" aria-hidden="true" /></span>
-      <span><span className="block font-semibold">{title}</span><span className="block text-sm text-muted">{hint}</span></span>
-    </button>
-  );
+  const back = <Button variant="ghost" onClick={() => { setError(null); setStep(step === 3 ? 2 : 1); }}><ArrowLeft aria-hidden="true" />{t.profiles.back}</Button>;
 
-  return <div className="container-page flex justify-center py-12 sm:py-16">
+  return <div className="container-page flex justify-center py-10 sm:py-14">
     <Card className="w-full max-w-xl p-6 sm:p-8">
-      <h1 className="text-2xl font-bold">{t.auth.signupTitle}</h1>
-      <p className="mt-1 text-muted">{t.auth.signupIntro}</p>
-      <form onSubmit={submit} className="mt-6 grid gap-5">
-        <fieldset>
-          <legend className="mb-2 text-sm font-semibold">{t.auth.iAm}</legend>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {roleOption("producer", Sprout, t.auth.roleProducer, t.auth.roleProducerHint)}
-            {roleOption("transporter", Truck, t.auth.roleTransporter, t.auth.roleTransporterHint)}
-          </div>
-        </fieldset>
-
+      {step === 1 && <form onSubmit={account} className="grid gap-5" noValidate>
+        <StepHeader step={1} total={3} title={t.auth.signupTitle} intro={t.auth.signupIntro} />
+        <Field id="signup-phone" label={t.auth.phone}><Input id="signup-phone" type="tel" inputMode="tel" autoComplete="username" placeholder={t.auth.phonePlaceholder} value={form.phone} onChange={set("phone")} required /></Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field id="signup-pin" label={t.auth.pin}><Input id="signup-pin" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
+          <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><Input id="signup-pin-confirm" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="signup-name" label={`${t.auth.name} (${t.common.optional})`}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} /></Field>
           <Field id="signup-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="signup-company" autoComplete="organization" value={form.companyName} onChange={set("companyName")} /></Field>
         </div>
-        <Field id="signup-phone" label={t.auth.phone}><Input id="signup-phone" type="tel" inputMode="tel" autoComplete="username" placeholder={t.auth.phonePlaceholder} value={form.phone} onChange={set("phone")} required /></Field>
-        <div className="grid grid-cols-2 gap-4">
-          <Field id="signup-pin" label={t.auth.pin}><Input id="signup-pin" type="password" inputMode="numeric" pattern="\d{4,6}" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
-          <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><Input id="signup-pin-confirm" type="password" inputMode="numeric" pattern="\d{4,6}" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
-        </div>
-
-        {role === "producer"
-          ? <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="signup-zone" label={t.auth.region}>
-                <Select id="signup-zone" value={form.mainZone} onChange={set("mainZone")}>
-                  <option value="">{t.producer.regionPlaceholder}</option>
-                  {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.label}</option>)}
-                </Select>
-              </Field>
-              <Field id="signup-village" label={t.auth.village}><Input id="signup-village" value={form.mainLocation} onChange={set("mainLocation")} /></Field>
-            </div>
-          : <>
-              <Chips label={t.auth.vehicles} options={VEHICLE_CATEGORIES.map((id) => ({ id, label: t.categories[id].label }))} selected={vehicleCategories} onToggle={(value) => setVehicleCategories(toggle(vehicleCategories, value))} />
-              <Chips label={t.auth.workZones} options={zones} selected={workZones} onToggle={(value) => setWorkZones(toggle(workZones, value))} />
-            </>}
-
         {error && <FormMessage>{error}</FormMessage>}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? t.auth.signingUp : t.auth.submitSignup}</Button>
-      </form>
+        <Button type="submit" size="lg">{t.profiles.next}</Button>
+      </form>}
+
+      {step === 2 && <div className="grid gap-5">
+        <StepHeader step={2} total={3} title={t.profiles.chooseTitle} intro={t.profiles.chooseIntro} />
+        <ProfileCards options={PROFILES} value={profile} onChange={setProfile} />
+        <div className="flex flex-wrap justify-between gap-2">{back}<Button size="lg" disabled={!profile} onClick={() => setStep(3)}>{t.profiles.next}</Button></div>
+      </div>}
+
+      {step === 3 && profile && <form onSubmit={finish} className="grid gap-5">
+        <StepHeader step={3} total={3} title={t.profiles.questionsTitle[profile]} intro={t.profiles.questionsIntro[profile]} />
+        <ProfileQuestions profile={profile} answers={answers} onChange={setAnswers} />
+        {error && <FormMessage>{error}</FormMessage>}
+        <div className="flex flex-wrap justify-between gap-2">{back}<Button type="submit" size="lg" disabled={busy}>{busy ? t.auth.signingUp : t.auth.submitSignup}</Button></div>
+      </form>}
+
       <p className="mt-6 text-center text-sm text-muted">{t.auth.haveAccount} <Link to="/$lang/login" params={{ lang }} className="font-semibold text-brand-700 hover:underline">{t.nav.login}</Link></p>
     </Card>
   </div>;

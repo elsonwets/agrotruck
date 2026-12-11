@@ -121,7 +121,7 @@ export const missionPosition = query({
     const mission = await ctx.db.get("missions", missionId);
     if (!mission?.truckId) return null;
     const ongoing = mission.status === "assigned" || mission.status === "loaded";
-    const party = (user.role === "producer" && mission.producerId === user._id) || (user.role === "transporter" && mission.transporterId === user._id);
+    const party = mission.producerId === user._id || mission.transporterId === user._id;
     if (user.role !== "admin" && !(ongoing && party)) return null;
     const position = await latestPosition(ctx, mission.truckId);
     const truck = await ctx.db.get("trucks", mission.truckId);

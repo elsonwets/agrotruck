@@ -14,7 +14,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg"
 
 // Menu du compte connecté : espace, profil, déconnexion.
 export function AccountMenu() {
-  const { session, signOut } = useSession();
+  const { session, signOut, space } = useSession();
   const lang = useLang();
   const t = useT();
   const { detailsProps, summaryProps, close } = useDetailsMenu();
@@ -28,8 +28,8 @@ export function AccountMenu() {
       <ChevronDown className="size-4 text-muted" aria-hidden="true" />
     </summary>
     <div role="menu" aria-label={t.nav.account} className="absolute right-0 z-50 mt-2 w-60 rounded-xl border border-line bg-white p-1.5 shadow-[var(--shadow-card)]">
-      <p role="presentation" className="px-3 pb-2 pt-1.5 text-xs text-muted"><span className="block truncate text-sm font-semibold text-ink xl:hidden">{session.displayName}</span>{t.roles[session.role]}</p>
-      <Link to={homePath[session.role]} params={{ lang }} role="menuitem" className={item}><LayoutDashboard className="size-4 text-brand-700" aria-hidden="true" />{t.nav.mySpace}</Link>
+      <p role="presentation" className="px-3 pb-2 pt-1.5 text-xs text-muted"><span className="block truncate text-sm font-semibold text-ink xl:hidden">{session.displayName}</span>{t.roles[space ?? session.role]}</p>
+      <Link to={homePath[space ?? session.role]} params={{ lang }} role="menuitem" className={item}><LayoutDashboard className="size-4 text-brand-700" aria-hidden="true" />{t.nav.mySpace}</Link>
       <Link to="/$lang/profile" params={{ lang }} role="menuitem" className={item}><UserRound className="size-4 text-brand-700" aria-hidden="true" />{t.nav.profile}</Link>
       <div role="separator" className="my-1 h-px bg-line" />
       <button type="button" role="menuitem" onClick={() => { close(); void signOut(lang); }} className={`${item} text-[#a3201b] hover:bg-flag-50`}><LogOut className="size-4" aria-hidden="true" />{t.nav.logout}</button>

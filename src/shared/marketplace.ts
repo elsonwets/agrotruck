@@ -59,6 +59,26 @@ export const nextDealStatuses = (status: DealStatus): readonly DealStatus[] => D
 export const canMoveDeal = (from: DealStatus, to: DealStatus) => from === to || DEAL_TRANSITIONS[from].includes(to);
 export const isOpenDeal = (status: DealStatus) => status !== "closed" && status !== "cancelled";
 
+// Proposition de prix du client (annonce « prix négociable » seulement) : une fourchette, par jour pour la
+// location ou totale pour la vente. Le propriétaire l'accepte ou la refuse ; AgroTrucks reste l'intermédiaire.
+export const PRICE_OFFER_STATUSES = ["pending", "accepted", "refused"] as const;
+export type PriceOfferStatus = (typeof PRICE_OFFER_STATUSES)[number];
+
+export type PriceOfferError = "not_negotiable" | "invalid_offer";
+
+export function priceOfferError(offer: { min?: number; max?: number }, listing: { negotiable: boolean; listedPrice: number | null }): PriceOfferError | null {
+  if (offer.min === undefined && offer.max === undefined) return null;
+  if (!listing.negotiable || !listing.listedPrice) return "not_negotiable";
+  const { min, max } = offer;
+  if (min === undefined || max === undefined || !Number.isFinite(min) || !Number.isFinite(max)) return "invalid_offer";
+  if (min <= 0 || max <= 0 || min > max || max > listing.listedPrice) return "invalid_offer";
+  return null;
+}
+
+// Prix affiché de l'annonce : par jour (location) ou total (vente).
+export const listedPrice = (kind: MarketplaceMode, listing: { priceDay?: number | null; salePrice?: number | null }) =>
+  (kind === "rental" ? listing.priceDay : listing.salePrice) ?? null;
+
 export const DEAL_TEXT_LIMITS = { name: 80, phone: 25, message: 1000, notes: 3000 } as const;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 

@@ -6,10 +6,15 @@ import { requireUser } from "./session";
 
 // Aides partagées par drivers.ts, tracking.ts, fleet.ts et trucks.ts.
 
-// « Transporteur Pro » : au moins 2 véhicules. Calculé à chaque fois, rien n'est stocké.
+// Véhicules de transport d'un compte (les annonces de location / vente relèvent du profil Propriétaire).
+export async function transportTrucks(ctx: QueryCtx, userId: Id<"users">): Promise<Doc<"trucks">[]> {
+  const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(100);
+  return trucks.filter((truck) => truck.listingMode === "transport");
+}
+
+// « Transporteur Pro » : au moins 2 véhicules de transport. Calculé à chaque fois, rien n'est stocké.
 export async function isFleetOwner(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
-  const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(FLEET_MIN_TRUCKS);
-  return trucks.length >= FLEET_MIN_TRUCKS;
+  return (await transportTrucks(ctx, userId)).length >= FLEET_MIN_TRUCKS;
 }
 
 export async function requireFleetOwner(ctx: QueryCtx | MutationCtx, token: string): Promise<Doc<"users">> {

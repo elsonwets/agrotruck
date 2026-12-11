@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { displayStatus, firstName, progress } from "../src/shared/fleet";
-import { currentMission, isFleetOwner, latestPosition, requireFleetOwner } from "./lib/fleet";
-import { getSessionUser } from "./lib/session";
+import { currentMission, isFleetOwner, latestPosition, requireFleetOwner, transportTrucks } from "./lib/fleet";
+import { getSessionUser, hasProfile } from "./lib/session";
 import { card, visibleOwner } from "./trucks";
 
 // Vues de la flotte : tableau de bord du transporteur Pro, et liste publique « Camions en direct » (sans position).
@@ -14,7 +14,7 @@ export const access = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await getSessionUser(ctx, token);
-    return { fleet: Boolean(user && user.role === "transporter" && (await isFleetOwner(ctx, user._id))) };
+    return { fleet: Boolean(user && hasProfile(user, "transporter") && (await isFleetOwner(ctx, user._id))) };
   },
 });
 
@@ -22,7 +22,7 @@ export const overview = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await requireFleetOwner(ctx, token);
-    const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
+    const trucks = await transportTrucks(ctx, user._id);
     return Promise.all(trucks.map(async (truck) => {
       const mission = await currentMission(ctx, truck._id);
       const position = await latestPosition(ctx, truck._id);

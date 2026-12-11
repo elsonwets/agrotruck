@@ -32,7 +32,7 @@ function EditTruck() {
 
   return <div className="mx-auto max-w-3xl">
     <PageTitle title={t.transporter.truckFormEdit} intro={truck.name} />
-    <div className="mt-6"><TruckForm truck={truck} onSaved={toList} /></div>
+    <div className="mt-6"><TruckForm truck={truck} modes={["transport"]} onSaved={toList} /></div>
     <div className="mt-8 border-t border-line pt-6">
       {confirm
         ? <div className="grid gap-2 sm:grid-cols-2">

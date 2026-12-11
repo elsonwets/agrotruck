@@ -1,9 +1,13 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { matchesTransporter, transition } from "../src/shared/missions";
 import { canSee, declinePendingOffers, profileOf, truckCategories, view } from "./lib/missionView";
-import { requireUser } from "./lib/session";
+import { hasProfile, profilesOf, requireUser } from "./lib/session";
+
+// Rôle d'un compte dans une mission donnée (un compte peut être client et transporteur, mais pas sur la même mission).
+export const actingRole = (user: Doc<"users">, mission: Doc<"missions">) =>
+  user.role === "admin" ? "admin" as const : mission.producerId === user._id ? "producer" as const : "transporter" as const;
 import { vCategoryOrAny, vProductType, vZone } from "./lib/validators";
 
 // Missions de transport : le producteur publie, les transporteurs font des offres (offers.ts), le producteur en
@@ -121,12 +125,12 @@ export const act = mutation({
     if (!(await canSee(ctx, mission, user))) throw new ConvexError({ code: "not_found" });
     if (action === "assign") {
       const transporter = transporterId ? await ctx.db.get("users", transporterId) : null;
-      if (!transporter || transporter.role !== "transporter" || transporter.disabled) throw new ConvexError({ code: "transporter_required" });
+      if (!transporter || !hasProfile(transporter, "transporter") || transporter.disabled || transporter._id === mission.producerId) throw new ConvexError({ code: "transporter_required" });
     }
     const now = Date.now();
     // L'heure fournie est gardée si elle est plausible : ni dans le futur, ni avant la création de la mission.
     const when = at !== undefined && at <= now + 60_000 && at >= mission._creationTime ? at : now;
-    const result = transition(mission, action, { userId: user._id, role: user.role }, {
+    const result = transition(mission, action, { userId: user._id, role: actingRole(user, mission) }, {
       at: when, transporterId, comment: comment?.trim().slice(0, 300) || undefined,
     });
     if (!result.ok) throw new ConvexError({ code: result.error });
@@ -149,12 +153,12 @@ export const adminList = query({
   handler: async (ctx, { token }) => {
     const admin = await requireUser(ctx, token, ["admin"]);
     const missions = await ctx.db.query("missions").order("desc").take(500);
-    const transporters = (await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "transporter")).take(500)).filter((user) => !user.disabled);
+    const transporters = (await ctx.db.query("users").take(1000)).filter((user) => !user.disabled && profilesOf(user).includes("transporter"));
     const categories = new Map(await Promise.all(transporters.map(async (user) => [user._id, await truckCategories(ctx, user._id)] as const)));
     return Promise.all(missions.map(async (mission) => ({
       ...(await view(ctx, mission, admin)),
       candidateIds: mission.status === "pending"
-        ? transporters.filter((user) => matchesTransporter(mission, profileOf(user), categories.get(user._id))).map((user) => user._id)
+        ? transporters.filter((user) => user._id !== mission.producerId && matchesTransporter(mission, profileOf(user), categories.get(user._id))).map((user) => user._id)
         : undefined,
     })));
   },

@@ -5,9 +5,16 @@ export type Lang = (typeof LANGS)[number];
 export const DEFAULT_LANG: Lang = "pt"; // langue officielle de la Guinée-Bissau
 export const isLang = (value: unknown): value is Lang => LANGS.includes(value as Lang);
 
-export const ROLES = ["admin", "transporter", "producer"] as const;
+// Profils d'activité : un compte (un numéro de téléphone) peut en avoir plusieurs. « producer » est affiché
+// « Client » : il fait transporter, loue ou achète. « owner » loue ou vend ses véhicules via AgroTrucks.
+export const PROFILES = ["producer", "transporter", "owner"] as const;
+export type Profile = (typeof PROFILES)[number];
+export const isProfile = (value: unknown): value is Profile => PROFILES.includes(value as Profile);
+
+// `role` d'un compte : « admin », ou le profil choisi à l'inscription (profil principal).
+export const ROLES = ["admin", ...PROFILES] as const;
 export type Role = (typeof ROLES)[number];
-export const SIGNUP_ROLES = ["producer", "transporter"] as const; // l'admin n'est jamais créé par inscription
+export const SIGNUP_ROLES = PROFILES; // l'admin n'est jamais créé par inscription
 
 // Types de véhicules « comme on les appelle ici », dans l'ordre d'affichage (le camion d'abord).
 export const VEHICLE_CATEGORIES = ["camion", "camionnette", "moto_tricycle", "tracteur", "semi_remorque"] as const;

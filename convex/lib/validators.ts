@@ -1,16 +1,17 @@
 import { v, type VLiteral } from "convex/values";
 import {
-  AVAILABILITIES, LANGS, LISTING_MODES, MISSION_EVENT_TYPES, MISSION_STATUSES, PRODUCT_TYPES, ROLES, VEHICLE_CATEGORIES,
+  AVAILABILITIES, LANGS, LISTING_MODES, MISSION_EVENT_TYPES, MISSION_STATUSES, PRODUCT_TYPES, PROFILES, ROLES, VEHICLE_CATEGORIES,
 } from "../../src/shared/domain";
 import { zones } from "../../src/shared/zones";
 import { OFFER_STATUSES } from "../../src/shared/offers";
-import { CONDITIONS, DEAL_STATUSES } from "../../src/shared/marketplace";
+import { CONDITIONS, DEAL_STATUSES, PRICE_OFFER_STATUSES } from "../../src/shared/marketplace";
 
 // Validateurs Convex construits à partir des mêmes listes que l'interface : une seule source de vérité.
 const literals = <const T extends readonly string[]>(values: T) =>
   v.union(...(values.map((value) => v.literal(value)) as VLiteral<T[number], "required">[]));
 
 export const vRole = literals(ROLES);
+export const vProfile = literals(PROFILES);
 export const vLang = literals(LANGS);
 export const vCategory = literals(VEHICLE_CATEGORIES);
 export const vCategoryOrAny = v.union(vCategory, v.literal("any"));
@@ -23,6 +24,7 @@ export const vZone = literals(zones.map(({ id }) => id));
 export const vOfferStatus = literals(OFFER_STATUSES);
 export const vCondition = literals(CONDITIONS);
 export const vDealStatus = literals(DEAL_STATUSES);
+export const vPriceOfferStatus = literals(PRICE_OFFER_STATUSES);
 export const vDealKind = v.union(v.literal("rental"), v.literal("sale"));
 
 export const vMissionEvent = v.object({

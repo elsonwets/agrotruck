@@ -49,9 +49,9 @@ function HowItWorksPage() {
 
     <div className="mt-10 grid gap-6 lg:grid-cols-2">
       <Steps title={t.howItWorks.producerTitle} steps={t.howItWorks.producerSteps}
-        cta={<Link to="/$lang/signup" params={{ lang }} search={{ role: "producer" }} className={buttonClass("primary")}>{t.home.ctaProducer}</Link>} />
+        cta={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "producer" }} className={buttonClass("primary")}>{t.home.ctaProducer}</Link>} />
       <Steps title={t.howItWorks.transporterTitle} steps={t.howItWorks.transporterSteps}
-        cta={<Link to="/$lang/signup" params={{ lang }} search={{ role: "transporter" }} className={buttonClass("secondary")}>{t.home.ctaBandButton}</Link>} />
+        cta={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "transporter" }} className={buttonClass("secondary")}>{t.home.ctaBandButton}</Link>} />
     </div>
 
     <section className="mt-6 flex gap-4 rounded-[var(--radius-card)] bg-brand-800 p-6 text-white sm:p-8">

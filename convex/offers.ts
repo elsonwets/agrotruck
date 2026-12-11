@@ -22,11 +22,12 @@ export const send = mutation({
     const mission = await ctx.db.get("missions", missionId);
     if (!mission) throw new ConvexError({ code: "not_found" });
     if (mission.status !== "pending") throw new ConvexError({ code: "already_taken" });
+    if (mission.producerId === user._id) throw new ConvexError({ code: "not_offered" }); // pas d'offre sur sa propre mission
     if (!(await isOfferedTo(ctx, mission, user))) throw new ConvexError({ code: "not_offered" });
     if (!isValidPrice(price)) throw new ConvexError({ code: "invalid_price" });
     if (truckId) {
       const truck = await ctx.db.get("trucks", truckId);
-      if (!truck || truck.ownerId !== user._id || truck.hidden) throw new ConvexError({ code: "invalid_truck" });
+      if (!truck || truck.ownerId !== user._id || truck.hidden || truck.listingMode !== "transport") throw new ConvexError({ code: "invalid_truck" });
     }
     const fields = { price, truckId, message: message?.trim().slice(0, 300) ?? "", status: "pending" as const, updatedAt: Date.now() };
     const existing = await ctx.db.query("offers").withIndex("by_missionId_and_transporterId", (q) => q.eq("missionId", missionId).eq("transporterId", user._id)).unique();
@@ -58,7 +59,7 @@ export const forMission = query({
   handler: async (ctx, { token, missionId }) => {
     const user = await requireUser(ctx, token, ["producer", "admin"]);
     const mission = await ctx.db.get("missions", missionId);
-    if (!mission || (user.role === "producer" && mission.producerId !== user._id)) return [];
+    if (!mission || (user.role !== "admin" && mission.producerId !== user._id)) return [];
     const offers = await ctx.db.query("offers").withIndex("by_missionId", (q) => q.eq("missionId", missionId)).take(100);
     const visible = offers.filter((offer) => offer.status !== "withdrawn");
     return sortOffers(await Promise.all(visible.map(async (offer) => {
@@ -91,7 +92,7 @@ export const choose = mutation({
     const transporter = await ctx.db.get("users", offer.transporterId);
     if (!transporter || transporter.disabled) throw new ConvexError({ code: "transporter_required" });
 
-    const result = transition(mission, "choose", { userId: user._id, role: user.role }, { transporterId: offer.transporterId });
+    const result = transition(mission, "choose", { userId: user._id, role: "producer" }, { transporterId: offer.transporterId });
     if (!result.ok) throw new ConvexError({ code: result.error });
     await ctx.db.patch("missions", mission._id, {
       status: result.mission.status,

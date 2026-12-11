@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { matchesTransporter } from "../../src/shared/missions";
 import type { VehicleCategory } from "../../src/shared/domain";
+import { hasProfile } from "./session";
 
 // Aides partagées par missions.ts et offers.ts.
 
@@ -10,11 +11,11 @@ export const contact = (user: Doc<"users"> | null, withPhone: boolean) =>
 
 export async function truckCategories(ctx: QueryCtx, userId: Id<"users">): Promise<VehicleCategory[]> {
   const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(100);
-  return trucks.filter((truck) => !truck.hidden).map((truck) => truck.category);
+  return trucks.filter((truck) => !truck.hidden && truck.listingMode === "transport").map((truck) => truck.category);
 }
 
 export function profileOf(user: Doc<"users">) {
-  return { id: user._id, role: user.role, disabled: user.disabled, vehicleCategories: user.vehicleCategories, workZones: user.workZones };
+  return { id: user._id, role: hasProfile(user, "transporter") ? "transporter" as const : user.role, disabled: user.disabled, vehicleCategories: user.vehicleCategories, workZones: user.workZones };
 }
 
 // La mission est-elle proposée à ce transporteur (bon type de véhicule + bonne région, mission en attente) ?
@@ -24,8 +25,8 @@ export async function isOfferedTo(ctx: QueryCtx, mission: Doc<"missions">, user:
 
 export async function canSee(ctx: QueryCtx, mission: Doc<"missions">, user: Doc<"users">): Promise<boolean> {
   if (user.role === "admin") return true;
-  if (user.role === "producer") return mission.producerId === user._id;
-  if (mission.transporterId === user._id) return true;
+  if (mission.producerId === user._id || mission.transporterId === user._id) return true;
+  if (!hasProfile(user, "transporter")) return false;
   // Un transporteur qui a fait une offre garde l'accès (pour voir si elle a été retenue).
   const offer = await ctx.db.query("offers").withIndex("by_missionId_and_transporterId", (q) => q.eq("missionId", mission._id).eq("transporterId", user._id)).unique();
   return Boolean(offer) || isOfferedTo(ctx, mission, user);
@@ -53,12 +54,12 @@ export async function truckSummary(ctx: QueryCtx, truckId: Id<"trucks"> | undefi
 // - le numéro du producteur n'est donné qu'au transporteur retenu ;
 // - un transporteur voit sa propre offre ; le producteur et l'admin voient le nombre d'offres en attente.
 export async function view(ctx: QueryCtx, mission: Doc<"missions">, viewer: Doc<"users">) {
-  const isAssigned = viewer.role === "transporter" && mission.transporterId === viewer._id;
-  const isOwner = viewer.role === "producer" && mission.producerId === viewer._id;
+  const isAssigned = mission.transporterId === viewer._id;
+  const isOwner = mission.producerId === viewer._id;
   const isAdmin = viewer.role === "admin";
   const producer = await ctx.db.get("users", mission.producerId);
   const transporter = mission.transporterId ? await ctx.db.get("users", mission.transporterId) : null;
-  const myOffer = viewer.role === "transporter"
+  const myOffer = hasProfile(viewer, "transporter")
     ? await ctx.db.query("offers").withIndex("by_missionId_and_transporterId", (q) => q.eq("missionId", mission._id).eq("transporterId", viewer._id)).unique()
     : null;
   const pendingOffers = isOwner || isAdmin
