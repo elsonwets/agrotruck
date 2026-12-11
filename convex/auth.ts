@@ -4,6 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { normalizePhone, PIN_PATTERN, type Profile } from "../src/shared/domain";
 import { ensureProfiles } from "./lib/profiles";
+import { attachGuestDeals } from "./lib/threads";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
 import { hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
 import { getSessionUser, profilesOf, SESSION_DAYS } from "./lib/session";
@@ -65,7 +66,10 @@ export const signup = mutation({
       ...(args.role === "transporter" ? { vehicleCategories: [...new Set(args.vehicleCategories ?? [])], workZones: [...new Set(args.workZones ?? [])] } : {}),
       ...(args.role === "owner" ? { ownerZones: [...new Set(args.ownerZones ?? [])] } : {}),
     });
-    return { ok: true, token: await openSession(ctx, userId, now), role: args.role, profiles: [args.role], displayName };
+    // Demandes de location / achat faites sans compte avec ce numéro : rattachées à l'espace Client.
+    await attachGuestDeals(ctx, (await ctx.db.get("users", userId))!);
+    const created = (await ctx.db.get("users", userId))!;
+    return { ok: true, token: await openSession(ctx, userId, now), role: args.role, profiles: profilesOf(created), displayName };
   },
 });
 
@@ -82,7 +86,9 @@ export const login = mutation({
     }
     await clearAttempts(ctx, key);
     if (user.disabled) return { ok: false, error: "disabled" };
-    const profiles = await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
+    await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
+    await attachGuestDeals(ctx, (await ctx.db.get("users", user._id))!);
+    const profiles = profilesOf((await ctx.db.get("users", user._id))!);
     return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName };
   },
 });

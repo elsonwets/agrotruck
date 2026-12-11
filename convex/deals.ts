@@ -1,12 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { normalizePhone } from "../src/shared/domain";
 import {
   canMoveDeal, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
 } from "../src/shared/marketplace";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
+import { newSessionToken, sha256 } from "./lib/security";
+import { dealEvent } from "./lib/threads";
+import { GUEST_LINK_DAYS } from "../src/shared/messages";
+import { guestDeal } from "./messages";
 import { getSessionUser, hasProfile, requireUser } from "./lib/session";
 import { vDealStatus, vZone } from "./lib/validators";
 import { visibleOwner } from "./trucks";
@@ -18,7 +22,7 @@ import { visibleOwner } from "./trucks";
 export const DEAL_PHONE_LIMIT: AttemptLimit = { max: 5, windowMinutes: 60, lockMinutes: 60 };
 export const DEAL_GLOBAL_LIMIT: AttemptLimit = { max: 120, windowMinutes: 10, lockMinutes: 10 };
 
-type CreateResult = { ok: true } | {
+type CreateResult = { ok: true; guestToken?: string } | {
   ok: false;
   error: "rate_limited" | "not_found" | "invalid_name" | "invalid_phone" | "invalid_date" | "not_negotiable" | "invalid_offer" | "own_listing";
 };
@@ -75,6 +79,8 @@ export const create = mutation({
       await ctx.db.patch("users", client._id, { profiles: [...(await ensureProfiles(ctx, client)), "producer"] });
     }
     const hasOffer = offer.min !== undefined && offer.max !== undefined;
+    // Lien de suivi secret (sans compte) : seule son empreinte est gardée ; un nouveau lien remplace l'ancien.
+    const guestToken = newSessionToken();
     const fields = {
       ...input,
       clientPhoneKey: phoneKey,
@@ -85,7 +91,16 @@ export const create = mutation({
       offerMax: hasOffer ? Math.round(offer.max!) : undefined,
       offerStatus: hasOffer ? "pending" as const : undefined,
       offerAnsweredAt: undefined,
+      guestTokenHash: await sha256(guestToken),
+      guestExpiresAt: now + GUEST_LINK_DAYS * 86_400_000,
       updatedAt: now,
+    };
+    const announce = async (id: Id<"dealRequests">) => {
+      const deal = (await ctx.db.get("dealRequests", id))!;
+      // Fil client : la demande complète ; fil propriétaire : dates et proposition seulement, jamais le client.
+      await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null, message: deal.message }, ["client"]);
+      await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null }, ["owner"]);
+      if (hasOffer) await dealEvent(ctx, deal, "offer_made", { kind, min: deal.offerMin, max: deal.offerMax });
     };
     // Même numéro, même véhicule, demande encore ouverte : on la met à jour au lieu d'en créer une deuxième.
     const previous = await ctx.db.query("dealRequests")
@@ -93,9 +108,10 @@ export const create = mutation({
       .order("desc").first();
     if (previous && (previous.status === "new" || previous.status === "contacted")) {
       await ctx.db.patch("dealRequests", previous._id, fields);
-      return { ok: true };
+      await announce(previous._id);
+      return { ok: true, guestToken };
     }
-    await ctx.db.insert("dealRequests", {
+    const id = await ctx.db.insert("dealRequests", {
       ...fields,
       truckId: truck._id,
       ownerId: truck.ownerId,
@@ -105,7 +121,36 @@ export const create = mutation({
       history: [{ status: "new", at: now }],
       notes: "",
     });
-    return { ok: true };
+    await announce(id);
+    return { ok: true, guestToken };
+  },
+});
+
+// Suivi d'une demande par son lien secret (client sans compte) : statut, véhicule, proposition. Jamais le
+// propriétaire. Le fil avec AgroTrucks se lit par messages.byTarget avec le même jeton.
+export const guest = query({
+  args: { guestToken: v.string() },
+  handler: async (ctx, { guestToken }) => {
+    const deal = await guestDeal(ctx, guestToken);
+    if (!deal) return null;
+    const truck = await ctx.db.get("trucks", deal.truckId);
+    const visible = truck && !truck.hidden && isMarketplace(truck.listingMode);
+    return {
+      _id: deal._id,
+      kind: deal.kind,
+      status: deal.status,
+      truckName: deal.truckName,
+      truckCategory: deal.truckCategory,
+      slug: visible ? truck.slug : null,
+      photoUrl: visible && truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
+      clientName: deal.clientName,
+      startDate: deal.startDate ?? null,
+      endDate: deal.endDate ?? null,
+      offer: deal.offerMin !== undefined && deal.offerMax !== undefined ? { min: deal.offerMin, max: deal.offerMax, status: deal.offerStatus ?? "pending" } : null,
+      agreedPrice: deal.status === "contract_ready" || deal.status === "closed" ? deal.agreedPrice ?? null : null,
+      linked: Boolean(deal.clientUserId),
+      expiresAt: deal.guestExpiresAt ?? 0,
+    };
   },
 });
 
@@ -199,6 +244,7 @@ export const answerOffer = mutation({
       ...(accept && request.agreedPrice === undefined ? { agreedPrice: request.offerMax * days } : {}),
       updatedAt: now,
     });
+    await dealEvent(ctx, request, accept ? "offer_accepted" : "offer_refused", { kind: request.kind, min: request.offerMin, max: request.offerMax });
     return null;
   },
 });
@@ -227,6 +273,7 @@ export const adminUpdate = mutation({
     if (agreedPrice !== undefined) patch.agreedPrice = amount(agreedPrice);
     if (commission !== undefined) patch.commission = amount(commission);
     await ctx.db.patch("dealRequests", requestId, patch);
+    if (patch.status) await dealEvent(ctx, request, "status", { status: patch.status });
     return null;
   },
 });

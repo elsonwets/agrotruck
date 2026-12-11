@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
-  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vPriceOfferStatus, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vProfile, vRole, vZone,
+  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vMessageEvent, vPriceOfferStatus, vThreadKind, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vProfile, vRole, vZone,
 } from "./lib/validators";
 
 export default defineSchema({
@@ -193,6 +193,9 @@ export default defineSchema({
     status: vDealStatus,
     history: v.array(v.object({ status: vDealStatus, at: v.number() })),
     notes: v.string(), // notes internes de l'admin
+    // Lien de suivi secret du client sans compte (empreinte SHA-256 seulement, comme les liens conducteurs)
+    guestTokenHash: v.optional(v.string()),
+    guestExpiresAt: v.optional(v.number()),
     agreedPrice: v.optional(v.number()), // FCFA
     commission: v.optional(v.number()), // FCFA
     updatedAt: v.number(),
@@ -201,7 +204,48 @@ export default defineSchema({
     .index("by_truckId", ["truckId"])
     .index("by_ownerId", ["ownerId"])
     .index("by_clientPhoneKey_and_truckId", ["clientPhoneKey", "truckId"])
-    .index("by_clientUserId", ["clientUserId"]),
+    .index("by_clientUserId", ["clientUserId"])
+    .index("by_guestTokenHash", ["guestTokenHash"]),
+
+  // Messagerie interne. Un fil est rattaché à une demande (deal_client / deal_owner), une offre ou une mission ;
+  // les droits sont recalculés à chaque appel à partir de cet objet (voir convex/messages.ts).
+  threads: defineTable({
+    kind: vThreadKind,
+    dealId: v.optional(v.id("dealRequests")),
+    offerId: v.optional(v.id("offers")),
+    missionId: v.optional(v.id("missions")),
+    title: v.string(), // véhicule ou trajet, pour la liste des conversations
+    lastMessageAt: v.number(),
+    lastPreview: v.string(),
+    adminUnread: v.number(), // messages non lus par l'équipe AgroTrucks (fils de location / vente)
+    guestUnread: v.optional(v.number()), // client sans compte (fil deal_client)
+  })
+    .index("by_dealId_and_kind", ["dealId", "kind"])
+    .index("by_offerId", ["offerId"])
+    .index("by_missionId_and_kind", ["missionId", "kind"])
+    .index("by_lastMessageAt", ["lastMessageAt"]),
+
+  // Participants avec un compte (client, transporteur, propriétaire) et leurs non-lus.
+  threadMembers: defineTable({
+    threadId: v.id("threads"),
+    userId: v.id("users"),
+    space: vProfile, // espace où le fil apparaît
+    unread: v.number(),
+    lastMessageAt: v.number(),
+  })
+    .index("by_userId_and_lastMessageAt", ["userId", "lastMessageAt"])
+    .index("by_threadId", ["threadId"]),
+
+  messages: defineTable({
+    threadId: v.id("threads"),
+    author: v.union(v.literal("member"), v.literal("admin"), v.literal("guest"), v.literal("system")),
+    userId: v.optional(v.id("users")),
+    body: v.string(),
+    event: v.optional(vMessageEvent),
+    clientId: v.optional(v.string()), // choisi par le téléphone : un message rejoué hors ligne n'est pas doublé
+  })
+    .index("by_threadId", ["threadId"])
+    .index("by_threadId_and_clientId", ["threadId", "clientId"]),
 
   // Dernière position connue de chaque camion : une ligne par camion, remplacée à chaque envoi (pas d'historique).
   positions: defineTable({
