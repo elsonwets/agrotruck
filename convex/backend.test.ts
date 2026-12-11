@@ -84,7 +84,7 @@ describe("trucks", () => {
     expect(await t.query(api.trucks.list, { category: "moto_tricycle" })).toHaveLength(0);
     expect(await t.query(api.trucks.list, { zone: "bafata" })).toHaveLength(1);
     const detail = await t.query(api.trucks.bySlug, { slug: catalogue[0].slug });
-    expect(detail?.ownerPhone).toBe("+245955000600");
+    expect(JSON.stringify(detail)).not.toContain("955000600"); // plus de téléphone public : messagerie interne
     expect((await t.query(api.users.me, { token })).vehicleCategories).toEqual(["camion"]);
   });
 

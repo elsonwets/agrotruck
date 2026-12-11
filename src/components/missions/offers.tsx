@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { MessageCircle, Phone, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { Button, buttonClass } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { useCachedQuery } from "~/lib/cached-query";
-import { cn, telUrl, whatsappUrl } from "~/lib/cn";
+import { cn } from "~/lib/cn";
+import { ThreadDetails } from "~/components/messages/thread-view";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { isOnline } from "~/lib/outbox-client";
@@ -94,11 +95,8 @@ export function OffersPanel({ mission }: { mission: MissionView }) {
           </div>
           <div className="mt-3"><TruckLine truck={offer.truck} /></div>
           {offer.message && <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-sm">{offer.message}</p>}
+          <div className="mt-3"><ThreadDetails title={t.messages.askOffer} target={{ offerId: offer._id }} /></div>
           {offer.status === "pending" && <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            {offer.transporter?.phone && <>
-              <a href={telUrl(offer.transporter.phone)} className={buttonClass("secondary", "md")}><Phone aria-hidden="true" />{t.common.call}</a>
-              <a href={whatsappUrl(offer.transporter.phone, "AgroTrucks")} target="_blank" rel="noreferrer" className={buttonClass("whatsapp", "md")}><MessageCircle aria-hidden="true" />{t.common.whatsapp}</a>
-            </>}
             {confirming === offer._id
               ? <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
                   <Button onClick={() => onChoose(offer._id)} disabled={busy}>{t.offers.confirmChoose(t.common.price(offer.price))}</Button>

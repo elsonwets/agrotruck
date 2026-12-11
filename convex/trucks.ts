@@ -185,11 +185,10 @@ export const bySlug = query({
         conditionNotes: truck.conditionNotes ?? null,
         year: truck.year ?? null,
         meter: truck.meter ?? null,
-        ownerPhone: null,
-        whatsapp: null,
       };
     }
-    return { ...details, kind: "transport" as const, ownerPhone: owner.phone, whatsapp: truck.whatsapp || owner.phone };
+    // Transport : plus de téléphone public, les échanges passent par la messagerie du site (offres et missions).
+    return { ...details, kind: "transport" as const };
   },
 });
 

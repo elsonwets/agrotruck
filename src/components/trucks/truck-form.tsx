@@ -78,7 +78,7 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
       brand: form.brand || undefined, model: form.model || undefined, plate: form.plate || undefined, capacityTons: Number(form.capacityTons || 0),
       zone: form.zone as Zone, location: form.location, serviceZones,
       goods: mode === "sale" ? [] : form.goods.split(",").map((good) => good.trim()).filter(Boolean),
-      description: form.description, whatsapp: marketplace ? undefined : form.whatsapp || undefined, photoIds: photos.map((photo) => photo.id),
+      description: form.description, photoIds: photos.map((photo) => photo.id), // plus de champ WhatsApp : messagerie interne
       condition, conditionNotes: form.conditionNotes || undefined, year: toNumber(form.year), meter: toNumber(form.meter),
       priceDay: mode === "rental" ? toNumber(form.priceDay) : undefined,
       priceWeek: mode === "rental" ? toNumber(form.priceWeek) : undefined,
@@ -204,7 +204,6 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
         onToggle={(zone) => setServiceZones(serviceZones.includes(zone) ? serviceZones.filter((item) => item !== zone) : [...serviceZones, zone])} />
       {mode !== "sale" && <Field id="truck-goods" label={t.transporter.goods}><Input id="truck-goods" value={form.goods} onChange={set("goods")} /></Field>}
       <Field id="truck-description" label={t.transporter.description}><Textarea id="truck-description" rows={4} value={form.description} onChange={set("description")} /></Field>
-      {!marketplace && <Field id="truck-whatsapp" label={`${t.transporter.whatsapp} (${t.common.optional})`}><Input id="truck-whatsapp" type="tel" inputMode="tel" value={form.whatsapp} onChange={set("whatsapp")} /></Field>}
     </Card>
 
     {marketplace && <Card className="grid gap-4 p-5 sm:p-6">

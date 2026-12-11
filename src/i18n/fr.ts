@@ -191,7 +191,7 @@ export const fr = {
     goods: "Marchandises acceptées",
     owner: "Proposé par",
     contactTitle: "Contacter le propriétaire",
-    contactHint: "Confirmez le prix, l'horaire et les conditions directement avec le propriétaire.",
+    contactHint: "Publiez une demande de ce type : le transporteur vous fait une offre et vous échangez par la messagerie d'AgroTrucks.",
     requestType: "Demander ce type de véhicule",
     noPhoto: "Pas encore de photo",
     back: "Tous les véhicules",

@@ -191,7 +191,7 @@ export const pt: Dict = {
     goods: "Mercadorias aceites",
     owner: "Proposto por",
     contactTitle: "Contactar o proprietário",
-    contactHint: "Confirme o preço, o horário e as condições diretamente com o proprietário.",
+    contactHint: "Publique um pedido deste tipo: o transportador faz-lhe uma oferta e falam pelas mensagens da AgroTrucks.",
     requestType: "Pedir este tipo de viatura",
     noPhoto: "Ainda sem fotografia",
     back: "Todas as viaturas",

@@ -80,7 +80,7 @@ function ProducerMission() {
         ? <OffersPanel mission={mission} />
         : <>
             <ContactCard title={t.producer.transporter} contact={mission.transporter}
-              empty={mission.status === "cancelled" ? t.missionStatus.cancelled : t.producer.waitingTransporter} />
+              empty={mission.status === "cancelled" ? t.missionStatus.cancelled : t.producer.waitingTransporter} missionId={mission.transporterId ? mission._id : undefined} />
             {mission.truck && <Card className="p-5"><p className="mb-3 font-semibold text-muted">{t.offers.truck}</p><TruckLine truck={mission.truck} /></Card>}
             {mission.truck && (mission.status === "assigned" || mission.status === "loaded") &&
               <LiveTruck missionId={mission._id} from={mission.pickupZone} to={mission.dropoffZone} />}

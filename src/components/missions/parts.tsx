@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { MessageCircle, Phone } from "lucide-react";
+import type { Id } from "../../../convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
-import { buttonClass } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import type { Dict } from "~/i18n";
-import { telUrl, whatsappUrl } from "~/lib/cn";
+import { ThreadView } from "~/components/messages/thread-view";
 import { useT } from "~/lib/i18n";
 import type { MissionStatus } from "~/shared/domain";
 import { zoneLabels } from "~/shared/zones";
@@ -90,7 +89,9 @@ export function MissionFacts({ mission }: { mission: MissionView }) {
   </Card>;
 }
 
-export function ContactCard({ title, contact, empty }: { title: string; contact: { name: string; phone?: string } | null; empty: string }) {
+// Contact de l'autre partie d'une mission. Les échanges passent par la messagerie du site (fil de la mission),
+// plus par des liens d'appel ou WhatsApp.
+export function ContactCard({ title, contact, empty, missionId }: { title: string; contact: { name: string; phone?: string } | null; empty: string; missionId?: Id<"missions"> }) {
   const t = useT();
   return <Card className="p-5">
     <h2 className="font-semibold text-muted">{title}</h2>
@@ -98,10 +99,7 @@ export function ContactCard({ title, contact, empty }: { title: string; contact:
       <p className="mt-1 text-lg font-semibold">{contact.name}</p>
       {contact.phone ? <>
         <p className="text-sm text-muted">{contact.phone}</p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <a href={telUrl(contact.phone)} className={buttonClass("secondary")}><Phone aria-hidden="true" />{t.common.call}</a>
-          <a href={whatsappUrl(contact.phone, "AgroTrucks")} target="_blank" rel="noreferrer" className={buttonClass("whatsapp")}><MessageCircle aria-hidden="true" />{t.common.whatsapp}</a>
-        </div>
+        {missionId && <div className="mt-4"><p className="mb-2 text-sm font-semibold">{t.messages.missionThread}</p><ThreadView target={{ missionId }} /></div>}
       </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
     </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
   </Card>;

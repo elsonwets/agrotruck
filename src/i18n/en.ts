@@ -191,7 +191,7 @@ export const en: Dict = {
     goods: "Goods accepted",
     owner: "Offered by",
     contactTitle: "Contact the owner",
-    contactHint: "Agree on price, time and conditions directly with the owner.",
+    contactHint: "Post a request for this type of vehicle: the transporter makes you an offer and you talk through the AgroTrucks messaging.",
     requestType: "Request this type of vehicle",
     noPhoto: "No photo yet",
     back: "All vehicles",

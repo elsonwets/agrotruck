@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, MessageCircle, Phone, Scale, Star } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, Scale, Star } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Badge, Card } from "~/components/ui/card";
@@ -15,7 +15,7 @@ import { AgroBadge, ConditionBadge, mainPrice, secondaryPrices } from "~/compone
 import { PhotoGallery } from "~/components/trucks/photo-gallery";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
-import { cn, telUrl, whatsappUrl } from "~/lib/cn";
+import { cn } from "~/lib/cn";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { breadcrumbJsonLd, seo, SITE_URL } from "~/lib/seo";
@@ -138,11 +138,8 @@ function TruckPage() {
         <Card className="sticky top-24 p-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t.truck.owner}</p>
           <p className="mt-1 text-xl font-semibold">{truck.ownerName}</p>
-          <p className="mt-1 text-sm text-muted">{truck.ownerPhone}</p>
           <div className="mt-5 grid gap-2">
-            <a href={telUrl(truck.ownerPhone)} className={buttonClass("primary", "lg")}><Phone aria-hidden="true" />{t.common.call}</a>
-            <a href={whatsappUrl(truck.whatsapp, `${truck.name} — AgroTrucks`)} target="_blank" rel="noreferrer" className={buttonClass("whatsapp", "lg")}><MessageCircle aria-hidden="true" />{t.common.whatsapp}</a>
-            <Link to="/$lang/producer/new" params={{ lang }} search={{ category: truck.category }} className={buttonClass("secondary", "lg")}>{t.truck.requestType}</Link>
+            <Link to="/$lang/producer/new" params={{ lang }} search={{ category: truck.category }} className={buttonClass("primary", "lg")}>{t.truck.requestType}</Link>
           </div>
           <p className="mt-5 text-xs leading-relaxed text-muted">{t.truck.contactHint}</p>
         </Card>

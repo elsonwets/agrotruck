@@ -10,6 +10,7 @@ import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
 import { Card, EmptyState, PageTitle } from "~/components/ui/card";
 import { OfferForm, TruckLine } from "~/components/missions/offers";
+import { ThreadDetails } from "~/components/messages/thread-view";
 import { Field, FormMessage, Input } from "~/components/ui/form";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
@@ -79,7 +80,9 @@ function TransporterMission() {
 
     <div className="mt-6 grid gap-4">
       <MissionFacts mission={mission} />
-      <ContactCard title={t.transporter.producer} contact={mission.producer} empty={t.transporter.producerHidden} />
+      <ContactCard title={t.transporter.producer} contact={mission.producer} empty={t.transporter.producerHidden} missionId={mine ? mission._id : undefined} />
+      {/* Avant le choix : questions sur son offre, dans le fil de l'offre. */}
+      {!mine && mission.myOffer && mission.myOffer.status !== "withdrawn" && <ThreadDetails title={t.messages.askOffer} target={{ offerId: mission.myOffer._id }} />}
       {mine && mission.truck && <Card className="p-5"><p className="mb-3 font-semibold text-muted">{t.offers.truck}</p><TruckLine truck={mission.truck} /></Card>}
       {shareTruckId && <Card className="p-5">
         <p className="font-semibold text-ink">{t.fleet.shareTitle}</p>

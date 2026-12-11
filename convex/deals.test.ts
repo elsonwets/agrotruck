@@ -53,7 +53,7 @@ describe("location / vente : annonce", () => {
     const live = await t.query(api.fleet.publicList, {});
     expect(catalogue).toHaveLength(1);
     expect(catalogue[0]).toMatchObject({ ownerName: null, condition: "good", priceDay: 45_000, photoCount: 4 });
-    expect(detail).toMatchObject({ kind: "marketplace", ownerName: null, ownerPhone: null, whatsapp: null, year: 2015, meter: 4200 });
+    expect(detail).toMatchObject({ kind: "marketplace", ownerName: null, year: 2015, meter: 4200 });
     expect(detail?.photoUrls).toHaveLength(4);
     expect(live).toHaveLength(0); // pas sur la page « en direct »
     const published = JSON.stringify([catalogue, detail, live]);
@@ -86,7 +86,7 @@ describe("location / vente : annonce", () => {
       });
     });
     expect(await t.query(api.trucks.list, { listingMode: "rental" })).toHaveLength(1);
-    expect((await t.query(api.trucks.bySlug, { slug: "ancien-tracteur-aa11bb" }))?.ownerPhone).toBeNull();
+    expect(await t.query(api.trucks.bySlug, { slug: "ancien-tracteur-aa11bb" })).not.toHaveProperty("ownerPhone");
     expect((await t.query(api.trucks.mine, { token: owner, scope: "marketplace" }))[0].missing).toEqual(["photos", "condition", "regions", "price"]);
   });
 });
