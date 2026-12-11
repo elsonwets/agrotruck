@@ -26,9 +26,9 @@ export function eventText(t: Dict, event: MessageEvent, body: string): string {
   const range = typeof data.min === "number" && typeof data.max === "number"
     ? `${t.owner.offerRange(t.common.price(data.min), t.common.price(data.max))} ${t.owner.offerUnit[kind]}` : "";
   if (event === "request") {
-    return kind === "sale" ? t.messages.events.request.sale()
-      : t.messages.events.request.rental(typeof data.startDate === "string" ? t.messages.dates(t.common.day(data.startDate), typeof data.endDate === "string" ? t.common.day(data.endDate) : null) : "")
-        + (typeof data.message === "string" && data.message ? ` « ${data.message} »` : "");
+    const sent = kind === "sale" ? t.messages.events.request.sale()
+      : t.messages.events.request.rental(typeof data.startDate === "string" ? t.messages.dates(t.common.day(data.startDate), typeof data.endDate === "string" ? t.common.day(data.endDate) : null) : "");
+    return sent + (typeof data.message === "string" && data.message ? ` « ${data.message} »` : "");
   }
   if (event === "offer_made") return t.messages.events.offerMade(range);
   if (event === "offer_accepted") return t.messages.events.offerAccepted(range);
