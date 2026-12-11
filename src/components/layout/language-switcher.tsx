@@ -15,7 +15,7 @@ export function LanguageSwitcher({ align = "right" }: { align?: "left" | "right"
 
   return <details {...detailsProps} className="group relative">
     <summary {...summaryProps} className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-sm font-semibold text-ink hover:border-brand-200 [&::-webkit-details-marker]:hidden" aria-label={t.nav.language}>
-      <Globe className="size-4 text-brand-700" aria-hidden="true" />
+      <Globe className="hidden size-4 text-brand-700 min-[400px]:block" aria-hidden="true" />
       {lang.toUpperCase()}
     </summary>
     <div role="menu" aria-label={t.nav.language} className={`absolute ${align === "left" ? "left-0" : "right-0"} z-50 mt-2 w-44 rounded-xl border border-line bg-white p-1.5 shadow-[var(--shadow-card)]`}>

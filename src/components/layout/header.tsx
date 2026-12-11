@@ -53,8 +53,8 @@ export function Header() {
         <HelpMenu />
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden">
-        {session && <Link to={home} params={{ lang }} aria-label={t.nav.mySpace}><Avatar name={session.displayName} size="lg" /></Link>}
+      <div className="flex items-center gap-1 sm:gap-2 lg:hidden">
+        {session && <Link to={home} params={{ lang }} aria-label={t.nav.mySpace}><Avatar name={session.displayName} /></Link>}
         <LanguageSwitcher />
         <HelpMenu />
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
