@@ -6,6 +6,7 @@ import { useLang, useT } from "~/lib/i18n";
 import { homePath, useSession } from "~/lib/session";
 import { AccountMenu, Avatar } from "./account-menu";
 import { Brand } from "./brand";
+import { HelpMenu } from "./help-menu";
 import { LanguageSwitcher } from "./language-switcher";
 
 const navLinks = [
@@ -13,9 +14,6 @@ const navLinks = [
   ["/$lang/rental", "rental"],
   ["/$lang/sale", "sale"],
   ["/$lang/fleet", "fleet"],
-  ["/$lang/how-it-works", "howItWorks"],
-  ["/$lang/pricing", "pricing"],
-  ["/$lang/about", "about"],
 ] as const;
 
 export function Header() {
@@ -24,12 +22,12 @@ export function Header() {
   const { status, session, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const navClass = "rounded-lg px-3 py-2 text-[15px] font-medium text-muted hover:bg-brand-50 hover:text-ink";
+  const navClass = "whitespace-nowrap rounded-lg px-3 py-2 text-[15px] font-medium text-muted hover:bg-brand-50 hover:text-ink";
 
   return <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur-sm">
     <div className="brand-stripe" />
-    <div className="container-page flex h-16 items-center justify-between gap-4">
-      <Brand />
+    <div className="container-page flex h-16 items-center justify-between gap-2 sm:gap-4">
+      <div className="shrink-0"><Brand /></div>
 
       <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 lg:flex">
         {navLinks.map(([to, key]) => (
@@ -37,25 +35,27 @@ export function Header() {
             {t.nav[key]}
           </Link>
         ))}
+        <div className="ml-1"><HelpMenu /></div>
       </nav>
 
       <div className="hidden items-center gap-2 lg:flex">
         <LanguageSwitcher />
         {status === "loading" && <div className="h-10 w-52" aria-hidden="true" />}
         {session && <>
-          <Link to={homePath[session.role]} params={{ lang }} className={buttonClass("primary", "sm")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
+          <Link to={homePath[session.role]} params={{ lang }} className={buttonClass("primary", "sm", "whitespace-nowrap")}><LayoutDashboard aria-hidden="true" />{t.nav.mySpace}</Link>
           <AccountMenu />
         </>}
         {status === "unauthenticated" && <>
-          <Link to="/$lang/login" params={{ lang }} className={buttonClass("ghost", "sm")}>{t.nav.login}</Link>
-          <Link to="/$lang/signup" params={{ lang }} className={buttonClass("primary", "sm")}>{t.nav.signup}</Link>
+          <Link to="/$lang/login" params={{ lang }} className={buttonClass("ghost", "sm", "whitespace-nowrap")}>{t.nav.login}</Link>
+          <Link to="/$lang/signup" params={{ lang }} className={buttonClass("primary", "sm", "whitespace-nowrap")}>{t.nav.signup}</Link>
         </>}
       </div>
 
-      <div className="flex items-center gap-2 lg:hidden">
+      <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden">
+        <HelpMenu />
         {session && <Link to={homePath[session.role]} params={{ lang }} aria-label={t.nav.mySpace}><Avatar name={session.displayName} size="lg" /></Link>}
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
-          className="grid size-11 place-items-center rounded-xl border border-line bg-white text-ink">
+          className="grid size-10 place-items-center rounded-xl border border-line bg-white text-ink sm:size-11">
           {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
         </button>
       </div>

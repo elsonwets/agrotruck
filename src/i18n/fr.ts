@@ -48,6 +48,7 @@ export const fr = {
     mainNav: "Navigation principale",
     skipToContent: "Aller au contenu",
     account: "Compte",
+    help: "Aide",
   },
 
   common: {

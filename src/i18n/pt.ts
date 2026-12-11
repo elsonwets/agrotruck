@@ -48,6 +48,7 @@ export const pt: Dict = {
     mainNav: "Navegação principal",
     skipToContent: "Ir para o conteúdo",
     account: "Conta",
+    help: "Ajuda",
   },
 
   common: {
