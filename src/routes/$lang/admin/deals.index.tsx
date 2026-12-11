@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { FileText } from "lucide-react";
+import { FileText, MessageSquare } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
@@ -105,7 +105,8 @@ function DealCard({ deal }: { deal: Deal }) {
       </div>
       <div className="flex flex-wrap gap-2">
         {truck && !truck.hidden && <Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className={buttonClass("ghost", "sm")}>{t.market.showListing}</Link>}
-        <Link to="/$lang/admin/deals/$requestId" params={{ lang, requestId: deal._id }} className={buttonClass("secondary", "sm")}><FileText aria-hidden="true" />{t.market.contract}</Link>
+        <Link to="/$lang/admin/deals/$requestId" params={{ lang, requestId: deal._id }} className={buttonClass("primary", "sm")}><MessageSquare aria-hidden="true" />{t.messages.title}</Link>
+        <Link to="/$lang/admin/deals/$requestId/contract" params={{ lang, requestId: deal._id }} className={buttonClass("secondary", "sm")}><FileText aria-hidden="true" />{t.market.contract}</Link>
       </div>
     </div>
 

@@ -3,9 +3,10 @@ import { useMutation, useQuery } from "convex/react";
 import { CircleCheck, Send } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { Button } from "~/components/ui/button";
+import { Link } from "@tanstack/react-router";
+import { Button, buttonClass } from "~/components/ui/button";
 import { Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
-import { useT } from "~/lib/i18n";
+import { useLang, useT } from "~/lib/i18n";
 import { useSession } from "~/lib/session";
 import { dealInputError, priceOfferError, rentalDays, type MarketplaceMode } from "~/shared/marketplace";
 import { zones, type Zone } from "~/shared/zones";
@@ -27,7 +28,9 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
   const [proposing, setProposing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ guestToken?: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const lang = useLang();
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: event.target.value });
   // Compte connecté : ses informations sont proposées tant que le champ n'a pas été modifié.
   const prefill = { clientName: me?.displayName ?? "", clientPhone: me?.phone ?? "", clientZone: me?.mainZone ?? "" };
@@ -53,7 +56,7 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
         offerMin: offer.min, offerMax: offer.max,
         token: token ?? undefined, website: form.website || undefined,
       });
-      if (result.ok) setSent(true);
+      if (result.ok) setSent({ guestToken: result.guestToken });
       else setError(result.error === "own_listing" ? t.market.ownListing : t.errors[result.error] ?? t.common.genericError);
     } catch {
       setError(t.common.genericError);
@@ -67,7 +70,21 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
       <CircleCheck className="mx-auto size-10 text-brand-700" aria-hidden="true" />
       <p className="mt-3 text-lg font-semibold text-brand-900">{t.market.sentTitle}</p>
       <p className="mt-1 text-brand-800">{t.market.sentText}</p>
-      <Button variant="ghost" size="sm" className="mt-3" onClick={() => setSent(false)}>{t.market.sentAgain}</Button>
+      {session
+        ? <Link to="/$lang/producer/requests" params={{ lang }} className={buttonClass("primary", "md", "mt-4 w-full")}>{t.messages.seeInSpace}</Link>
+        : sent.guestToken && <div className="mt-4 grid gap-2 text-left">
+            <p className="text-sm font-semibold text-brand-900">{t.messages.guestLink}</p>
+            <Link to="/$lang/deal/$token" params={{ lang, token: sent.guestToken }} className="break-all rounded-xl bg-white p-3 text-xs font-semibold text-brand-700 underline">
+              {`${typeof window === "undefined" ? "" : window.location.origin}/${lang}/deal/${sent.guestToken}`}
+            </Link>
+            <Button variant="secondary" size="sm" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/${lang}/deal/${sent.guestToken}`).then(() => setCopied(true)); }}>
+              {copied ? t.messages.copied : t.messages.copy}
+            </Button>
+            <p className="text-xs text-brand-800">{t.messages.guestLinkHint}</p>
+            <Link to="/$lang/signup" params={{ lang }} search={{ profile: "producer" }} className={buttonClass("primary", "md")}>{t.messages.createAccount}</Link>
+            <p className="text-xs text-brand-800">{t.messages.createAccountHint}</p>
+          </div>}
+      <Button variant="ghost" size="sm" className="mt-3" onClick={() => setSent(null)}>{t.market.sentAgain}</Button>
     </div>;
   }
 

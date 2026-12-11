@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
+import { ThreadDetails } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
 import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
@@ -55,6 +56,7 @@ function ClientRequests() {
             </p>}
             {request.agreedPrice !== null && <p className="mt-1 text-sm"><span className="font-semibold">{t.client.agreedPrice} :</span> {t.common.price(request.agreedPrice)}</p>}
           </div>
+          <div className="w-full"><ThreadDetails title={t.messages.withAgro} target={{ dealId: request._id, side: "client" }} /></div>
         </Card>
       ))}
       {requests === undefined && <p className="text-muted">{t.common.loading}</p>}

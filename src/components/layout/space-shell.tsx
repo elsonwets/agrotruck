@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import {
-  CirclePlus, ClipboardList, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
+  Bell, CirclePlus, ClipboardList, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
 } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { cn } from "~/lib/cn";
@@ -13,7 +13,7 @@ import { Avatar } from "./account-menu";
 import { Brand } from "./brand";
 import { LanguageSwitcher } from "./language-switcher";
 
-type Item = { to: string; label: string; icon: typeof Package; exact?: boolean };
+type Item = { to: string; label: string; icon: typeof Package; exact?: boolean; badge?: number };
 
 const spaceIcon: Record<Space, typeof Package> = { producer: Package, transporter: Truck, owner: KeyRound, admin: LayoutDashboard };
 
@@ -23,18 +23,22 @@ function useItems(space: Space): Item[] {
   const { session, token } = useSession();
   // « Ma flotte » et « Conducteurs » : seulement pour un transporteur avec 2 véhicules de transport ou plus.
   const access = useQuery(api.fleet.access, space === "transporter" && token ? { token } : "skip");
+  const unread = useQuery(api.messages.unread, token ? { token } : "skip");
   const profile = { to: "/$lang/profile", label: t.nav.profile, icon: UserRound };
+  const messages = { to: "/$lang/messages", label: t.messages.title, icon: MessageSquare, badge: unread?.[space] ?? 0 };
   if (!session) return [];
   const items: Record<Space, Item[]> = {
     producer: [
       { to: "/$lang/producer", label: t.space.producerTabs.missions, icon: Package, exact: true },
       { to: "/$lang/producer/new", label: t.space.producerTabs.new, icon: CirclePlus },
       { to: "/$lang/producer/requests", label: t.space.producerTabs.requests, icon: Handshake },
+      messages,
       profile,
     ],
     transporter: [
       { to: "/$lang/transporter", label: t.space.transporterTabs.available, icon: Search, exact: true },
       { to: "/$lang/transporter/missions", label: t.space.transporterTabs.assigned, icon: Route },
+      messages,
       { to: "/$lang/transporter/trucks", label: t.space.transporterTabs.trucks, icon: Truck },
       ...(access?.fleet ? [
         { to: "/$lang/transporter/fleet", label: t.space.transporterTabs.fleet, icon: MapIcon },
@@ -44,6 +48,7 @@ function useItems(space: Space): Item[] {
     ],
     owner: [
       { to: "/$lang/owner", label: t.space.ownerTabs.listings, icon: KeyRound, exact: true },
+      messages,
       { to: "/$lang/owner/listings/new", label: t.space.ownerTabs.add, icon: CirclePlus },
       profile,
     ],
@@ -51,6 +56,7 @@ function useItems(space: Space): Item[] {
       { to: "/$lang/admin", label: t.space.adminTabs.dashboard, icon: LayoutDashboard, exact: true },
       { to: "/$lang/admin/missions", label: t.space.adminTabs.missions, icon: ClipboardList },
       { to: "/$lang/admin/deals", label: t.space.adminTabs.deals, icon: Handshake },
+      messages,
       { to: "/$lang/admin/users", label: t.space.adminTabs.users, icon: Users },
       { to: "/$lang/admin/trucks", label: t.space.adminTabs.trucks, icon: Tags },
       profile,
@@ -88,13 +94,15 @@ function SpaceSwitcher({ onDone }: { onDone?: () => void }) {
 
 function NavList({ items, onDone }: { items: Item[]; onDone?: () => void }) {
   const lang = useLang();
+  const t = useT();
   return <ul className="grid gap-1">
     {items.map((item) => (
       <li key={item.to}>
         <Link to={item.to} params={{ lang }} onClick={onDone} activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
           className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-ink"
           activeProps={{ className: "bg-brand-800 !text-white hover:!bg-brand-800", "aria-current": "page" }}>
-          <item.icon className="size-5 shrink-0" aria-hidden="true" />{item.label}
+          <item.icon className="size-5 shrink-0" aria-hidden="true" /><span className="flex-1">{item.label}</span>
+          {item.badge ? <span className="grid min-w-6 place-items-center rounded-full bg-harvest-400 px-1.5 text-xs font-bold text-ink" aria-label={t.messages.unread(item.badge)}>{item.badge}</span> : null}
         </Link>
       </li>
     ))}
@@ -108,6 +116,7 @@ export function SpaceShell({ space, children }: { space: Space; children: React.
   const t = useT();
   const { session, signOut, setSpace, space: current } = useSession();
   const items = useItems(space);
+  const unreadTotal = items.find((item) => item.to === "/$lang/messages")?.badge ?? 0;
   const [menu, setMenu] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => { if (space !== current) setSpace(space); }, [space, current, setSpace]);
@@ -142,6 +151,11 @@ export function SpaceShell({ space, children }: { space: Space; children: React.
           {(() => { const Icon = spaceIcon[space]; return <Icon className="size-4 text-brand-700" aria-hidden="true" />; })()}{t.roles[space]}
         </p>
         <div className="flex items-center gap-2">
+          <Link to="/$lang/messages" params={{ lang }} aria-label={`${t.messages.title}${unreadTotal ? ` — ${t.messages.unread(unreadTotal)}` : ""}`}
+            className="relative grid size-10 place-items-center rounded-xl border border-line bg-white text-brand-700 hover:border-brand-200">
+            <Bell className="size-5" aria-hidden="true" />
+            {unreadTotal > 0 && <span className="absolute -right-1.5 -top-1.5 grid min-w-5 place-items-center rounded-full bg-flag-500 px-1 text-[11px] font-bold text-white">{unreadTotal}</span>}
+          </Link>
           <LanguageSwitcher />
           <Link to="/$lang/profile" params={{ lang }} className="flex min-h-10 items-center gap-2 rounded-xl border border-line bg-white py-1 pl-1 pr-1 sm:pr-3 hover:border-brand-200" aria-label={`${t.nav.profile} — ${session.displayName}`}>
             <Avatar name={session.displayName} />
@@ -160,7 +174,9 @@ export function SpaceShell({ space, children }: { space: Space; children: React.
             <Link to={item.to} params={{ lang }} activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
               className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-center text-[11px] font-semibold leading-tight text-muted"
               activeProps={{ className: "!text-brand-800", "aria-current": "page" }}>
-              <item.icon className="size-5" aria-hidden="true" /><span className="line-clamp-2">{item.label}</span>
+              <span className="relative"><item.icon className="size-5" aria-hidden="true" />
+                {item.badge ? <span className="absolute -right-2.5 -top-1.5 grid min-w-4 place-items-center rounded-full bg-flag-500 px-1 text-[10px] font-bold text-white">{item.badge}</span> : null}</span>
+              <span className="line-clamp-2">{item.label}</span>
             </Link>
           </li>
         ))}

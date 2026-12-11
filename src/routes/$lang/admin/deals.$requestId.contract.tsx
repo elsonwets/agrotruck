@@ -14,7 +14,7 @@ import { useNow } from "~/lib/use-now";
 import { rentalDays } from "~/shared/marketplace";
 import { zoneLabels } from "~/shared/zones";
 
-export const Route = createFileRoute("/$lang/admin/deals/$requestId")({
+export const Route = createFileRoute("/$lang/admin/deals/$requestId/contract")({
   head: ({ params }) => privateHead(params.lang),
   component: () => <SessionGate roles={["admin"]}><Contract /></SessionGate>,
 });
@@ -42,7 +42,7 @@ function Contract() {
 
   return <div>
     <div data-print-hidden className="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <Link to="/$lang/admin/deals" params={{ lang }} className={buttonClass("ghost", "sm")}><ArrowLeft aria-hidden="true" />{c.back}</Link>
+      <Link to="/$lang/admin/deals/$requestId" params={{ lang, requestId }} className={buttonClass("ghost", "sm")}><ArrowLeft aria-hidden="true" />{c.back}</Link>
       <Button onClick={() => window.print()}><Printer aria-hidden="true" />{c.print}</Button>
     </div>
 

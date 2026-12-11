@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { CircleAlert, Plus } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { ThreadDetails } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { ConditionBadge, dealTone, mainPrice } from "~/components/trucks/market-parts";
 import { Button, buttonClass } from "~/components/ui/button";
@@ -141,5 +142,6 @@ function RequestRow({ request }: { request: OwnerRequest }) {
       </>}
       {error && <div className="mt-2"><FormMessage>{error}</FormMessage></div>}
     </div>}
+    <div className="mt-3"><ThreadDetails title={t.messages.withAgro} target={{ dealId: request._id, side: "owner" }} /></div>
   </Card>;
 }

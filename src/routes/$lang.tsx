@@ -20,7 +20,7 @@ function LangLayout() {
   const t = useT();
   const lang = useLang();
   // Espace connecté : sa propre mise en page (barre latérale, navigation mobile), sans en-tête ni pied de page publics.
-  const inSpace = /^\/(fr|en|pt)\/(producer|transporter|owner|admin|profile|add-activity)(\/|$)/.test(useLocation().pathname);
+  const inSpace = /^\/(fr|en|pt)\/(producer|transporter|owner|admin|profile|add-activity|messages)(\/|$)/.test(useLocation().pathname);
   useEffect(() => {
     // Service worker (hors ligne) en production seulement ; il met en cache les écrans de la langue choisie.
     if (import.meta.env.PROD && "serviceWorker" in navigator) navigator.serviceWorker.register(`/sw.js?lang=${lang}`, { scope: "/" }).catch(() => undefined);

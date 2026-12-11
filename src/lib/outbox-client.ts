@@ -23,8 +23,9 @@ export function isOnline(): boolean {
 
 async function send(item: Pick<OutboxItem, "kind" | "args">): Promise<unknown> {
   if (!convex) throw new Error("Convex client not ready");
-  const call = item.kind === "create"
-    ? convex.mutation(api.missions.create, item.args as never)
+  // Un message porte son clientId : rejoué après une coupure, il n'est pas doublé (messages.send).
+  const call = item.kind === "create" ? convex.mutation(api.missions.create, item.args as never)
+    : item.kind === "message" ? convex.mutation(api.messages.send, item.args as never)
     : convex.mutation(api.missions.act, item.args as never);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), SEND_TIMEOUT); });

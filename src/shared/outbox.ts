@@ -1,8 +1,8 @@
-// File d'attente hors ligne : une action (publier une demande, « chargé », « livré ») part tout de suite si Convex
+// File d'attente hors ligne : une action (publier une demande, « chargé », « livré », un message) part tout de suite si Convex
 // est joignable, sinon elle est gardée sur le téléphone (IndexedDB) et rejouée dans l'ordre au retour du réseau.
 // « Accepter » et « Annuler » n'y passent jamais : il faut être en ligne pour ne pas promettre une mission déjà prise.
 
-export type OutboxKind = "create" | "loaded" | "delivered";
+export type OutboxKind = "create" | "loaded" | "delivered" | "message";
 
 export interface OutboxItem {
   id: string;
