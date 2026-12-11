@@ -1,22 +1,23 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { CirclePlus } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { Button } from "~/components/ui/button";
-import { Card, PageTitle } from "~/components/ui/card";
+import { Button, buttonClass } from "~/components/ui/button";
+import { Badge, Card, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { errorMessage } from "~/lib/errors";
-import { useT } from "~/lib/i18n";
+import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
-import { LANGS, VEHICLE_CATEGORIES, type Lang, type VehicleCategory } from "~/shared/domain";
+import { LANGS, PROFILES, VEHICLE_CATEGORIES, type Lang, type VehicleCategory } from "~/shared/domain";
 import { zones, type Zone } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/profile")({
   head: ({ params }) => privateHead(params.lang, dictFor(params.lang as Lang).profile.title),
-  component: () => <SessionGate roles={["admin", "transporter", "producer"]}><ProfilePage /></SessionGate>,
+  component: () => <SessionGate roles={["admin", ...PROFILES]}><ProfilePage /></SessionGate>,
 });
 
 function ProfilePage() {
@@ -31,8 +32,11 @@ type Me = NonNullable<ReturnType<typeof useQuery<typeof api.users.me>>>;
 
 function ProfileForm({ me }: { me: Me }) {
   const t = useT();
+  const lang = useLang();
   const token = useToken();
   const update = useMutation(api.users.updateProfile);
+  const has = (profile: (typeof PROFILES)[number]) => me.profiles.includes(profile);
+  const [ownerZones, setOwnerZones] = useState<Zone[]>(me.ownerZones);
   const [form, setForm] = useState({
     displayName: me.displayName, phone: me.phone, companyName: me.companyName ?? "", lang: me.lang ?? "",
     capacityTons: me.capacityTons?.toString() ?? "", mainZone: me.mainZone ?? "", mainLocation: me.mainLocation ?? "",
@@ -52,8 +56,9 @@ function ProfileForm({ me }: { me: Me }) {
       await update({
         token, displayName: form.displayName, phone: form.phone, companyName: form.companyName,
         ...(form.lang ? { lang: form.lang as Lang } : {}),
-        ...(me.role === "transporter" ? { vehicleCategories: categories, workZones, ...(form.capacityTons ? { capacityTons: Number(form.capacityTons) } : {}) } : {}),
-        ...(me.role === "producer" ? { mainZone: (form.mainZone || null) as Zone | null, mainLocation: form.mainLocation } : {}),
+        ...(has("owner") ? { ownerZones } : {}),
+        ...(has("transporter") ? { vehicleCategories: categories, workZones, ...(form.capacityTons ? { capacityTons: Number(form.capacityTons) } : {}) } : {}),
+        ...(has("producer") ? { mainZone: (form.mainZone || null) as Zone | null, mainLocation: form.mainLocation } : {}),
       });
       setMessage({ ok: true, text: t.profile.saved });
     } catch (error) {
@@ -64,7 +69,11 @@ function ProfileForm({ me }: { me: Me }) {
   };
 
   return <div className="mx-auto max-w-2xl">
-    <PageTitle title={t.profile.title} intro={t.roles[me.role]} />
+    <PageTitle title={t.profile.title} />
+    {me.role !== "admin" && <div className="mt-4 flex flex-wrap items-center gap-2">
+      {me.profiles.map((profile) => <Badge key={profile} tone="brand" className="px-3 py-1.5 text-sm">{t.roles[profile]}</Badge>)}
+      {me.profiles.length < PROFILES.length && <Link to="/$lang/add-activity" params={{ lang }} className={buttonClass("ghost", "sm")}><CirclePlus aria-hidden="true" />{t.profiles.addActivity}</Link>}
+    </div>}
     <Card className="mt-6 p-5 sm:p-7">
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -73,14 +82,16 @@ function ProfileForm({ me }: { me: Me }) {
         </div>
         <Field id="profile-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="profile-company" value={form.companyName} onChange={set("companyName")} /></Field>
 
-        {me.role === "transporter" && <>
+        {has("transporter") && <>
           <Chips label={t.auth.vehicles} options={VEHICLE_CATEGORIES.map((id) => ({ id, label: t.categories[id].label }))} selected={categories} onToggle={(value) => setCategories(toggle(categories, value))} />
           <Field id="profile-capacity" label={t.profile.capacity}><Input id="profile-capacity" type="number" min="0" max="100" step="0.5" value={form.capacityTons} onChange={set("capacityTons")} /></Field>
           <Chips label={t.auth.workZones} options={zones} selected={workZones} onToggle={(value) => setWorkZones(toggle(workZones, value))} />
           <p className="-mt-2 text-sm text-muted">{t.profile.zonesHint}</p>
         </>}
 
-        {me.role === "producer" && <div className="grid gap-4 sm:grid-cols-2">
+        {has("owner") && <Chips label={t.profiles.ownerZones} options={zones} selected={ownerZones} onToggle={(value) => setOwnerZones(toggle(ownerZones, value))} />}
+
+        {has("producer") && <div className="grid gap-4 sm:grid-cols-2">
           <Field id="profile-zone" label={t.auth.region}>
             <Select id="profile-zone" value={form.mainZone} onChange={set("mainZone")}>
               <option value="">{t.producer.regionPlaceholder}</option>

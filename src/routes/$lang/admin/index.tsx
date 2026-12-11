@@ -23,6 +23,7 @@ function Dashboard() {
   const t = useT();
   const token = useToken();
   const missions = useQuery(api.missions.adminList, { token });
+  const deals = useQuery(api.deals.adminList, { token, status: "new" });
   const [month, setMonth] = useState(currentMonth);
   const stats = missionStats(missions ?? [], month);
   const waiting = missions?.filter((mission) => mission.candidateIds !== undefined) ?? [];
@@ -54,6 +55,11 @@ function Dashboard() {
     {waiting.length > 0 && <Link to="/$lang/admin/missions" params={{ lang }} search={{ status: "pending" }}
       className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-harvest-300 bg-harvest-100 p-4 font-semibold">
       <span>{t.admin.waiting(waiting.length, orphans)}</span><span className="text-brand-800">{t.admin.assignCta} →</span>
+    </Link>}
+
+    {deals && deals.counts.new > 0 && <Link to="/$lang/admin/deals" params={{ lang }} search={{ status: "new" }}
+      className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50 p-4 font-semibold">
+      <span>{t.market.dashboardBanner(deals.counts.new)}</span><span className="text-brand-800">{t.market.dashboardCta} →</span>
     </Link>}
 
     <Card className="mt-6 p-5 sm:p-6">

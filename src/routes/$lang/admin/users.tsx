@@ -27,12 +27,12 @@ function Users() {
   const users = useQuery(api.users.list, { token });
   const [filter, setFilter] = useState<Filter>("all");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const visible = users?.filter((user) => filter === "all" || user.role === filter);
+  const visible = users?.filter((user) => filter === "all" || (filter === "admin" ? user.role === "admin" : user.profiles.includes(filter)));
 
   return <>
     <PageTitle title={t.admin.usersTitle} intro={users ? String(users.length) : undefined} />
     <div className="mt-6 overflow-x-auto"><Tabs label={t.admin.usersTitle} value={filter} onChange={setFilter}
-      options={[["all", t.common.all], ["transporter", t.roles.transporter], ["producer", t.roles.producer], ["admin", t.roles.admin]]} /></div>
+      options={[["all", t.common.all], ["transporter", t.roles.transporter], ["producer", t.roles.producer], ["owner", t.roles.owner], ["admin", t.roles.admin]]} /></div>
     {message && <div className="mt-4"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
     <div className="mt-5 grid gap-3">
       {visible?.map((user) => <UserRow key={user._id} user={user} onDone={setMessage} />)}
@@ -51,9 +51,10 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
   const resetPin = useMutation(api.users.resetPin);
   const [pin, setPin] = useState<string | null>(null);
   const isMe = user._id === session?.userId;
-  const details = user.role === "transporter"
-    ? [user.vehicleCategories.map((category) => t.categories[category].label).join(", "), user.workZones.map((zone) => zoneLabels[zone]).join(", ")]
-    : user.role === "producer" ? [user.mainLocation, user.mainZone && zoneLabels[user.mainZone]] : [];
+  const details = [
+    ...(user.profiles.includes("transporter") ? [user.vehicleCategories.map((category) => t.categories[category].label).join(", "), user.workZones.map((zone) => zoneLabels[zone]).join(", ")] : []),
+    ...(user.profiles.includes("producer") ? [user.mainLocation, user.mainZone && zoneLabels[user.mainZone]] : []),
+  ];
 
   const run = async (action: () => Promise<unknown>, success: string) => {
     try { await action(); onDone({ ok: true, text: success }); return true; }
@@ -68,7 +69,7 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
         {details.filter(Boolean).length > 0 && <p className="mt-1 text-xs text-muted">{details.filter(Boolean).join(" · ")}</p>}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Badge tone="brand">{t.roles[user.role]}</Badge>
+        {(user.role === "admin" ? ["admin" as const] : user.profiles).map((role) => <Badge key={role} tone="brand">{t.roles[role]}</Badge>)}
         {user.disabled && <Badge tone="danger">{t.admin.blocked}</Badge>}
       </div>
     </div>

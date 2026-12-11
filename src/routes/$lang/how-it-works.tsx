@@ -2,6 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, WifiOff } from "lucide-react";
 import { buttonClass } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import { AgroBadge } from "~/components/trucks/market-parts";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
@@ -53,6 +54,18 @@ function HowItWorksPage() {
       <Steps title={t.howItWorks.transporterTitle} steps={t.howItWorks.transporterSteps}
         cta={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "transporter" }} className={buttonClass("secondary")}>{t.home.ctaBandButton}</Link>} />
     </div>
+
+    <section className="mt-16" aria-labelledby="market-title">
+      <AgroBadge />
+      <h2 id="market-title" className="mt-4 text-2xl font-bold sm:text-3xl">{t.howItWorks.marketTitle}</h2>
+      <p className="mt-2 max-w-3xl text-lg text-muted">{t.howItWorks.marketIntro}</p>
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Steps title={t.howItWorks.marketClientTitle} steps={t.howItWorks.marketClientSteps}
+          cta={<Link to="/$lang/rental" params={{ lang }} className={buttonClass("primary")}>{t.client.browse}</Link>} />
+        <Steps title={t.howItWorks.marketOwnerTitle} steps={t.howItWorks.marketOwnerSteps}
+          cta={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "owner" }} className={buttonClass("secondary")}>{t.profiles.cards.owner.title}</Link>} />
+      </div>
+    </section>
 
     <section className="mt-6 flex gap-4 rounded-[var(--radius-card)] bg-brand-800 p-6 text-white sm:p-8">
       <WifiOff className="size-8 shrink-0 text-harvest-300" aria-hidden="true" />

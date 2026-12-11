@@ -157,7 +157,6 @@ type MarketplaceTruck = Extract<NonNullable<FunctionReturnType<typeof api.trucks
 function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
   const lang = useLang();
   const t = useT();
-  const { session } = useSession();
   const mode = truck.listingMode === "sale" ? "sale" : "rental";
   const price = mainPrice(truck, t);
   const unit = meterUnit(truck.category);
@@ -218,9 +217,8 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
             <p className="mt-1 text-2xl font-bold text-brand-900">{price ?? t.market.priceOnRequest}</p>
             {secondaryPrices(truck, t).map((line) => <p key={line} className="text-sm text-muted">{line}</p>)}
           </div>
-          {session?.role === "transporter"
-            ? <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{t.market.ownListing}</p>
-            : <DealRequestForm truckId={truck._id} kind={mode} priceDay={truck.priceDay} />}
+          <DealRequestForm truckId={truck._id} kind={mode} priceDay={truck.priceDay} negotiable={truck.negotiable}
+            listedPrice={mode === "rental" ? truck.priceDay : truck.salePrice} />
           <div className="border-t border-line pt-4">
             <p className="text-sm font-semibold">{t.market.howTitle}</p>
             <ol className="mt-3 grid gap-2.5 text-sm text-muted">
