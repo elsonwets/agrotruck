@@ -52,6 +52,7 @@ export const publicList = query({
     const cards = [];
     for (const truck of trucks) {
       if (cards.length >= PUBLIC_SIZE) break;
+      if (truck.listingMode !== "transport") continue; // location / vente : pas sur la page « en direct »
       const owner = await visibleOwner(ctx, truck);
       if (!owner) continue;
       const mission = await currentMission(ctx, truck._id);

@@ -3,12 +3,16 @@ import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { useMutation } from "convex/react";
-import { ArrowLeft, Check, MapPin, MessageCircle, Phone, Scale, Star } from "lucide-react";
+import type { FunctionReturnType } from "convex/server";
+import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, MessageCircle, Phone, Scale, Star } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Badge, Card } from "~/components/ui/card";
 import { Button, buttonClass } from "~/components/ui/button";
 import { FormMessage } from "~/components/ui/form";
+import { DealRequestForm } from "~/components/trucks/deal-request-form";
+import { AgroBadge, ConditionBadge, mainPrice, secondaryPrices } from "~/components/trucks/market-parts";
+import { PhotoGallery } from "~/components/trucks/photo-gallery";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
 import { cn, telUrl, whatsappUrl } from "~/lib/cn";
@@ -17,6 +21,7 @@ import { useLang, useT } from "~/lib/i18n";
 import { breadcrumbJsonLd, seo, SITE_URL } from "~/lib/seo";
 import { useSession } from "~/lib/session";
 import type { Lang } from "~/shared/domain";
+import { meterUnit } from "~/shared/marketplace";
 import { zoneLabels } from "~/shared/zones";
 
 const truckQuery = (slug: string) => convexQuery(api.trucks.bySlug, { slug });
@@ -39,7 +44,9 @@ export const Route = createFileRoute("/$lang/trucks/$slug")({
       lang,
       path: `/trucks/${truck.slug}`,
       title: t.meta.truck(truck.name, category, zone),
-      description: t.meta.truckDescription(category, truck.capacityTons, zone, truck.ownerName),
+      description: truck.kind === "marketplace"
+        ? t.meta.marketplaceDescription(category, t.modes[truck.listingMode], zone)
+        : t.meta.truckDescription(category, truck.capacityTons, zone, truck.ownerName ?? ""),
       image: truck.photoUrls[0],
       type: "product",
       jsonLd: [
@@ -53,6 +60,10 @@ export const Route = createFileRoute("/$lang/trucks/$slug")({
           ...(truck.model ? { model: truck.model } : {}),
           ...(truck.photoUrls.length ? { image: truck.photoUrls } : {}),
           description: truck.description || undefined,
+          // Location / vente : l'offre est portée par AgroTrucks (intermédiaire), jamais par le propriétaire.
+          ...(truck.kind === "marketplace" && (truck.salePrice || truck.priceDay)
+            ? { offers: { "@type": "Offer", price: truck.salePrice ?? truck.priceDay, priceCurrency: "XOF", seller: { "@type": "Organization", name: "AgroTrucks" } } }
+            : {}),
           ...(truck.rating ? { aggregateRating: { "@type": "AggregateRating", ratingValue: truck.rating.overall, reviewCount: truck.rating.count, bestRating: 5, worstRating: 1 } } : {}),
         },
         breadcrumbJsonLd([{ name: t.meta.siteName, url: `${SITE_URL}/${lang}` }, { name: truck.name, url }]),
@@ -69,6 +80,7 @@ function TruckPage() {
   const { data: truck } = useSuspenseQuery(truckQuery(slug));
   const [photo, setPhoto] = useState(0);
   if (!truck) return null;
+  if (truck.kind === "marketplace") return <MarketplacePage truck={truck} />;
 
   const facts = [
     { icon: <Scale />, label: t.truck.capacity, value: t.common.tonnes(truck.capacityTons) },
@@ -133,6 +145,90 @@ function TruckPage() {
             <Link to="/$lang/producer/new" params={{ lang }} search={{ category: truck.category }} className={buttonClass("secondary", "lg")}>{t.truck.requestType}</Link>
           </div>
           <p className="mt-5 text-xs leading-relaxed text-muted">{t.truck.contactHint}</p>
+        </Card>
+      </aside>
+    </div>
+  </div>;
+}
+
+type MarketplaceTruck = Extract<NonNullable<FunctionReturnType<typeof api.trucks.bySlug>>, { kind: "marketplace" }>;
+
+// Location / vente : photos d'abord, état, régions et prix ; aucun contact, la demande part chez AgroTrucks.
+function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
+  const lang = useLang();
+  const t = useT();
+  const { session } = useSession();
+  const mode = truck.listingMode === "sale" ? "sale" : "rental";
+  const price = mainPrice(truck, t);
+  const unit = meterUnit(truck.category);
+  const facts = [
+    { icon: <VehicleIcon category={truck.category} />, label: t.producer.vehicle, value: t.categories[truck.category].label },
+    { icon: <MapPin />, label: t.truck.zone, value: `${truck.location}, ${zoneLabels[truck.zone]}` },
+    { icon: <Scale />, label: t.truck.capacity, value: t.common.tonnes(truck.capacityTons) },
+    ...(truck.year ? [{ icon: <CalendarDays />, label: t.market.year, value: String(truck.year) }] : []),
+    ...(truck.meter !== null ? [{ icon: <Gauge />, label: t.market.meter[unit], value: t.market.meterValue[unit](truck.meter) }] : []),
+  ];
+
+  return <div className="container-page py-8 sm:py-12">
+    <Link to={mode === "sale" ? "/$lang/sale" : "/$lang/rental"} params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-900">
+      <ArrowLeft className="size-4" aria-hidden="true" />{t.nav[mode]}
+    </Link>
+
+    <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
+      <div>
+        <PhotoGallery photos={truck.photoUrls} name={truck.name} category={truck.category} />
+
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
+          <ConditionBadge condition={truck.condition} />
+          <Badge tone={truck.availability === "available" ? "success" : truck.availability === "in_transit" ? "harvest" : "danger"}>{t.availability[truck.availability]}</Badge>
+        </div>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{truck.name}</h1>
+        {(truck.brand || truck.model) && <p className="mt-1 text-muted">{[truck.brand, truck.model].filter(Boolean).join(" · ")}</p>}
+        <AgroBadge className="mt-4" />
+
+        {truck.condition && <section className="mt-8 rounded-2xl border border-line bg-white p-5" aria-labelledby="condition-title">
+          <h2 id="condition-title" className="text-lg font-semibold">{t.market.conditionTitle}</h2>
+          <p className="mt-2 font-semibold text-brand-800">{t.market.conditions[truck.condition]} <span className="font-normal text-muted">— {t.market.conditionHints[truck.condition]}</span></p>
+          {truck.conditionNotes && <p className="mt-2 whitespace-pre-line text-ink/85">{truck.conditionNotes}</p>}
+        </section>}
+
+        <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {facts.map((fact) => (
+            <div key={fact.label} className="rounded-2xl border border-line bg-white p-4">
+              <span className="text-brand-700 [&_svg]:size-5" aria-hidden="true">{fact.icon}</span>
+              <dt className="mt-3 text-xs text-muted">{fact.label}</dt>
+              <dd className="mt-0.5 font-semibold">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        {truck.description && <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-ink/85">{truck.description}</p>}
+
+        <div className="mt-8 grid gap-8 sm:grid-cols-2">
+          <TagList title={t.market.regionsPublic[mode]} values={truck.serviceZones.map((zone) => zoneLabels[zone])} />
+          {mode === "rental" && <TagList title={t.truck.goods} values={truck.goods} />}
+        </div>
+      </div>
+
+      <aside>
+        <Card className="sticky top-24 grid gap-5 p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t.market.priceTitle}</p>
+            <p className="mt-1 text-2xl font-bold text-brand-900">{price ?? t.market.priceOnRequest}</p>
+            {secondaryPrices(truck, t).map((line) => <p key={line} className="text-sm text-muted">{line}</p>)}
+          </div>
+          {session?.role === "transporter"
+            ? <p className="rounded-xl bg-canvas p-4 text-sm text-muted">{t.market.ownListing}</p>
+            : <DealRequestForm truckId={truck._id} kind={mode} priceDay={truck.priceDay} />}
+          <div className="border-t border-line pt-4">
+            <p className="text-sm font-semibold">{t.market.howTitle}</p>
+            <ol className="mt-3 grid gap-2.5 text-sm text-muted">
+              {t.market.howSteps.map((step, index) => (
+                <li key={step} className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand-800 text-xs font-bold text-white">{index + 1}</span>{step}</li>
+              ))}
+            </ol>
+          </div>
         </Card>
       </aside>
     </div>

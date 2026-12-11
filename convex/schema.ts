@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
-  vAvailability, vCategory, vCategoryOrAny, vLang, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vRole, vZone,
+  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vRole, vZone,
 } from "./lib/validators";
 
 export default defineSchema({
@@ -67,6 +67,17 @@ export default defineSchema({
     ratings: v.optional(v.object({ count: v.number(), vehicleQuality: v.number(), professionalism: v.number(), reliability: v.number() })),
     plate: v.optional(v.string()), // plaque d'immatriculation, en majuscules
     driverId: v.optional(v.id("drivers")), // conducteur affecté (gardé en cohérence avec drivers.truckId)
+    // Location / vente (facultatifs : les annonces publiées avant ces champs restent valides, le propriétaire
+    // est invité à les compléter). Les régions acceptées sont `serviceZones`.
+    condition: v.optional(vCondition),
+    conditionNotes: v.optional(v.string()),
+    year: v.optional(v.number()),
+    meter: v.optional(v.number()), // km, ou heures moteur pour un tracteur
+    priceDay: v.optional(v.number()), // FCFA
+    priceWeek: v.optional(v.number()),
+    priceMonth: v.optional(v.number()),
+    salePrice: v.optional(v.number()),
+    negotiable: v.optional(v.boolean()),
     updatedAt: v.number(),
   })
     .index("by_slug", ["slug"])
@@ -152,6 +163,35 @@ export default defineSchema({
     .index("by_driverId", ["driverId"])
     .index("by_truckId", ["truckId"])
     .index("by_expiresAt", ["expiresAt"]),
+
+  // Demandes de location / achat envoyées à AgroTrucks (intermédiaire). Coordonnées du client et du propriétaire
+  // visibles seulement par l'admin ; le propriétaire ne voit que le nombre et le statut de ses demandes.
+  dealRequests: defineTable({
+    truckId: v.id("trucks"),
+    ownerId: v.id("users"),
+    kind: vDealKind,
+    // Copie du véhicule au moment de la demande : le contrat reste lisible si l'annonce change ou disparaît.
+    truckName: v.string(),
+    truckCategory: vCategory,
+    clientName: v.string(),
+    clientPhone: v.string(),
+    clientPhoneKey: v.string(),
+    clientZone: v.optional(vZone),
+    clientUserId: v.optional(v.id("users")),
+    startDate: v.optional(v.string()), // YYYY-MM-DD (location)
+    endDate: v.optional(v.string()),
+    message: v.string(),
+    status: vDealStatus,
+    history: v.array(v.object({ status: vDealStatus, at: v.number() })),
+    notes: v.string(), // notes internes de l'admin
+    agreedPrice: v.optional(v.number()), // FCFA
+    commission: v.optional(v.number()), // FCFA
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_truckId", ["truckId"])
+    .index("by_ownerId", ["ownerId"])
+    .index("by_clientPhoneKey_and_truckId", ["clientPhoneKey", "truckId"]),
 
   // Dernière position connue de chaque camion : une ligne par camion, remplacée à chaque envoi (pas d'historique).
   positions: defineTable({

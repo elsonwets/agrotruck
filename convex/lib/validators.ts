@@ -4,6 +4,7 @@ import {
 } from "../../src/shared/domain";
 import { zones } from "../../src/shared/zones";
 import { OFFER_STATUSES } from "../../src/shared/offers";
+import { CONDITIONS, DEAL_STATUSES } from "../../src/shared/marketplace";
 
 // Validateurs Convex construits à partir des mêmes listes que l'interface : une seule source de vérité.
 const literals = <const T extends readonly string[]>(values: T) =>
@@ -20,6 +21,9 @@ export const vMissionStatus = literals(MISSION_STATUSES);
 export const vMissionEventType = literals(MISSION_EVENT_TYPES);
 export const vZone = literals(zones.map(({ id }) => id));
 export const vOfferStatus = literals(OFFER_STATUSES);
+export const vCondition = literals(CONDITIONS);
+export const vDealStatus = literals(DEAL_STATUSES);
+export const vDealKind = v.union(v.literal("rental"), v.literal("sale"));
 
 export const vMissionEvent = v.object({
   type: vMissionEventType,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
-import { Camera, X } from "lucide-react";
+import { Camera, CircleCheck, ShieldCheck, X } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -8,16 +8,20 @@ import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
 import { CategoryPicker } from "./category-picker";
+import { cn } from "~/lib/cn";
 import { errorMessage } from "~/lib/errors";
 import { useT } from "~/lib/i18n";
 import { useToken } from "~/lib/session";
 import { AVAILABILITIES, LISTING_MODES, type Availability, type ListingMode, type VehicleCategory } from "~/shared/domain";
+import { CONDITIONS, isMarketplace, meterUnit, MIN_MARKETPLACE_PHOTOS, missingForMarketplace, PHOTO_GUIDES, type Condition } from "~/shared/marketplace";
 import { zones, type Zone } from "~/shared/zones";
 
 export type OwnedTruck = FunctionReturnType<typeof api.trucks.mine>[number];
 type Photo = { id: Id<"_storage">; url: string };
 
 const MAX_PHOTOS = 6;
+const numberText = (value: number | undefined) => (value === undefined ? "" : String(value));
+const toNumber = (value: string) => (value.trim() ? Number(value.replace(/[\s.]/g, "").replace(",", ".")) : undefined);
 
 export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () => void }) {
   const t = useT();
@@ -25,19 +29,26 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
   const create = useMutation(api.trucks.create);
   const update = useMutation(api.trucks.update);
   const uploadUrl = useMutation(api.trucks.generateUploadUrl);
+  const [mode, setMode] = useState<ListingMode>(truck?.listingMode ?? "transport");
   const [form, setForm] = useState({
     name: truck?.name ?? "", brand: truck?.brand ?? "", model: truck?.model ?? "", plate: truck?.plate ?? "",
-    listingMode: truck?.listingMode ?? "transport", availability: truck?.availability ?? "available",
+    availability: truck?.availability ?? "available",
     capacityTons: truck ? String(truck.capacityTons) : "", zone: truck?.zone ?? "", location: truck?.location ?? "",
     goods: truck?.goods.join(", ") ?? "", description: truck?.description ?? "", whatsapp: truck?.whatsapp ?? "",
+    conditionNotes: truck?.conditionNotes ?? "", year: numberText(truck?.year), meter: numberText(truck?.meter),
+    priceDay: numberText(truck?.priceDay), priceWeek: numberText(truck?.priceWeek), priceMonth: numberText(truck?.priceMonth), salePrice: numberText(truck?.salePrice),
   });
   const [category, setCategory] = useState<VehicleCategory | undefined>(truck?.category);
+  const [condition, setCondition] = useState<Condition | undefined>(truck?.condition);
+  const [negotiable, setNegotiable] = useState(truck?.negotiable ?? false);
   const [serviceZones, setServiceZones] = useState<Zone[]>(truck?.serviceZones ?? []);
   const [photos, setPhotos] = useState<Photo[]>(truck ? truck.photoIds.map((id, index) => ({ id, url: truck.photoUrls[index] ?? "" })) : []);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: event.target.value });
+  const marketplace = isMarketplace(mode);
+  const unit = meterUnit(category ?? "camion");
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -59,15 +70,24 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!category) { setError(t.transporter.category); return; }
-    setBusy(true);
-    setError(null);
     const fields = {
-      token, name: form.name, category, listingMode: form.listingMode as ListingMode, availability: form.availability as Availability,
+      token, name: form.name, category, listingMode: mode, availability: form.availability as Availability,
       brand: form.brand || undefined, model: form.model || undefined, plate: form.plate || undefined, capacityTons: Number(form.capacityTons || 0),
       zone: form.zone as Zone, location: form.location, serviceZones,
-      goods: form.goods.split(",").map((good) => good.trim()).filter(Boolean),
-      description: form.description, whatsapp: form.whatsapp || undefined, photoIds: photos.map((photo) => photo.id),
+      goods: mode === "sale" ? [] : form.goods.split(",").map((good) => good.trim()).filter(Boolean),
+      description: form.description, whatsapp: marketplace ? undefined : form.whatsapp || undefined, photoIds: photos.map((photo) => photo.id),
+      condition, conditionNotes: form.conditionNotes || undefined, year: toNumber(form.year), meter: toNumber(form.meter),
+      priceDay: mode === "rental" ? toNumber(form.priceDay) : undefined,
+      priceWeek: mode === "rental" ? toNumber(form.priceWeek) : undefined,
+      priceMonth: mode === "rental" ? toNumber(form.priceMonth) : undefined,
+      salePrice: mode === "sale" ? toNumber(form.salePrice) : undefined,
+      negotiable: mode === "sale" ? negotiable : undefined,
     };
+    // Même contrôle que le serveur, pour un message immédiat.
+    const [missing] = missingForMarketplace(fields);
+    if (missing) { setError(t.errors[`incomplete_${missing}`] ?? t.common.genericError); return; }
+    setBusy(true);
+    setError(null);
     try {
       if (truck) await update({ ...fields, truckId: truck._id });
       else await create(fields);
@@ -79,8 +99,58 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
     }
   };
 
+  const photoCard = <Card className="p-5 sm:p-6">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <p className="text-sm font-semibold">{marketplace ? t.market.photosTitle : t.transporter.photos}</p>
+      {marketplace && <p className={cn("text-sm font-semibold", photos.length >= MIN_MARKETPLACE_PHOTOS ? "text-brand-700" : "text-harvest-700")}>
+        {t.market.photoProgress(photos.length, MIN_MARKETPLACE_PHOTOS)}
+      </p>}
+    </div>
+    {marketplace && <>
+      <p className="mt-1 text-sm text-muted">{t.market.photosHint(MIN_MARKETPLACE_PHOTOS)}</p>
+      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {PHOTO_GUIDES.map((guide, index) => (
+          <li key={guide} className={cn("flex items-center gap-2 rounded-xl border px-3 py-2 text-sm", index < photos.length ? "border-brand-200 bg-brand-50 text-brand-800" : "border-dashed border-line text-muted")}>
+            {index < photos.length ? <CircleCheck className="size-4 shrink-0" aria-hidden="true" /> : <Camera className="size-4 shrink-0" aria-hidden="true" />}{t.market.photoGuides[guide]}
+          </li>
+        ))}
+      </ul>
+    </>}
+    <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
+      {photos.map((photo, index) => (
+        <div key={photo.id} className="relative overflow-hidden rounded-xl border border-line bg-brand-50">
+          {photo.url && <img src={photo.url} alt="" className="aspect-square w-full object-cover" />}
+          <button type="button" onClick={() => setPhotos(photos.filter((_, other) => other !== index))} aria-label={t.transporter.removePhoto}
+            className="absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-white text-ink shadow"><X className="size-4" aria-hidden="true" /></button>
+        </div>
+      ))}
+      {photos.length < MAX_PHOTOS && <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed border-brand-200 bg-white text-center text-xs font-semibold text-brand-700 hover:bg-brand-50">
+        <span className="grid place-items-center gap-1 p-2"><Camera className="size-6" aria-hidden="true" />{uploading ? t.transporter.uploading : t.transporter.addPhotos}</span>
+        <input type="file" accept="image/*" multiple className="sr-only" disabled={uploading} onChange={(event) => void addPhotos(event.target.files)} />
+      </label>}
+    </div>
+  </Card>;
+
   return <form onSubmit={submit} className="grid gap-6">
+    <Card className="p-5 sm:p-6">
+      <fieldset>
+        <legend className="text-sm font-semibold">{t.market.modeTitle}</legend>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          {LISTING_MODES.map((value) => (
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+              className={cn("rounded-xl border p-4 text-left", mode === value ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white hover:border-brand-200")}>
+              <span className="block font-semibold">{t.modes[value]}</span>
+              <span className={cn("mt-1 block text-xs", mode === value ? "text-white/80" : "text-muted")}>{t.market.modeHints[value]}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      {marketplace && <p className="mt-4 flex gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900"><ShieldCheck className="size-5 shrink-0 text-brand-700" aria-hidden="true" />{t.market.privacyNote}</p>}
+    </Card>
+
     <Card className="p-5 sm:p-6"><CategoryPicker value={category} onChange={setCategory} /></Card>
+
+    {marketplace && photoCard}
 
     <Card className="grid gap-5 p-5 sm:p-6">
       <Field id="truck-name" label={t.transporter.truckName}><Input id="truck-name" placeholder={t.transporter.truckNamePlaceholder} value={form.name} onChange={set("name")} required /></Field>
@@ -90,15 +160,32 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
         <Field id="truck-plate" label={`${t.transporter.plate} (${t.common.optional})`}><Input id="truck-plate" value={form.plate} onChange={set("plate")} autoCapitalize="characters" /></Field>
         <Field id="truck-capacity" label={t.transporter.capacity}><Input id="truck-capacity" type="number" min="0" max="100" step="0.5" value={form.capacityTons} onChange={set("capacityTons")} required /></Field>
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="truck-mode" label={t.transporter.listingMode}>
-          <Select id="truck-mode" value={form.listingMode} onChange={set("listingMode")}>{LISTING_MODES.map((mode) => <option key={mode} value={mode}>{t.modes[mode]}</option>)}</Select>
-        </Field>
-        <Field id="truck-availability" label={t.admin.status}>
-          <Select id="truck-availability" value={form.availability} onChange={set("availability")}>{AVAILABILITIES.map((value) => <option key={value} value={value}>{t.availability[value]}</option>)}</Select>
-        </Field>
-      </div>
+      <Field id="truck-availability" label={t.admin.status} className="sm:max-w-xs">
+        <Select id="truck-availability" value={form.availability} onChange={set("availability")}>{AVAILABILITIES.map((value) => <option key={value} value={value}>{t.availability[value]}</option>)}</Select>
+      </Field>
     </Card>
+
+    {marketplace && <Card className="grid gap-5 p-5 sm:p-6">
+      <fieldset>
+        <legend className="text-sm font-semibold">{t.market.conditionTitle}</legend>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {CONDITIONS.map((value) => (
+            <button key={value} type="button" aria-pressed={condition === value} onClick={() => setCondition(value)}
+              className={cn("rounded-xl border p-3 text-left", condition === value ? "border-brand-800 bg-brand-50 ring-1 ring-brand-800" : "border-line bg-white hover:border-brand-200")}>
+              <span className="block font-semibold">{t.market.conditions[value]}</span>
+              <span className="block text-xs text-muted">{t.market.conditionHints[value]}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <Field id="truck-condition-notes" label={`${t.market.conditionNotes} (${t.common.optional})`}>
+        <Textarea id="truck-condition-notes" rows={3} maxLength={1000} placeholder={t.market.conditionNotesPlaceholder} value={form.conditionNotes} onChange={set("conditionNotes")} />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="truck-year" label={`${t.market.year} (${t.common.optional})`}><Input id="truck-year" type="number" inputMode="numeric" min="1950" max="2100" value={form.year} onChange={set("year")} /></Field>
+        <Field id="truck-meter" label={`${t.market.meterField[unit]} (${t.common.optional})`}><Input id="truck-meter" type="number" inputMode="numeric" min="0" value={form.meter} onChange={set("meter")} /></Field>
+      </div>
+    </Card>}
 
     <Card className="grid gap-5 p-5 sm:p-6">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -110,29 +197,31 @@ export function TruckForm({ truck, onSaved }: { truck?: OwnedTruck; onSaved: () 
         </Field>
         <Field id="truck-location" label={t.transporter.location}><Input id="truck-location" value={form.location} onChange={set("location")} required /></Field>
       </div>
-      <Chips label={t.transporter.serviceZones} options={zones} selected={serviceZones}
+      <Chips label={marketplace ? t.market.regionsField[mode === "sale" ? "sale" : "rental"] : t.transporter.serviceZones} options={zones} selected={serviceZones}
         onToggle={(zone) => setServiceZones(serviceZones.includes(zone) ? serviceZones.filter((item) => item !== zone) : [...serviceZones, zone])} />
-      <Field id="truck-goods" label={t.transporter.goods}><Input id="truck-goods" value={form.goods} onChange={set("goods")} /></Field>
+      {mode !== "sale" && <Field id="truck-goods" label={t.transporter.goods}><Input id="truck-goods" value={form.goods} onChange={set("goods")} /></Field>}
       <Field id="truck-description" label={t.transporter.description}><Textarea id="truck-description" rows={4} value={form.description} onChange={set("description")} /></Field>
-      <Field id="truck-whatsapp" label={`${t.transporter.whatsapp} (${t.common.optional})`}><Input id="truck-whatsapp" type="tel" inputMode="tel" value={form.whatsapp} onChange={set("whatsapp")} /></Field>
+      {!marketplace && <Field id="truck-whatsapp" label={`${t.transporter.whatsapp} (${t.common.optional})`}><Input id="truck-whatsapp" type="tel" inputMode="tel" value={form.whatsapp} onChange={set("whatsapp")} /></Field>}
     </Card>
 
-    <Card className="p-5 sm:p-6">
-      <p className="text-sm font-semibold">{t.transporter.photos}</p>
-      <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
-        {photos.map((photo, index) => (
-          <div key={photo.id} className="relative overflow-hidden rounded-xl border border-line bg-brand-50">
-            {photo.url && <img src={photo.url} alt="" className="aspect-square w-full object-cover" />}
-            <button type="button" onClick={() => setPhotos(photos.filter((_, other) => other !== index))} aria-label={t.transporter.removePhoto}
-              className="absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-white text-ink shadow"><X className="size-4" aria-hidden="true" /></button>
+    {marketplace && <Card className="grid gap-4 p-5 sm:p-6">
+      <p className="text-sm font-semibold">{t.market.priceTitle}</p>
+      {mode === "rental"
+        ? <div className="grid gap-4 sm:grid-cols-3">
+            <Field id="truck-price-day" label={t.market.priceDay}><Input id="truck-price-day" type="number" inputMode="numeric" min="0" step="500" value={form.priceDay} onChange={set("priceDay")} required /></Field>
+            <Field id="truck-price-week" label={`${t.market.priceWeek} (${t.common.optional})`}><Input id="truck-price-week" type="number" inputMode="numeric" min="0" step="500" value={form.priceWeek} onChange={set("priceWeek")} /></Field>
+            <Field id="truck-price-month" label={`${t.market.priceMonth} (${t.common.optional})`}><Input id="truck-price-month" type="number" inputMode="numeric" min="0" step="500" value={form.priceMonth} onChange={set("priceMonth")} /></Field>
           </div>
-        ))}
-        {photos.length < MAX_PHOTOS && <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed border-brand-200 bg-white text-center text-xs font-semibold text-brand-700 hover:bg-brand-50">
-          <span className="grid place-items-center gap-1 p-2"><Camera className="size-6" aria-hidden="true" />{uploading ? t.transporter.uploading : t.transporter.addPhotos}</span>
-          <input type="file" accept="image/*" multiple className="sr-only" disabled={uploading} onChange={(event) => void addPhotos(event.target.files)} />
-        </label>}
-      </div>
-    </Card>
+        : <div className="grid gap-4 sm:grid-cols-2 sm:items-end">
+            <Field id="truck-sale-price" label={t.market.salePrice}><Input id="truck-sale-price" type="number" inputMode="numeric" min="0" step="1000" value={form.salePrice} onChange={set("salePrice")} required /></Field>
+            <label className="flex min-h-12 items-center gap-3 rounded-xl border border-line bg-white px-4 text-sm font-semibold">
+              <input type="checkbox" className="size-5 accent-[var(--color-brand-800)]" checked={negotiable} onChange={(event) => setNegotiable(event.target.checked)} />
+              {t.market.negotiableField}
+            </label>
+          </div>}
+    </Card>}
+
+    {!marketplace && photoCard}
 
     {error && <FormMessage>{error}</FormMessage>}
     <Button type="submit" size="lg" disabled={busy || uploading}>{busy ? t.common.saving : truck ? t.common.save : t.transporter.publishTruck}</Button>

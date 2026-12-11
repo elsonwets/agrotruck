@@ -1,0 +1,70 @@
+import { ShieldCheck } from "lucide-react";
+import { Badge } from "~/components/ui/card";
+import type { Dict } from "~/i18n";
+import { cn } from "~/lib/cn";
+import { useT } from "~/lib/i18n";
+import type { ListingMode } from "~/shared/domain";
+import type { Condition } from "~/shared/marketplace";
+
+// Éléments communs des annonces de location / vente (catalogue, fiche, espace du propriétaire, admin).
+
+export interface MarketPrices {
+  listingMode: ListingMode;
+  priceDay: number | null;
+  priceWeek: number | null;
+  priceMonth: number | null;
+  salePrice: number | null;
+  negotiable: boolean;
+}
+
+// Prix principal : « 45 000 FCFA / jour » ou « 9 500 000 FCFA ».
+export function mainPrice(listing: MarketPrices, t: Dict): string | null {
+  if (listing.listingMode === "rental") return listing.priceDay ? t.market.perDay(t.common.price(listing.priceDay)) : null;
+  if (listing.listingMode === "sale") return listing.salePrice ? t.common.price(listing.salePrice) : null;
+  return null;
+}
+
+// Tarifs secondaires (semaine, mois) ou mention « négociable ».
+export function secondaryPrices(listing: MarketPrices, t: Dict): string[] {
+  if (listing.listingMode === "rental") {
+    return [
+      listing.priceWeek ? t.market.perWeek(t.common.price(listing.priceWeek)) : null,
+      listing.priceMonth ? t.market.perMonth(t.common.price(listing.priceMonth)) : null,
+    ].filter((value): value is string => Boolean(value));
+  }
+  if (listing.listingMode === "sale" && listing.salePrice) return [listing.negotiable ? t.market.negotiable : t.market.fixedPrice];
+  return [];
+}
+
+const conditionTone: Record<Condition, "success" | "brand" | "harvest" | "danger"> = {
+  excellent: "success", good: "brand", fair: "harvest", needs_repair: "danger",
+};
+
+export function ConditionBadge({ condition, className }: { condition: Condition | null; className?: string }) {
+  const t = useT();
+  if (!condition) return null;
+  return <Badge tone={conditionTone[condition]} className={className}>{t.market.conditionLabel} : {t.market.conditions[condition]}</Badge>;
+}
+
+// Bandeau « Location / vente encadrée par AgroTrucks · contrat ».
+export function AgroBadge({ short, className }: { short?: boolean; className?: string }) {
+  const t = useT();
+  return <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3 py-1.5 text-xs font-semibold text-white", className)}>
+    <ShieldCheck className="size-4 shrink-0 text-harvest-300" aria-hidden="true" />{short ? t.market.badgeShort : t.market.badge}
+  </span>;
+}
+
+// Les 3 étapes de la location / vente encadrée, en tête des pages Location et Vente.
+export function MarketplaceSteps() {
+  const t = useT();
+  return <div className="mt-8 rounded-[var(--radius-card)] border border-line bg-white p-5 sm:p-6">
+    <AgroBadge />
+    <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+      {t.market.catalogSteps.map((step, index) => (
+        <li key={step} className="flex items-center gap-3 text-sm font-semibold text-ink">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-harvest-100 text-sm font-bold text-harvest-700">{index + 1}</span>{step}
+        </li>
+      ))}
+    </ol>
+  </div>;
+}

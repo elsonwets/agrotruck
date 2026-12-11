@@ -92,7 +92,7 @@ describe("trucks", () => {
     const t = convexTest(schema, modules);
     const transporter = await signup(t, "transporter", "+245955000601");
     const truckId = await t.mutation(api.trucks.create, {
-      token: transporter, name: "Canter", category: "camionnette", listingMode: "rental", capacityTons: 3, zone: "bissau", location: "Bissau",
+      token: transporter, name: "Canter", category: "camionnette", listingMode: "transport", capacityTons: 3, zone: "bissau", location: "Bissau",
       serviceZones: [], goods: [], availability: "available", description: "", photoIds: [],
     });
     const producer = await signup(t, "producer", "+245955000602");

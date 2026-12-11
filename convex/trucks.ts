@@ -3,9 +3,12 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { requireUser } from "./lib/session";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
-import { vAvailability, vCategory, vListingMode, vZone } from "./lib/validators";
+import { vAvailability, vCategory, vCondition, vListingMode, vZone } from "./lib/validators";
+import { isMarketplace, missingForMarketplace } from "../src/shared/marketplace";
 
 // Annonces de véhicules. Pas de validation : un transporteur publie directement ; l'admin peut masquer une annonce.
+// Location / vente : AgroTrucks est l'intermédiaire. Ces annonces exigent photos, état, régions et prix, et
+// leurs données publiques ne contiennent jamais le nom ni le téléphone du propriétaire (filtre fait ici).
 
 const MAX_PHOTOS = 6;
 const CATALOG_SIZE = 60;
@@ -26,14 +29,36 @@ const truckFields = {
   photoIds: v.array(v.id("_storage")),
   whatsapp: v.optional(v.string()),
   plate: v.optional(v.string()),
+  condition: v.optional(vCondition),
+  conditionNotes: v.optional(v.string()),
+  year: v.optional(v.number()),
+  meter: v.optional(v.number()),
+  priceDay: v.optional(v.number()),
+  priceWeek: v.optional(v.number()),
+  priceMonth: v.optional(v.number()),
+  salePrice: v.optional(v.number()),
+  negotiable: v.optional(v.boolean()),
 };
+
+const MAX_PRICE = 10_000_000_000; // FCFA
+
+// Prix en FCFA : entier positif, sinon absent.
+function price(value: number | undefined): number | undefined {
+  if (value === undefined || value === 0) return undefined;
+  if (!Number.isFinite(value) || value < 0 || value > MAX_PRICE) throw new ConvexError({ code: "invalid_price" });
+  return Math.round(value);
+}
 
 function clean(input: ObjectType<typeof truckFields>) {
   const name = input.name.trim().slice(0, 80);
   if (!name) throw new ConvexError({ code: "invalid_name" });
   if (!(input.capacityTons >= 0 && input.capacityTons <= 100)) throw new ConvexError({ code: "invalid_capacity" });
   if (input.photoIds.length > MAX_PHOTOS) throw new ConvexError({ code: "too_many_photos" });
-  return {
+  const year = input.year ? Math.round(input.year) : undefined;
+  if (year !== undefined && (year < 1950 || year > new Date().getUTCFullYear() + 1)) throw new ConvexError({ code: "invalid_year" });
+  if (input.meter !== undefined && !(input.meter >= 0 && input.meter <= 10_000_000)) throw new ConvexError({ code: "invalid_meter" });
+  const marketplace = isMarketplace(input.listingMode);
+  const fields = {
     ...input,
     name,
     brand: input.brand?.trim().slice(0, 40) || undefined,
@@ -42,9 +67,21 @@ function clean(input: ObjectType<typeof truckFields>) {
     serviceZones: [...new Set(input.serviceZones)],
     goods: input.goods.map((good) => good.trim().slice(0, 40)).filter(Boolean).slice(0, 12),
     description: input.description.trim().slice(0, 1500),
-    whatsapp: input.whatsapp?.trim().slice(0, 25) || undefined,
+    // Location / vente : aucun contact public, AgroTrucks fait le lien. Le numéro WhatsApp n'est pas gardé.
+    whatsapp: marketplace ? undefined : input.whatsapp?.trim().slice(0, 25) || undefined,
     plate: input.plate?.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 15) || undefined,
+    conditionNotes: input.conditionNotes?.trim().slice(0, 1000) || undefined,
+    year,
+    meter: input.meter === undefined ? undefined : Math.round(input.meter),
+    priceDay: price(input.priceDay),
+    priceWeek: price(input.priceWeek),
+    priceMonth: price(input.priceMonth),
+    salePrice: price(input.salePrice),
+    negotiable: input.negotiable ?? undefined,
   };
+  const missing = missingForMarketplace(fields);
+  if (missing.length) throw new ConvexError({ code: `incomplete_${missing[0]}`, missing });
+  return fields;
 }
 
 function slugify(name: string): string {
@@ -66,8 +103,22 @@ async function photoUrls(ctx: QueryCtx, ids: Id<"_storage">[]) {
   return (await Promise.all(ids.map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => Boolean(url));
 }
 
-// Carte publique (catalogue) : pas de téléphone, seulement ce qu'il faut pour choisir.
+// Prix et état publics d'une annonce de location / vente.
+function marketplaceSummary(truck: Doc<"trucks">) {
+  return {
+    condition: truck.condition ?? null,
+    priceDay: truck.priceDay ?? null,
+    priceWeek: truck.priceWeek ?? null,
+    priceMonth: truck.priceMonth ?? null,
+    salePrice: truck.salePrice ?? null,
+    negotiable: truck.negotiable ?? false,
+  };
+}
+
+// Carte publique (catalogue) : pas de téléphone, seulement ce qu'il faut pour choisir. Location / vente : pas
+// non plus le nom du propriétaire (ownerName = null), le client passe par AgroTrucks.
 export async function card(ctx: QueryCtx, truck: Doc<"trucks">, owner: Doc<"users">) {
+  const marketplace = isMarketplace(truck.listingMode);
   return {
     _id: truck._id,
     slug: truck.slug,
@@ -81,8 +132,10 @@ export async function card(ctx: QueryCtx, truck: Doc<"trucks">, owner: Doc<"user
     goods: truck.goods,
     availability: truck.availability,
     photoUrl: truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
-    ownerName: owner.companyName || owner.displayName,
-    rating: ratingSummary(truck),
+    ownerName: marketplace ? null : owner.companyName || owner.displayName,
+    rating: marketplace ? null : ratingSummary(truck),
+    photoCount: truck.photoIds.length,
+    ...marketplaceSummary(truck),
     updatedAt: truck.updatedAt,
   };
 }
@@ -117,15 +170,26 @@ export const bySlug = query({
     if (!truck || truck.hidden) return null;
     const owner = await visibleOwner(ctx, truck);
     if (!owner) return null;
-    return {
+    const details = {
       ...(await card(ctx, truck, owner)),
       brand: truck.brand,
       model: truck.model,
       description: truck.description,
       photoUrls: await photoUrls(ctx, truck.photoIds),
-      ownerPhone: owner.phone,
-      whatsapp: truck.whatsapp || owner.phone,
     };
+    if (isMarketplace(truck.listingMode)) {
+      // Jamais de contact du propriétaire : la demande passe par AgroTrucks (deals.create).
+      return {
+        ...details,
+        kind: "marketplace" as const,
+        conditionNotes: truck.conditionNotes ?? null,
+        year: truck.year ?? null,
+        meter: truck.meter ?? null,
+        ownerPhone: null,
+        whatsapp: null,
+      };
+    }
+    return { ...details, kind: "transport" as const, ownerPhone: owner.phone, whatsapp: truck.whatsapp || owner.phone };
   },
 });
 
@@ -145,7 +209,7 @@ export const mine = query({
   handler: async (ctx, { token }) => {
     const user = await requireUser(ctx, token, ["transporter"]);
     const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
-    return Promise.all(trucks.map(async (truck) => ({ ...truck, photoUrls: await photoUrls(ctx, truck.photoIds) })));
+    return Promise.all(trucks.map(async (truck) => ({ ...truck, photoUrls: await photoUrls(ctx, truck.photoIds), missing: missingForMarketplace(truck) })));
   },
 });
 
