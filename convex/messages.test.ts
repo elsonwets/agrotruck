@@ -25,7 +25,7 @@ async function listing(t: T) {
   const owner = await signup(t, "owner", "+245955001000", { companyName: "Locações Secretas" });
   const photoIds = await t.run((ctx) => Promise.all([1, 2, 3].map((index) => ctx.storage.store(new Blob([`p${index}`], { type: "image/jpeg" })))));
   const truckId = await t.mutation(api.trucks.create, {
-    token: owner, name: "Tracteur", category: "tracteur", listingMode: "rental", capacityTons: 4, zone: "gabu", location: "Gabú",
+    token: owner, name: "Tracteur", category: "tracteur", vehicleClass: "machine", listingMode: "rental", capacityTons: 4, zone: "gabu", location: "Gabú",
     serviceZones: ["gabu"], goods: [], availability: "available", description: "", photoIds, condition: "good", priceDay: 40_000, negotiable: true,
   });
   return { owner, truckId };

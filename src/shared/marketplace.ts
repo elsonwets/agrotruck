@@ -2,7 +2,7 @@
 // public ; le client envoie une demande à AgroTrucks, qui prépare le contrat et sert d'intermédiaire.
 // Règles partagées par le navigateur et Convex.
 
-import type { ListingMode, VehicleCategory } from "./domain";
+import { listingClass, typesOfClass, type ListingMode, type VehicleClass, type VehicleType } from "./domain";
 
 export type MarketplaceMode = Exclude<ListingMode, "transport">;
 export const isMarketplace = (mode: ListingMode): mode is MarketplaceMode => mode !== "transport";
@@ -14,11 +14,13 @@ export const PHOTO_GUIDES = ["exterior", "cabin", "tyres", "meter"] as const;
 export const CONDITIONS = ["excellent", "good", "fair", "needs_repair"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
-// Compteur : heures moteur pour un tracteur, kilomètres pour le reste.
-export const meterUnit = (category: VehicleCategory): "km" | "hours" => (category === "tracteur" ? "hours" : "km");
+// Compteur : heures d'utilisation pour un engin, kilomètres pour un camion.
+export const meterUnit = (vehicleClass: VehicleClass): "km" | "hours" => (vehicleClass === "machine" ? "hours" : "km");
 
 export interface MarketplaceFields {
   listingMode: ListingMode;
+  category: VehicleType;
+  vehicleClass?: VehicleClass | null; // obligatoire en location / vente : « Camion » ou « Engin »
   photoIds: readonly unknown[];
   serviceZones: readonly string[];
   condition?: Condition;
@@ -26,12 +28,14 @@ export interface MarketplaceFields {
   salePrice?: number;
 }
 
-export type MissingItem = "photos" | "condition" | "regions" | "price";
+export type MissingItem = "class" | "photos" | "condition" | "regions" | "price";
 
-// Ce qui manque à une annonce de location / vente pour être complète (vide pour le transport).
+// Ce qui manque à une annonce de location / vente pour être complète (vide pour le transport). La catégorie
+// (camion ou engin) est obligatoire et le type doit lui appartenir (pas de « pelle » dans les camions).
 export function missingForMarketplace(listing: MarketplaceFields): MissingItem[] {
   if (!isMarketplace(listing.listingMode)) return [];
   const missing: MissingItem[] = [];
+  if (!listing.vehicleClass || !typesOfClass(listing.vehicleClass).includes(listing.category)) missing.push("class");
   if (listing.photoIds.length < MIN_MARKETPLACE_PHOTOS) missing.push("photos");
   if (!listing.condition) missing.push("condition");
   if (!listing.serviceZones.length) missing.push("regions");
@@ -126,15 +130,16 @@ export const COMMISSION_RATES: Record<CommissionActivity, number> = {
   sale_machine: 0.02,
 };
 
-// « Engin » : parmi les catégories existantes, seul le tracteur (avec remorque) est un engin agricole ou de chantier ;
-// camion, camionnette, semi-remorque et moto tricycle sont des véhicules routiers, comptés comme camions.
-export const isMachine = (category: VehicleCategory) => category === "tracteur";
-
-export function commissionActivity(kind: "transport" | MarketplaceMode, category?: VehicleCategory): CommissionActivity {
+// Location / vente : le taux suit la catégorie de l'annonce (camion ou engin) ; camion si elle est inconnue.
+export function commissionActivity(kind: "transport" | MarketplaceMode, vehicleClass?: VehicleClass | null): CommissionActivity {
   if (kind === "transport") return "transport";
-  const machine = category ? isMachine(category) : false;
+  const machine = vehicleClass === "machine";
   return kind === "rental" ? (machine ? "rental_machine" : "rental_truck") : (machine ? "sale_machine" : "sale_truck");
 }
+
+// Catégorie d'une demande : copiée de l'annonce à la demande, sinon déduite du type (anciennes demandes).
+export const dealClass = (deal: { truckClass?: VehicleClass | null; truckCategory: VehicleType }): VehicleClass =>
+  listingClass({ vehicleClass: deal.truckClass, category: deal.truckCategory });
 
 // Montant de la commission en FCFA (entier, la monnaie n'a pas de centimes) ; null sans montant de contrat.
 export function commissionAmount(activity: CommissionActivity, contractAmount: number | null | undefined): number | null {
@@ -151,7 +156,7 @@ export interface CommissionTotals { estimated: number; concluded: number }
 // en cours (offre retenue, mission chargée, demande contactée ou contrat préparé) avec un prix convenu.
 export function commissionTotals(
   missions: { status: string; agreedPrice?: number | null; createdAt: number }[],
-  deals: { status: DealStatus; kind: MarketplaceMode; truckCategory: VehicleCategory; agreedPrice?: number | null; commission?: number | null; createdAt: number }[],
+  deals: { status: DealStatus; kind: MarketplaceMode; truckCategory: VehicleType; truckClass?: VehicleClass | null; agreedPrice?: number | null; commission?: number | null; createdAt: number }[],
   month?: string,
 ): CommissionTotals {
   const inMonth = (at: number) => !month || new Date(at).toISOString().startsWith(month);
@@ -164,7 +169,7 @@ export function commissionTotals(
   }
   for (const deal of deals) {
     if (!inMonth(deal.createdAt)) continue;
-    const amount = deal.commission ?? commissionAmount(commissionActivity(deal.kind, deal.truckCategory), deal.agreedPrice) ?? 0;
+    const amount = deal.commission ?? commissionAmount(commissionActivity(deal.kind, dealClass(deal)), deal.agreedPrice) ?? 0;
     if (deal.status === "closed") totals.concluded += amount;
     else if (deal.status === "contacted" || deal.status === "contract_ready") totals.estimated += amount;
   }
@@ -176,4 +181,41 @@ export function commissionTotals(
 export function ownerPayout(activity: CommissionActivity, price: number | null | undefined): { commission: number; net: number } | null {
   const commission = commissionAmount(activity, price);
   return commission === null ? null : { commission, net: price! - commission };
+}
+
+// --- Catalogue public (filtres partagés par Convex et les tests) ---
+
+// Choix proposés dans les filtres : charge utile minimale (camions), heures d'utilisation maximales (engins).
+export const CAPACITY_STEPS = [1, 3, 5, 10, 20] as const;
+export const HOURS_STEPS = [1000, 3000, 5000, 10000] as const;
+
+export interface CatalogFilters {
+  listingMode?: ListingMode;
+  vehicleClass?: VehicleClass;
+  category?: VehicleType;
+  zone?: string;
+  minCapacity?: number; // tonnes, camions seulement
+  maxHours?: number; // heures d'utilisation, engins seulement
+}
+
+export interface CatalogListing {
+  listingMode: ListingMode;
+  vehicleClass?: VehicleClass | null;
+  category: VehicleType;
+  zone: string;
+  serviceZones: readonly string[];
+  capacityTons: number;
+  meter?: number | null;
+}
+
+// Une rubrique « Camions » ou « Engins » ne montre que des annonces de location / vente de cette catégorie.
+export function matchesCatalog(listing: CatalogListing, filters: CatalogFilters): boolean {
+  if (filters.listingMode && listing.listingMode !== filters.listingMode) return false;
+  const vehicleClass = isMarketplace(listing.listingMode) ? listingClass(listing) : null;
+  if (filters.vehicleClass && vehicleClass !== filters.vehicleClass) return false;
+  if (filters.category && listing.category !== filters.category) return false;
+  if (filters.zone && listing.zone !== filters.zone && !listing.serviceZones.includes(filters.zone)) return false;
+  if (filters.minCapacity && vehicleClass !== "machine" && listing.capacityTons < filters.minCapacity) return false;
+  if (filters.maxHours && vehicleClass === "machine" && (listing.meter == null || listing.meter > filters.maxHours)) return false;
+  return true;
 }

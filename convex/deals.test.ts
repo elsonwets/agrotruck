@@ -30,7 +30,7 @@ const photos = (t: T, count: number) =>
   t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([`photo ${index}`], { type: "image/jpeg" })))));
 
 const rentalInput = (photoIds: Id<"_storage">[]) => ({
-  name: "Tracteur Massey Ferguson 290", category: "tracteur" as const, listingMode: "rental" as const, capacityTons: 5, zone: "biombo" as const,
+  name: "Tracteur Massey Ferguson 290", category: "tracteur" as const, vehicleClass: "machine" as const, listingMode: "rental" as const, capacityTons: 5, zone: "biombo" as const,
   location: "Quinhámel", serviceZones: ["biombo" as const, "bissau" as const], goods: [], availability: "available" as const,
   description: "Avec remorque.", photoIds, whatsapp: OWNER_WHATSAPP, condition: "good" as const, conditionNotes: "Pneus neufs", year: 2015, meter: 4200, priceDay: 45_000,
 });

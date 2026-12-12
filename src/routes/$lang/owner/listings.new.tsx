@@ -19,9 +19,10 @@ function NewListing() {
   const token = useToken();
   const navigate = useNavigate();
   const me = useQuery(api.users.me, { token });
+  const toList = () => void navigate({ to: "/$lang/owner", params: { lang } });
   if (!me) return <p className="text-muted">{t.common.loading}</p>;
   return <div className="mx-auto max-w-3xl">
     <PageTitle title={t.owner.formNew} intro={t.owner.intro} />
-    <div className="mt-6"><TruckForm modes={["rental", "sale"]} defaultZones={me.ownerZones} onSaved={() => void navigate({ to: "/$lang/owner", params: { lang } })} /></div>
+    <div className="mt-6"><TruckForm modes={["rental", "sale"]} defaultZones={me.ownerZones} onSaved={toList} onBack={toList} /></div>
   </div>;
 }

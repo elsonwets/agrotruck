@@ -1,9 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { normalizePhone } from "../src/shared/domain";
+import { listingClass, normalizePhone } from "../src/shared/domain";
 import {
-  canMoveDeal, commissionActivity, commissionAmount, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
+  canMoveDeal, commissionActivity, commissionAmount, dealClass, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
 } from "../src/shared/marketplace";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
@@ -12,7 +12,7 @@ import { dealEvent } from "./lib/threads";
 import { GUEST_LINK_DAYS } from "../src/shared/messages";
 import { guestDeal } from "./messages";
 import { getSessionUser, hasProfile, requireUser } from "./lib/session";
-import { vDealStatus, vZone } from "./lib/validators";
+import { vDealStatus, vVehicleClass, vZone } from "./lib/validators";
 import { visibleOwner } from "./trucks";
 
 // Demandes de location / achat : le client écrit à AgroTrucks (sans compte), AgroTrucks rappelle les deux parties
@@ -117,6 +117,7 @@ export const create = mutation({
       ownerId: truck.ownerId,
       truckName: truck.name,
       truckCategory: truck.category,
+      truckClass: listingClass(truck), // la commission suit la catégorie de l'annonce (camion ou engin)
       status: "new",
       history: [{ status: "new", at: now }],
       notes: "",
@@ -141,6 +142,7 @@ export const guest = query({
       status: deal.status,
       truckName: deal.truckName,
       truckCategory: deal.truckCategory,
+      truckClass: dealClass(deal),
       slug: visible ? truck.slug : null,
       photoUrl: visible && truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
       clientName: deal.clientName,
@@ -165,6 +167,7 @@ async function adminView(ctx: QueryCtx, request: Doc<"dealRequests">) {
   const photoUrl = truck?.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null;
   return {
     ...request,
+    truckClass: dealClass(request),
     owner: contactOf(owner),
     truck: truck
       ? {
@@ -179,7 +182,8 @@ async function adminView(ctx: QueryCtx, request: Doc<"dealRequests">) {
           plate: truck.plate ?? null,
           year: truck.year ?? null,
           meter: truck.meter ?? null,
-          meterUnit: meterUnit(truck.category),
+          vehicleClass: listingClass(truck),
+          meterUnit: meterUnit(listingClass(truck)),
           capacityTons: truck.capacityTons,
           zone: truck.zone,
           location: truck.location,
@@ -199,10 +203,12 @@ async function adminView(ctx: QueryCtx, request: Doc<"dealRequests">) {
 }
 
 export const adminList = query({
-  args: { token: v.string(), status: v.optional(vDealStatus) },
-  handler: async (ctx, { token, status }) => {
+  args: { token: v.string(), status: v.optional(vDealStatus), vehicleClass: v.optional(vVehicleClass) },
+  handler: async (ctx, { token, status, vehicleClass }) => {
     await requireUser(ctx, token, ["admin"]);
-    const all = await ctx.db.query("dealRequests").order("desc").take(1000);
+    const recent = await ctx.db.query("dealRequests").order("desc").take(1000);
+    // Filtre Camions / Engins : les compteurs par statut suivent la catégorie choisie.
+    const all = vehicleClass ? recent.filter((request) => dealClass(request) === vehicleClass) : recent;
     const counts = Object.fromEntries(DEAL_STATUSES.map((value) => [value, 0])) as Record<DealStatus, number>;
     for (const request of all) counts[request.status]++;
     const visible = status ? all.filter((request) => request.status === status) : all;
@@ -245,7 +251,7 @@ export const answerOffer = mutation({
       // Prix convenu et commission pré-calculée (grille AgroTrucks), modifiables ensuite par l'admin.
       ...(accept && request.agreedPrice === undefined ? {
         agreedPrice,
-        ...(request.commission === undefined ? { commission: commissionAmount(commissionActivity(request.kind, request.truckCategory), agreedPrice) ?? undefined } : {}),
+        ...(request.commission === undefined ? { commission: commissionAmount(commissionActivity(request.kind, dealClass(request)), agreedPrice) ?? undefined } : {}),
       } : {}),
       updatedAt: now,
     });
@@ -303,6 +309,7 @@ export const mine = query({
         status: request.status,
         truckName: request.truckName,
         truckCategory: request.truckCategory,
+        truckClass: dealClass(request),
         slug: visible ? truck.slug : null,
         photoUrl: visible && truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
         startDate: request.startDate ?? null,
@@ -330,6 +337,8 @@ export const ownerSummary = query({
       _id: request._id,
       truckId: request.truckId,
       truckName: request.truckName,
+      truckCategory: request.truckCategory,
+      truckClass: dealClass(request),
       kind: request.kind,
       status: request.status,
       startDate: request.startDate ?? null,

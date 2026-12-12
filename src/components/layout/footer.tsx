@@ -2,6 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { MapPin, MessageCircle } from "lucide-react";
 import { useLang, useT } from "~/lib/i18n";
 import { Brand } from "./brand";
+import { sectionPath } from "~/components/trucks/marketplace-page";
+import { VEHICLE_CLASSES } from "~/shared/domain";
 import { InstallAppButton } from "./install-app-button";
 
 export function Footer() {
@@ -20,8 +22,9 @@ export function Footer() {
         <p className="text-sm font-semibold">{t.footer.explore}</p>
         <ul className="mt-4 space-y-2.5 text-sm">
           <li><Link to="/$lang" params={{ lang }} className={link}>{t.nav.transport}</Link></li>
-          <li><Link to="/$lang/rental" params={{ lang }} className={link}>{t.nav.rental}</Link></li>
-          <li><Link to="/$lang/sale" params={{ lang }} className={link}>{t.nav.sale}</Link></li>
+          {(["rental", "sale"] as const).flatMap((mode) => VEHICLE_CLASSES.map((vehicleClass) => (
+            <li key={`${mode}-${vehicleClass}`}><Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className={link}>{t.nav.sections[mode][vehicleClass]}</Link></li>
+          )))}
           <li><Link to="/$lang/how-it-works" params={{ lang }} className={link}>{t.nav.howItWorks}</Link></li>
           <li><Link to="/$lang/pricing" params={{ lang }} className={link}>{t.nav.pricing}</Link></li>
           <li><Link to="/$lang/about" params={{ lang }} className={link}>{t.nav.about}</Link></li>

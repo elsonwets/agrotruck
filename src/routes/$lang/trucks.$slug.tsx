@@ -20,8 +20,9 @@ import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { breadcrumbJsonLd, seo, SITE_URL } from "~/lib/seo";
 import { useSession } from "~/lib/session";
-import type { Lang } from "~/shared/domain";
+import { CLASS_SECTIONS, isVehicleCategory, type Lang } from "~/shared/domain";
 import { meterUnit } from "~/shared/marketplace";
+import { sectionPath } from "~/components/trucks/marketplace-page";
 import { zoneLabels } from "~/shared/zones";
 
 const truckQuery = (slug: string) => convexQuery(api.trucks.bySlug, { slug });
@@ -66,7 +67,14 @@ export const Route = createFileRoute("/$lang/trucks/$slug")({
             : {}),
           ...(truck.rating ? { aggregateRating: { "@type": "AggregateRating", ratingValue: truck.rating.overall, reviewCount: truck.rating.count, bestRating: 5, worstRating: 1 } } : {}),
         },
-        breadcrumbJsonLd([{ name: t.meta.siteName, url: `${SITE_URL}/${lang}` }, { name: truck.name, url }]),
+        breadcrumbJsonLd([
+          { name: t.meta.siteName, url: `${SITE_URL}/${lang}` },
+          // Location / vente : la rubrique (ex. « Engins à louer ») entre l'accueil et l'annonce.
+          ...(truck.kind === "marketplace" && truck.vehicleClass && truck.listingMode !== "transport"
+            ? [{ name: t.nav.sections[truck.listingMode][truck.vehicleClass], url: `${SITE_URL}/${lang}/${truck.listingMode}/${CLASS_SECTIONS[truck.vehicleClass]}` }]
+            : []),
+          { name: truck.name, url },
+        ]),
       ],
     });
   },
@@ -139,7 +147,7 @@ function TruckPage() {
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t.truck.owner}</p>
           <p className="mt-1 text-xl font-semibold">{truck.ownerName}</p>
           <div className="mt-5 grid gap-2">
-            <Link to="/$lang/producer/new" params={{ lang }} search={{ category: truck.category }} className={buttonClass("primary", "lg")}>{t.truck.requestType}</Link>
+            <Link to="/$lang/producer/new" params={{ lang }} search={{ category: isVehicleCategory(truck.category) ? truck.category : undefined }} className={buttonClass("primary", "lg")}>{t.truck.requestType}</Link>
           </div>
           <p className="mt-5 text-xs leading-relaxed text-muted">{t.truck.contactHint}</p>
         </Card>
@@ -156,18 +164,20 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
   const t = useT();
   const mode = truck.listingMode === "sale" ? "sale" : "rental";
   const price = mainPrice(truck, t);
-  const unit = meterUnit(truck.category);
+  // Camion : kilométrage et charge utile ; engin : heures d'utilisation, pas de charge utile.
+  const vehicleClass = truck.vehicleClass ?? "truck";
+  const unit = meterUnit(vehicleClass);
   const facts = [
-    { icon: <VehicleIcon category={truck.category} />, label: t.producer.vehicle, value: t.categories[truck.category].label },
+    { icon: <VehicleIcon category={truck.category} />, label: t.classes[vehicleClass].one, value: t.categories[truck.category].label },
     { icon: <MapPin />, label: t.truck.zone, value: `${truck.location}, ${zoneLabels[truck.zone]}` },
-    { icon: <Scale />, label: t.truck.capacity, value: t.common.tonnes(truck.capacityTons) },
+    ...(vehicleClass === "truck" ? [{ icon: <Scale />, label: t.truck.capacity, value: t.common.tonnes(truck.capacityTons) }] : []),
     ...(truck.year ? [{ icon: <CalendarDays />, label: t.market.year, value: String(truck.year) }] : []),
     ...(truck.meter !== null ? [{ icon: <Gauge />, label: t.market.meter[unit], value: t.market.meterValue[unit](truck.meter) }] : []),
   ];
 
   return <div className="container-page py-8 sm:py-12">
-    <Link to={mode === "sale" ? "/$lang/sale" : "/$lang/rental"} params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-900">
-      <ArrowLeft className="size-4" aria-hidden="true" />{t.nav[mode]}
+    <Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-900">
+      <ArrowLeft className="size-4" aria-hidden="true" />{t.nav.sections[mode][vehicleClass]}
     </Link>
 
     <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.6fr)]">
@@ -176,6 +186,7 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
 
         <div className="mt-8 flex flex-wrap items-center gap-2">
           <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
+          <Badge tone="outline">{t.classes[vehicleClass].one}</Badge>
           <ConditionBadge condition={truck.condition} />
           <Badge tone={truck.availability === "available" ? "success" : truck.availability === "in_transit" ? "harvest" : "danger"}>{t.availability[truck.availability]}</Badge>
         </div>
@@ -203,7 +214,7 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
 
         <div className="mt-8 grid gap-8 sm:grid-cols-2">
           <TagList title={t.market.regionsPublic[mode]} values={truck.serviceZones.map((zone) => zoneLabels[zone])} />
-          {mode === "rental" && <TagList title={t.truck.goods} values={truck.goods} />}
+          {mode === "rental" && vehicleClass === "truck" && <TagList title={t.truck.goods} values={truck.goods} />}
         </div>
       </div>
 

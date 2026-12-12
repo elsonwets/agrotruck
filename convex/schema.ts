@@ -1,7 +1,7 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
-  vAvailability, vCategory, vCategoryOrAny, vCondition, vDealKind, vDealStatus, vLang, vMessageEvent, vPriceOfferStatus, vThreadKind, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vProfile, vRole, vZone,
+  vAvailability, vCategory, vCategoryOrAny, vVehicleClass, vVehicleType, vCondition, vDealKind, vDealStatus, vLang, vMessageEvent, vPriceOfferStatus, vThreadKind, vListingMode, vMissionEvent, vMissionStatus, vOfferStatus, vPositionSource, vProductType, vProfile, vRole, vZone,
 } from "./lib/validators";
 
 export default defineSchema({
@@ -53,7 +53,10 @@ export default defineSchema({
     ownerId: v.id("users"),
     slug: v.string(),
     name: v.string(),
-    category: vCategory,
+    category: vVehicleType, // type (camion, pelle…) ; en transport, seulement les types de VEHICLE_CATEGORIES
+    // Location / vente : « Camion » ou « Engin », obligatoire à la publication. Absent sur le transport et sur les
+    // annonces publiées avant ce champ (déduit du type, voir migrations:backfillVehicleClass).
+    vehicleClass: v.optional(vVehicleClass),
     listingMode: vListingMode,
     brand: v.optional(v.string()),
     model: v.optional(v.string()),
@@ -76,7 +79,7 @@ export default defineSchema({
     condition: v.optional(vCondition),
     conditionNotes: v.optional(v.string()),
     year: v.optional(v.number()),
-    meter: v.optional(v.number()), // km, ou heures moteur pour un tracteur
+    meter: v.optional(v.number()), // km pour un camion, heures d'utilisation pour un engin
     priceDay: v.optional(v.number()), // FCFA
     priceWeek: v.optional(v.number()),
     priceMonth: v.optional(v.number()),
@@ -86,7 +89,8 @@ export default defineSchema({
   })
     .index("by_slug", ["slug"])
     .index("by_ownerId", ["ownerId"])
-    .index("by_hidden", ["hidden"]),
+    .index("by_hidden", ["hidden"])
+    .index("by_hidden_and_listingMode", ["hidden", "listingMode"]),
 
   missions: defineTable({
     producerId: v.id("users"),
@@ -176,7 +180,8 @@ export default defineSchema({
     kind: vDealKind,
     // Copie du véhicule au moment de la demande : le contrat reste lisible si l'annonce change ou disparaît.
     truckName: v.string(),
-    truckCategory: vCategory,
+    truckCategory: vVehicleType,
+    truckClass: v.optional(vVehicleClass), // absent sur les anciennes demandes : déduit du type
     clientName: v.string(),
     clientPhone: v.string(),
     clientPhoneKey: v.string(),

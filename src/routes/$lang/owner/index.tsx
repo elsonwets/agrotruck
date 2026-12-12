@@ -8,13 +8,14 @@ import { ThreadDetails } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { ConditionBadge, dealTone, mainPrice, PayoutLine } from "~/components/trucks/market-parts";
 import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { FormMessage } from "~/components/ui/form";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
+import { VEHICLE_CLASSES, type VehicleClass } from "~/shared/domain";
 import { commissionActivity, isOpenDeal } from "~/shared/marketplace";
 import { zoneLabels } from "~/shared/zones";
 
@@ -29,8 +30,14 @@ function OwnerHome() {
   const lang = useLang();
   const t = useT();
   const token = useToken();
-  const listings = useQuery(api.trucks.mine, { token, scope: "marketplace" });
-  const requests = useQuery(api.deals.ownerSummary, { token });
+  const allListings = useQuery(api.trucks.mine, { token, scope: "marketplace" });
+  const allRequests = useQuery(api.deals.ownerSummary, { token });
+  // Filtre Camions / Engins : annonces et demandes de la catégorie choisie.
+  const [filter, setFilter] = useState<"all" | VehicleClass>("all");
+  const listings = filter === "all" ? allListings : allListings?.filter((truck) => truck.vehicleClass === filter);
+  const requests = filter === "all" ? allRequests : allRequests?.filter((request) => request.truckClass === filter);
+  const count = (value: "all" | VehicleClass) => (value === "all" ? allListings?.length : allListings?.filter((truck) => truck.vehicleClass === value).length) ?? "…";
+  const filterOptions = [["all", `${t.catalog.allTab} (${count("all")})`] as const, ...VEHICLE_CLASSES.map((value) => [value, `${t.classes[value].label} (${count(value)})`] as const)];
   const add = <Link to="/$lang/owner/listings/new" params={{ lang }} className={buttonClass("primary", "lg")}><Plus aria-hidden="true" />{t.owner.addListing}</Link>;
   const incomplete = listings?.filter((truck) => truck.missing.length) ?? [];
   const open = requests?.filter((request) => isOpenDeal(request.status)) ?? [];
@@ -52,6 +59,8 @@ function OwnerHome() {
       <CircleAlert className="size-5 shrink-0 text-harvest-700" aria-hidden="true" />{t.market.completeBanner(incomplete.length)}
     </p>}
 
+    <div className="mt-6"><Tabs label={t.catalog.tabsLabel} value={filter} options={filterOptions} onChange={setFilter} /></div>
+
     {offers.length > 0 && <section className="mt-8" aria-labelledby="offers-title">
       <h2 id="offers-title" className="text-lg font-semibold">{t.owner.offerTitle}</h2>
       <div className="mt-3 grid gap-3">{offers.map((request) => <RequestRow key={request._id} request={request} />)}</div>
@@ -70,6 +79,7 @@ function OwnerHome() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
+                {truck.vehicleClass && <Badge tone="outline">{t.classes[truck.vehicleClass].one}</Badge>}
                 <ConditionBadge condition={truck.condition ?? null} />
                 {truck.hidden ? <Badge tone="danger">{t.transporter.hidden}</Badge> : <Badge tone="success">{t.transporter.published}</Badge>}
               </div>
@@ -79,7 +89,7 @@ function OwnerHome() {
                 <span className="font-semibold">{mine.length ? t.market.requests(mine.length) : t.market.noRequests}</span>
                 {mine.slice(0, 6).map((request) => <Badge key={request._id} tone={dealTone[request.status]}>{t.market.status[request.status]}</Badge>)}
               </p>
-              {truck.listingMode !== "transport" && <PayoutLine className="mt-2" activity={commissionActivity(truck.listingMode, truck.category)}
+              {truck.listingMode !== "transport" && <PayoutLine className="mt-2" activity={commissionActivity(truck.listingMode, truck.vehicleClass)}
                 price={truck.listingMode === "sale" ? truck.salePrice : truck.priceDay} />}
               {truck.missing.length > 0 && <p className="mt-2 text-sm text-harvest-700"><strong>{t.market.completeTitle}</strong> — {t.market.completeText(truck.missing.map((item) => t.market.missing[item]).join(", "))}</p>}
             </div>
@@ -124,7 +134,9 @@ function RequestRow({ request }: { request: OwnerRequest }) {
   return <Card className="p-4">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <p className="font-semibold">{request.truckName}</p>
+        <p className="flex flex-wrap items-center gap-1.5 font-semibold">{request.truckName}
+          <Badge tone="outline">{t.classes[request.truckClass].one}</Badge><Badge tone="brand">{t.modes[request.kind]}</Badge>
+        </p>
         <p className="text-sm text-muted">
           {t.owner.received(t.common.date(request.createdAt))}
           {request.startDate && ` · ${t.market.period} : ${t.common.day(request.startDate)}${request.endDate ? ` → ${t.common.day(request.endDate)}` : ""}`}

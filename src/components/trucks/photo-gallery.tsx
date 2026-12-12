@@ -3,11 +3,11 @@ import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
-import type { VehicleCategory } from "~/shared/domain";
+import type { VehicleType } from "~/shared/domain";
 
 // Galerie de la fiche : grande image, flèches, vignettes, glissement au doigt et plein écran (<dialog> natif :
 // Échap ferme, le focus reste dans la fenêtre).
-export function PhotoGallery({ photos, name, category }: { photos: string[]; name: string; category: VehicleCategory }) {
+export function PhotoGallery({ photos, name, category }: { photos: string[]; name: string; category: VehicleType }) {
   const t = useT();
   const [index, setIndex] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);

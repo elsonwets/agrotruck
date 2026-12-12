@@ -1,11 +1,12 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { CheckCircle2, ClipboardList, PackageCheck, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ClipboardList, PackageCheck, Truck } from "lucide-react";
 import { Catalog, catalogQuery, validateCatalogSearch } from "~/components/trucks/catalog";
+import { classIcons, sectionPath } from "~/components/trucks/marketplace-page";
 import { buttonClass } from "~/components/ui/button";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { organizationJsonLd, seo, websiteJsonLd } from "~/lib/seo";
-import type { Lang } from "~/shared/domain";
+import { VEHICLE_CLASSES, type Lang } from "~/shared/domain";
 
 export const Route = createFileRoute("/$lang/")({
   validateSearch: validateCatalogSearch,
@@ -59,6 +60,28 @@ function HomePage() {
     <div className="container-page py-12 sm:py-14">
       <Catalog search={search} />
     </div>
+
+    {/* Location et vente : quatre rubriques séparées, camions et engins. */}
+    <section aria-labelledby="market-title" className="border-t border-line bg-white">
+      <div className="container-page py-12">
+        <h2 id="market-title" className="text-xl font-bold">{t.home.marketTitle}</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">{t.home.marketText}</p>
+        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(["rental", "sale"] as const).flatMap((mode) => VEHICLE_CLASSES.map((vehicleClass) => {
+            const Icon = classIcons[vehicleClass];
+            return <li key={`${mode}-${vehicleClass}`}>
+              <Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className="group flex h-full items-start gap-3 rounded-2xl border border-line bg-white p-4 hover:border-brand-200 hover:bg-brand-50">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-800 group-hover:bg-white"><Icon className="size-6" aria-hidden="true" /></span>
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 font-semibold text-ink">{t.nav.sections[mode][vehicleClass]}<ArrowRight className="size-4 text-brand-700" aria-hidden="true" /></span>
+                  <span className="mt-0.5 block text-xs leading-snug text-muted">{t.classes[vehicleClass].hint}</span>
+                </span>
+              </Link>
+            </li>;
+          }))}
+        </ul>
+      </div>
+    </section>
 
     <section className="border-t border-line bg-white lg:hidden">
       <div className="container-page py-12">

@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { Tractor, Truck as TruckIcon } from "lucide-react";
 import { useMutation } from "convex/react";
 import { Camera, CircleCheck, ShieldCheck, X } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
 import { CategoryPicker } from "./category-picker";
@@ -12,7 +12,8 @@ import { cn } from "~/lib/cn";
 import { errorMessage } from "~/lib/errors";
 import { useT } from "~/lib/i18n";
 import { useToken } from "~/lib/session";
-import { AVAILABILITIES, LISTING_MODES, type Availability, type ListingMode, type VehicleCategory } from "~/shared/domain";
+import { AVAILABILITIES, isVehicleCategory, LISTING_MODES, typesOfClass, VEHICLE_CLASSES, type Availability, type ListingMode, type VehicleClass, type VehicleType } from "~/shared/domain";
+import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
 import { PayoutLine } from "./market-parts";
 import { commissionActivity, CONDITIONS, isMarketplace, meterUnit, MIN_MARKETPLACE_PHOTOS, missingForMarketplace, PHOTO_GUIDES, type Condition } from "~/shared/marketplace";
 import { zones, type Zone } from "~/shared/zones";
@@ -24,9 +25,16 @@ const MAX_PHOTOS = 6;
 const numberText = (value: number | undefined) => (value === undefined ? "" : String(value));
 const toNumber = (value: string) => (value.trim() ? Number(value.replace(/[\s.]/g, "").replace(",", ".")) : undefined);
 
+const classIcons = { truck: TruckIcon, machine: Tractor } as const;
+
 // `modes` : types d'offre du profil (Transporteur : transport ; Propriétaire : location et vente).
-export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones = [] }: {
-  truck?: OwnedTruck; onSaved: () => void; modes?: readonly ListingMode[]; defaultZones?: Zone[];
+// Location / vente : on choisit d'abord la catégorie (camion ou engin), puis le type ; les champs suivent
+// (kilométrage et charge utile pour un camion, heures d'utilisation pour un engin).
+// `onBack` : bouton « Retour » ; `onDelete` : bouton « Supprimer » (édition). Quitter avec des modifications non
+// enregistrées demande confirmation.
+export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes = LISTING_MODES, defaultZones = [] }: {
+  truck?: OwnedTruck; onSaved: () => void; onBack?: () => void; onDelete?: () => Promise<void>; deleteLabel?: string;
+  modes?: readonly ListingMode[]; defaultZones?: Zone[];
 }) {
   const t = useT();
   const token = useToken();
@@ -42,7 +50,8 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
     conditionNotes: truck?.conditionNotes ?? "", year: numberText(truck?.year), meter: numberText(truck?.meter),
     priceDay: numberText(truck?.priceDay), priceWeek: numberText(truck?.priceWeek), priceMonth: numberText(truck?.priceMonth), salePrice: numberText(truck?.salePrice),
   });
-  const [category, setCategory] = useState<VehicleCategory | undefined>(truck?.category);
+  const [vehicleClass, setVehicleClass] = useState<VehicleClass | undefined>(truck?.vehicleClass ?? undefined);
+  const [category, setCategory] = useState<VehicleType | undefined>(truck?.category);
   const [condition, setCondition] = useState<Condition | undefined>(truck?.condition);
   const [negotiable, setNegotiable] = useState(truck?.negotiable ?? false);
   const [serviceZones, setServiceZones] = useState<Zone[]>(truck?.serviceZones ?? defaultZones);
@@ -52,7 +61,22 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
   const [busy, setBusy] = useState(false);
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: event.target.value });
   const marketplace = isMarketplace(mode);
-  const unit = meterUnit(category ?? "camion");
+  const machine = marketplace && vehicleClass === "machine";
+  const unit = meterUnit(machine ? "machine" : "truck");
+  // Modifications non enregistrées : comparées à l'état de départ du formulaire.
+  const snapshot = JSON.stringify({ mode, form, vehicleClass, category, condition, negotiable, serviceZones, photos: photos.map((photo) => photo.id) });
+  const [initial] = useState(snapshot);
+  const { blocker, allow } = useLeaveGuard(snapshot !== initial);
+
+  const chooseClass = (value: VehicleClass) => {
+    setVehicleClass(value);
+    if (category && !typesOfClass(value).includes(category)) setCategory(undefined);
+  };
+  const chooseMode = (value: ListingMode) => {
+    setMode(value);
+    // Le transport n'a que ses propres types (pas d'engins).
+    if (!isMarketplace(value) && category && !isVehicleCategory(category)) setCategory(undefined);
+  };
 
   const addPhotos = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -73,12 +97,13 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (marketplace && !vehicleClass) { setError(t.errors.incomplete_class ?? t.common.genericError); return; }
     if (!category) { setError(t.transporter.category); return; }
     const fields = {
-      token, name: form.name, category, listingMode: mode, availability: form.availability as Availability,
+      token, name: form.name, category, vehicleClass: marketplace ? vehicleClass : undefined, listingMode: mode, availability: form.availability as Availability,
       brand: form.brand || undefined, model: form.model || undefined, plate: form.plate || undefined, capacityTons: Number(form.capacityTons || 0),
       zone: form.zone as Zone, location: form.location, serviceZones,
-      goods: mode === "sale" ? [] : form.goods.split(",").map((good) => good.trim()).filter(Boolean),
+      goods: mode === "sale" || machine ? [] : form.goods.split(",").map((good) => good.trim()).filter(Boolean),
       description: form.description, photoIds: photos.map((photo) => photo.id), // plus de champ WhatsApp : messagerie interne
       condition, conditionNotes: form.conditionNotes || undefined, year: toNumber(form.year), meter: toNumber(form.meter),
       priceDay: mode === "rental" ? toNumber(form.priceDay) : undefined,
@@ -95,6 +120,7 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
     try {
       if (truck) await update({ ...fields, truckId: truck._id });
       else await create(fields);
+      allow();
       onSaved();
     } catch (reason) {
       setError(errorMessage(reason, t));
@@ -141,7 +167,7 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
         <legend className="text-sm font-semibold">{t.market.modeTitle}</legend>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {modes.map((value) => (
-            <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
+            <button key={value} type="button" aria-pressed={mode === value} onClick={() => chooseMode(value)}
               className={cn("rounded-xl border p-4 text-left", mode === value ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white hover:border-brand-200")}>
               <span className="block font-semibold">{t.modes[value]}</span>
               <span className={cn("mt-1 block text-xs", mode === value ? "text-white/80" : "text-muted")}>{t.market.modeHints[value]}</span>
@@ -152,7 +178,33 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
       {marketplace && <p className="mt-4 flex gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900"><ShieldCheck className="size-5 shrink-0 text-brand-700" aria-hidden="true" />{t.market.privacyNote}</p>}
     </Card>}
 
-    <Card className="p-5 sm:p-6"><CategoryPicker value={category} onChange={setCategory} /></Card>
+    {/* Location / vente : « Camion » ou « Engin » (obligatoire), puis le type de cette catégorie. */}
+    {marketplace && <Card className="p-5 sm:p-6">
+      <fieldset>
+        <legend className="text-sm font-semibold">{t.market.classTitle}</legend>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {VEHICLE_CLASSES.map((value) => {
+            const Icon = classIcons[value];
+            const selected = vehicleClass === value;
+            return <button key={value} type="button" aria-pressed={selected} onClick={() => chooseClass(value)}
+              className={cn("flex items-start gap-3 rounded-xl border p-4 text-left", selected ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white hover:border-brand-200")}>
+              <Icon className={cn("mt-0.5 size-6 shrink-0", selected ? "text-harvest-300" : "text-brand-700")} aria-hidden="true" />
+              <span>
+                <span className="block font-semibold">{t.classes[value].one}</span>
+                <span className={cn("mt-1 block text-xs", selected ? "text-white/80" : "text-muted")}>{t.market.classHints[value]}</span>
+              </span>
+            </button>;
+          })}
+        </div>
+      </fieldset>
+    </Card>}
+
+    {marketplace
+      ? vehicleClass && <Card className="p-5 sm:p-6">
+          <CategoryPicker key={vehicleClass} types={typesOfClass(vehicleClass)} value={category} onChange={setCategory}
+            title={t.catalog.typeTitle[vehicleClass]} hint={t.market.typeHint} />
+        </Card>
+      : <Card className="p-5 sm:p-6"><CategoryPicker value={category && isVehicleCategory(category) ? category : undefined} onChange={setCategory} /></Card>}
 
     {marketplace && photoCard}
 
@@ -162,7 +214,8 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
         <Field id="truck-brand" label={`${t.transporter.brand} (${t.common.optional})`}><Input id="truck-brand" value={form.brand} onChange={set("brand")} /></Field>
         <Field id="truck-model" label={`${t.transporter.model} (${t.common.optional})`}><Input id="truck-model" value={form.model} onChange={set("model")} /></Field>
         <Field id="truck-plate" label={`${t.transporter.plate} (${t.common.optional})`}><Input id="truck-plate" value={form.plate} onChange={set("plate")} autoCapitalize="characters" /></Field>
-        <Field id="truck-capacity" label={t.transporter.capacity}><Input id="truck-capacity" type="number" min="0" max="100" step="0.5" value={form.capacityTons} onChange={set("capacityTons")} required /></Field>
+        {/* Charge utile : camions seulement. */}
+        {!machine && <Field id="truck-capacity" label={t.transporter.capacity}><Input id="truck-capacity" type="number" min="0" max="100" step="0.5" value={form.capacityTons} onChange={set("capacityTons")} required /></Field>}
       </div>
       <Field id="truck-availability" label={t.admin.status} className="sm:max-w-xs">
         <Select id="truck-availability" value={form.availability} onChange={set("availability")}>{AVAILABILITIES.map((value) => <option key={value} value={value}>{t.availability[value]}</option>)}</Select>
@@ -203,7 +256,7 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
       </div>
       <Chips label={marketplace ? t.market.regionsField[mode === "sale" ? "sale" : "rental"] : t.transporter.serviceZones} options={zones} selected={serviceZones}
         onToggle={(zone) => setServiceZones(serviceZones.includes(zone) ? serviceZones.filter((item) => item !== zone) : [...serviceZones, zone])} />
-      {mode !== "sale" && <Field id="truck-goods" label={t.transporter.goods}><Input id="truck-goods" value={form.goods} onChange={set("goods")} /></Field>}
+      {mode !== "sale" && !machine && <Field id="truck-goods" label={t.transporter.goods}><Input id="truck-goods" value={form.goods} onChange={set("goods")} /></Field>}
       <Field id="truck-description" label={t.transporter.description}><Textarea id="truck-description" rows={4} value={form.description} onChange={set("description")} /></Field>
     </Card>
 
@@ -227,12 +280,15 @@ export function TruckForm({ truck, onSaved, modes = LISTING_MODES, defaultZones 
             </label>
           </div>}
       {/* Prix demandé − commission AgroTrucks = ce que reçoit le propriétaire (location : par jour). */}
-      <PayoutLine activity={commissionActivity(mode === "sale" ? "sale" : "rental", category)} price={toNumber(mode === "sale" ? form.salePrice : form.priceDay)} />
+      <PayoutLine activity={commissionActivity(mode === "sale" ? "sale" : "rental", vehicleClass)} price={toNumber(mode === "sale" ? form.salePrice : form.priceDay)} />
     </Card>}
 
     {!marketplace && photoCard}
 
     {error && <FormMessage>{error}</FormMessage>}
-    <Button type="submit" size="lg" disabled={busy || uploading}>{busy ? t.common.saving : truck ? t.common.save : t.transporter.publishTruck}</Button>
+    <FormActions busy={busy || uploading} saveLabel={truck ? t.common.save : t.transporter.publishTruck} onBack={onBack}
+      deleteLabel={deleteLabel} confirmDeleteLabel={t.transporter.confirmDelete}
+      onDelete={onDelete && (async () => { allow(); await onDelete(); })} />
+    <LeavePrompt blocker={blocker} />
   </form>;
 }

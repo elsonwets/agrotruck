@@ -21,7 +21,7 @@ const photos = (t: T, count: number) =>
 const listing = (photoIds: Id<"_storage">[], listingMode: "transport" | "rental" = "rental") => ({
   name: "Toyota Hilux", category: "camionnette" as const, listingMode, capacityTons: 1, zone: "bissau" as const, location: "Bissau",
   serviceZones: ["bissau" as const], goods: [], availability: "available" as const, description: "", photoIds,
-  ...(listingMode === "rental" ? { condition: "good" as const, priceDay: 25_000 } : {}),
+  ...(listingMode === "rental" ? { vehicleClass: "truck" as const, condition: "good" as const, priceDay: 25_000 } : {}),
 });
 
 const missionInput = {

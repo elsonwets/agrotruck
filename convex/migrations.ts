@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ensureProfiles } from "./lib/profiles";
+import { classOfType, listingClass } from "../src/shared/domain";
+import { isMarketplace } from "../src/shared/marketplace";
 
 // Migration douce des comptes vers les profils multiples (à lancer une fois après le déploiement) :
 //   npx convex run migrations:backfillProfiles
@@ -20,5 +22,43 @@ export const backfillProfiles = internalMutation({
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillProfiles, { cursor: page.continueCursor });
     return { updated, done: page.isDone };
+  },
+});
+
+// Migration douce « camions / engins » (à lancer une fois après le déploiement) :
+//   npx convex run migrations:backfillVehicleClass
+// Chaque annonce de location / vente sans catégorie reçoit celle déduite de son type (engin pour un tracteur ou
+// un autre type d'engin, camion sinon, y compris en cas de doute) ; chaque demande reçoit la catégorie de son
+// annonce (ou celle déduite du type copié si l'annonce a disparu). Rien n'est supprimé ni écrasé : une annonce
+// ou une demande qui a déjà sa catégorie n'est pas modifiée. Sans danger si relancée.
+export const backfillVehicleClass = internalMutation({
+  args: { table: v.optional(v.union(v.literal("trucks"), v.literal("dealRequests"))), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { table = "trucks", cursor }) => {
+    let updated = 0;
+    let isDone: boolean;
+    let continueCursor: string;
+    if (table === "trucks") {
+      const page = await ctx.db.query("trucks").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const truck of page.page) {
+        if (isMarketplace(truck.listingMode) && !truck.vehicleClass) {
+          await ctx.db.patch("trucks", truck._id, { vehicleClass: classOfType(truck.category) });
+          updated++;
+        }
+      }
+      ({ isDone, continueCursor } = page);
+    } else {
+      const page = await ctx.db.query("dealRequests").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const deal of page.page) {
+        if (deal.truckClass) continue;
+        const truck = await ctx.db.get("trucks", deal.truckId);
+        await ctx.db.patch("dealRequests", deal._id, { truckClass: truck ? listingClass(truck) : classOfType(deal.truckCategory) });
+        updated++;
+      }
+      ({ isDone, continueCursor } = page);
+    }
+    // Page suivante, puis les demandes une fois les annonces traitées.
+    if (!isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillVehicleClass, { table, cursor: continueCursor });
+    else if (table === "trucks") await ctx.scheduler.runAfter(0, internal.migrations.backfillVehicleClass, { table: "dealRequests", cursor: null });
+    return { table, updated, done: isDone };
   },
 });

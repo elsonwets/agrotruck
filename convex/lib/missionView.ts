@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { matchesTransporter } from "../../src/shared/missions";
-import type { VehicleCategory } from "../../src/shared/domain";
+import { isVehicleCategory, type VehicleCategory } from "../../src/shared/domain";
 import { hasProfile } from "./session";
 
 // Aides partagées par missions.ts et offers.ts.
@@ -11,7 +11,7 @@ export const contact = (user: Doc<"users"> | null, withPhone: boolean) =>
 
 export async function truckCategories(ctx: QueryCtx, userId: Id<"users">): Promise<VehicleCategory[]> {
   const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(100);
-  return trucks.filter((truck) => !truck.hidden && truck.listingMode === "transport").map((truck) => truck.category);
+  return trucks.filter((truck) => !truck.hidden && truck.listingMode === "transport").map((truck) => truck.category).filter(isVehicleCategory);
 }
 
 export function profileOf(user: Doc<"users">) {

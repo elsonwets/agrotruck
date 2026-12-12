@@ -3,8 +3,9 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { hasProfile, requireUser } from "./lib/session";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
-import { vAvailability, vCategory, vCondition, vListingMode, vZone } from "./lib/validators";
-import { isMarketplace, missingForMarketplace } from "../src/shared/marketplace";
+import { vAvailability, vCondition, vListingMode, vVehicleClass, vVehicleType, vZone } from "./lib/validators";
+import { isVehicleCategory, listingClass } from "../src/shared/domain";
+import { isMarketplace, matchesCatalog, missingForMarketplace } from "../src/shared/marketplace";
 
 // Annonces de véhicules. Pas de validation : un transporteur publie directement ; l'admin peut masquer une annonce.
 // Location / vente : AgroTrucks est l'intermédiaire. Ces annonces exigent photos, état, régions et prix, et
@@ -15,7 +16,8 @@ const CATALOG_SIZE = 60;
 
 const truckFields = {
   name: v.string(),
-  category: vCategory,
+  category: vVehicleType,
+  vehicleClass: v.optional(vVehicleClass), // location / vente : obligatoire (« Camion » ou « Engin »)
   listingMode: vListingMode,
   brand: v.optional(v.string()),
   model: v.optional(v.string()),
@@ -58,8 +60,11 @@ function clean(input: ObjectType<typeof truckFields>) {
   if (year !== undefined && (year < 1950 || year > new Date().getUTCFullYear() + 1)) throw new ConvexError({ code: "invalid_year" });
   if (input.meter !== undefined && !(input.meter >= 0 && input.meter <= 10_000_000)) throw new ConvexError({ code: "invalid_meter" });
   const marketplace = isMarketplace(input.listingMode);
+  // Transport : types de transport seulement, pas de catégorie camion / engin (le transport ne change pas).
+  if (!marketplace && !isVehicleCategory(input.category)) throw new ConvexError({ code: "invalid_vehicle_type" });
   const fields = {
     ...input,
+    vehicleClass: marketplace ? input.vehicleClass : undefined,
     name,
     brand: input.brand?.trim().slice(0, 40) || undefined,
     model: input.model?.trim().slice(0, 40) || undefined,
@@ -103,9 +108,12 @@ async function photoUrls(ctx: QueryCtx, ids: Id<"_storage">[]) {
   return (await Promise.all(ids.map((id) => ctx.storage.getUrl(id)))).filter((url): url is string => Boolean(url));
 }
 
-// Prix et état publics d'une annonce de location / vente.
+// Prix et état publics d'une annonce de location / vente, et sa catégorie (camion ou engin).
 function marketplaceSummary(truck: Doc<"trucks">) {
   return {
+    vehicleClass: isMarketplace(truck.listingMode) ? listingClass(truck) : null,
+    year: truck.year ?? null,
+    meter: truck.meter ?? null,
     condition: truck.condition ?? null,
     priceDay: truck.priceDay ?? null,
     priceWeek: truck.priceWeek ?? null,
@@ -145,14 +153,23 @@ export async function visibleOwner(ctx: QueryCtx, truck: Doc<"trucks">) {
   return owner && !owner.disabled ? owner : null;
 }
 
+// Catalogue public. Rubriques « Camions » / « Engins » de la location et de la vente : `vehicleClass`, avec la
+// charge utile minimale (camions) ou les heures d'utilisation maximales (engins).
 export const list = query({
-  args: { listingMode: v.optional(vListingMode), category: v.optional(vCategory), zone: v.optional(vZone) },
+  args: {
+    listingMode: v.optional(vListingMode),
+    vehicleClass: v.optional(vVehicleClass),
+    category: v.optional(vVehicleType),
+    zone: v.optional(vZone),
+    minCapacity: v.optional(v.number()),
+    maxHours: v.optional(v.number()),
+  },
   handler: async (ctx, args) => {
-    const trucks = await ctx.db.query("trucks").withIndex("by_hidden", (q) => q.eq("hidden", false)).order("desc").take(300);
-    const matching = trucks.filter((truck) =>
-      (!args.listingMode || truck.listingMode === args.listingMode)
-      && (!args.category || truck.category === args.category)
-      && (!args.zone || truck.zone === args.zone || truck.serviceZones.includes(args.zone)));
+    const { listingMode } = args;
+    const trucks = listingMode
+      ? await ctx.db.query("trucks").withIndex("by_hidden_and_listingMode", (q) => q.eq("hidden", false).eq("listingMode", listingMode)).order("desc").take(300)
+      : await ctx.db.query("trucks").withIndex("by_hidden", (q) => q.eq("hidden", false)).order("desc").take(300);
+    const matching = trucks.filter((truck) => matchesCatalog(truck, args));
     const cards = [];
     for (const truck of matching) {
       if (cards.length >= CATALOG_SIZE) break;
@@ -212,7 +229,11 @@ export const mine = query({
     const user = await requireUser(ctx, token, [scope === "transport" ? "transporter" : "owner"]);
     const all = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
     const trucks = all.filter((truck) => isMarketplace(truck.listingMode) === (scope === "marketplace"));
-    return Promise.all(trucks.map(async (truck) => ({ ...truck, photoUrls: await photoUrls(ctx, truck.photoIds), missing: missingForMarketplace(truck) })));
+    return Promise.all(trucks.map(async (truck) => {
+      // Anciennes annonces sans catégorie : elle est déduite du type (le formulaire la pré-remplit).
+      const vehicleClass = isMarketplace(truck.listingMode) ? listingClass(truck) : undefined;
+      return { ...truck, vehicleClass, photoUrls: await photoUrls(ctx, truck.photoIds), missing: missingForMarketplace({ ...truck, vehicleClass }) };
+    }));
   },
 });
 
@@ -243,7 +264,7 @@ export const create = mutation({
     const id = await ctx.db.insert("trucks", { ...fields, ownerId: user._id, slug: slugify(fields.name), hidden: false, updatedAt: Date.now() });
     // Véhicule de transport : son type s'ajoute aux types du transporteur, qui verra les missions correspondantes.
     const categories = new Set(user.vehicleCategories ?? []);
-    if (fields.listingMode === "transport" && !categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
+    if (fields.listingMode === "transport" && isVehicleCategory(fields.category) && !categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
     return id;
   },
 });
@@ -297,7 +318,12 @@ export const adminList = query({
     const trucks = await ctx.db.query("trucks").order("desc").take(500);
     return Promise.all(trucks.map(async (truck) => {
       const owner = await ctx.db.get("users", truck.ownerId);
-      return { ...truck, ownerName: owner ? owner.companyName || owner.displayName : "—", ownerDisabled: owner?.disabled ?? false };
+      return {
+        ...truck,
+        vehicleClass: isMarketplace(truck.listingMode) ? listingClass(truck) : null,
+        ownerName: owner ? owner.companyName || owner.displayName : "—",
+        ownerDisabled: owner?.disabled ?? false,
+      };
     }));
   },
 });

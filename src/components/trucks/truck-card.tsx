@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Camera, MapPin, Scale, Star } from "lucide-react";
+import { Camera, Gauge, MapPin, Scale, Star } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { Badge } from "~/components/ui/card";
@@ -32,8 +32,10 @@ export function TruckCard({ truck }: { truck: TruckCardData }) {
       </span>}
     </Link>
     <div className="flex flex-1 flex-col p-5">
+      {/* Location / vente : catégorie (camion ou engin) puis type, ex. « Engin · Pelle hydraulique ». */}
       <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-brand-700">
-        <VehicleIcon category={truck.category} className="size-4" />{t.categories[truck.category].label}
+        <VehicleIcon category={truck.category} className="size-4" />
+        {truck.vehicleClass ? `${t.classes[truck.vehicleClass].one} · ${t.categories[truck.category].label}` : t.categories[truck.category].label}
       </p>
       <h3 className="mt-1.5 text-lg font-semibold leading-snug text-ink">
         <Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className="hover:text-brand-700">{truck.name}</Link>
@@ -43,7 +45,10 @@ export function TruckCard({ truck }: { truck: TruckCardData }) {
         : <div className="mt-2 flex flex-wrap gap-1.5"><ConditionBadge condition={truck.condition} /><AgroBadge short className="py-1" /></div>}
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div className="flex items-center gap-2"><MapPin className="size-4 shrink-0 text-brand-700" aria-hidden="true" /><dt className="sr-only">{t.truck.zone}</dt><dd className="truncate">{zoneLabels[truck.zone]}</dd></div>
-        <div className="flex items-center gap-2"><Scale className="size-4 shrink-0 text-brand-700" aria-hidden="true" /><dt className="sr-only">{t.truck.capacity}</dt><dd>{t.common.tonnes(truck.capacityTons)}</dd></div>
+        {/* Charge utile pour un camion, heures d'utilisation pour un engin. */}
+        {truck.vehicleClass === "machine"
+          ? truck.meter !== null && <div className="flex items-center gap-2"><Gauge className="size-4 shrink-0 text-brand-700" aria-hidden="true" /><dt className="sr-only">{t.market.meter.hours}</dt><dd>{t.market.meterValue.hours(truck.meter)}</dd></div>
+          : <div className="flex items-center gap-2"><Scale className="size-4 shrink-0 text-brand-700" aria-hidden="true" /><dt className="sr-only">{t.truck.capacity}</dt><dd>{t.common.tonnes(truck.capacityTons)}</dd></div>}
       </dl>
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-4 text-sm">
         {marketplace

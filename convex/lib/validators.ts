@@ -1,6 +1,6 @@
 import { v, type VLiteral } from "convex/values";
 import {
-  AVAILABILITIES, LANGS, LISTING_MODES, MISSION_EVENT_TYPES, MISSION_STATUSES, PRODUCT_TYPES, PROFILES, ROLES, VEHICLE_CATEGORIES,
+  AVAILABILITIES, LANGS, LISTING_MODES, MISSION_EVENT_TYPES, MISSION_STATUSES, PRODUCT_TYPES, PROFILES, ROLES, VEHICLE_CATEGORIES, VEHICLE_CLASSES, VEHICLE_TYPES,
 } from "../../src/shared/domain";
 import { zones } from "../../src/shared/zones";
 import { OFFER_STATUSES } from "../../src/shared/offers";
@@ -16,6 +16,8 @@ export const vProfile = literals(PROFILES);
 export const vLang = literals(LANGS);
 export const vCategory = literals(VEHICLE_CATEGORIES);
 export const vCategoryOrAny = v.union(vCategory, v.literal("any"));
+export const vVehicleType = literals(VEHICLE_TYPES); // types d'annonce : transport + engins
+export const vVehicleClass = literals(VEHICLE_CLASSES);
 export const vListingMode = literals(LISTING_MODES);
 export const vAvailability = literals(AVAILABILITIES);
 export const vProductType = literals(PRODUCT_TYPES);

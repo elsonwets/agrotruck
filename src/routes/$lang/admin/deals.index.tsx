@@ -15,11 +15,13 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { commissionActivity, commissionAmount, DEAL_STATUSES, nextDealStatuses, ratePercent, type DealStatus } from "~/shared/marketplace";
+import { isVehicleClass, VEHICLE_CLASSES, type VehicleClass } from "~/shared/domain";
 import { zoneLabels } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/admin/deals/")({
-  validateSearch: (search: Record<string, unknown>): { status?: DealStatus } => ({
+  validateSearch: (search: Record<string, unknown>): { status?: DealStatus; type?: VehicleClass } => ({
     status: DEAL_STATUSES.includes(search.status as DealStatus) ? (search.status as DealStatus) : undefined,
+    type: isVehicleClass(search.type) ? search.type : undefined, // camions ou engins
   }),
   head: ({ params }) => privateHead(params.lang),
   component: () => <SessionGate roles={["admin"]}><AdminDeals /></SessionGate>,
@@ -33,16 +35,19 @@ function AdminDeals() {
   const t = useT();
   const token = useToken();
   const lang = useLang();
-  const status = Route.useSearch().status;
+  const { status, type } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const data = useQuery(api.deals.adminList, { token, status });
+  const data = useQuery(api.deals.adminList, { token, status, vehicleClass: type });
+  const classOptions = [["all", t.catalog.allTab] as const, ...VEHICLE_CLASSES.map((value) => [value, t.classes[value].label] as const)];
   const options = [["all", `${t.market.allStatuses} (${data?.total ?? "…"})`] as const, ...DEAL_STATUSES.map((value) => [value, `${t.market.status[value]} (${data?.counts[value] ?? "…"})`] as const)];
 
   return <>
     <PageTitle title={t.market.adminTitle} intro={t.market.adminIntro} />
-    <div className="mt-6">
+    <div className="mt-6 flex flex-wrap gap-3">
+      <Tabs label={t.catalog.tabsLabel} value={type ?? "all"} options={classOptions}
+        onChange={(value) => void navigate({ to: "/$lang/admin/deals", params: { lang }, search: { status, type: value === "all" ? undefined : value }, replace: true })} />
       <Tabs label={t.admin.status} value={status ?? "all"} options={options}
-        onChange={(value) => void navigate({ to: "/$lang/admin/deals", params: { lang }, search: value === "all" ? {} : { status: value }, replace: true })} />
+        onChange={(value) => void navigate({ to: "/$lang/admin/deals", params: { lang }, search: { type, status: value === "all" ? undefined : value }, replace: true })} />
     </div>
     <div className="mt-5 grid gap-4">
       {data?.items.map((deal) => <DealCard key={deal._id} deal={deal} />)}
@@ -65,7 +70,7 @@ function DealCard({ deal }: { deal: Deal }) {
   const token = useToken();
   const update = useMutation(api.deals.adminUpdate);
   // Commission pré-calculée selon la grille (location / vente, camion / engin) ; l'admin peut la modifier.
-  const activity = commissionActivity(deal.kind, deal.truckCategory);
+  const activity = commissionActivity(deal.kind, deal.truckClass);
   const suggest = (agreed: string) => commissionAmount(activity, agreed.trim() ? Number(agreed.replace(/\s/g, "")) : null);
   const [form, setForm] = useState({
     notes: deal.notes,
@@ -101,6 +106,7 @@ function DealCard({ deal }: { deal: Deal }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone="brand">{t.modes[deal.kind]}</Badge>
+          <Badge tone="outline">{t.classes[deal.truckClass].one}</Badge>
           <Badge tone={dealTone[deal.status]}>{t.market.status[deal.status]}</Badge>
           {truck && <ConditionBadge condition={truck.condition} />}
           {!truck && <Badge tone="danger">{t.market.vehicleGone}</Badge>}

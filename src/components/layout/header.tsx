@@ -7,6 +7,9 @@ import { homePath, useSession } from "~/lib/session";
 import { AccountMenu, Avatar } from "./account-menu";
 import { Brand } from "./brand";
 import { HelpMenu } from "./help-menu";
+import { MarketplaceNavMenu } from "./nav-menu";
+import { classIcons, sectionPath } from "~/components/trucks/marketplace-page";
+import { VEHICLE_CLASSES } from "~/shared/domain";
 import { LanguageSwitcher } from "./language-switcher";
 
 const navLinks = [
@@ -31,11 +34,11 @@ export function Header() {
       <div className="shrink-0"><Brand /></div>
 
       <nav aria-label={t.nav.mainNav} className="hidden items-center gap-1 lg:flex">
-        {navLinks.map(([to, key]) => (
-          <Link key={to} to={to} params={{ lang }} activeOptions={{ exact: true }} className={navClass} activeProps={{ className: "bg-brand-50 text-ink", "aria-current": "page" }}>
-            {t.nav[key]}
-          </Link>
-        ))}
+        {navLinks.map(([to, key]) => key === "rental" || key === "sale"
+          ? <MarketplaceNavMenu key={to} mode={key} className={navClass} />
+          : <Link key={to} to={to} params={{ lang }} activeOptions={{ exact: true }} className={navClass} activeProps={{ className: "bg-brand-50 text-ink", "aria-current": "page" }}>
+              {t.nav[key]}
+            </Link>)}
       </nav>
 
       <div className="hidden items-center gap-2 lg:flex">
@@ -66,11 +69,21 @@ export function Header() {
 
     {open && <div id="mobile-menu" className="border-t border-line bg-white lg:hidden">
       <nav aria-label={t.nav.mainNav} className="container-page grid gap-1 py-4">
-        {navLinks.map(([to, key]) => (
-          <Link key={to} to={to} params={{ lang }} onClick={close} activeOptions={{ exact: true }} className="rounded-xl px-3 py-3 text-base font-medium text-ink hover:bg-brand-50" activeProps={{ className: "bg-brand-50", "aria-current": "page" }}>
+        {navLinks.map(([to, key]) => <div key={to} className="grid gap-1">
+          <Link to={to} params={{ lang }} onClick={close} activeOptions={{ exact: true }} className="rounded-xl px-3 py-3 text-base font-medium text-ink hover:bg-brand-50" activeProps={{ className: "bg-brand-50", "aria-current": "page" }}>
             {t.nav[key]}
           </Link>
-        ))}
+          {/* Location et vente : les rubriques Camions et Engins, en retrait sous le lien principal. */}
+          {(key === "rental" || key === "sale") && <div className="ml-3 grid gap-1 border-l border-line pl-3">
+            {VEHICLE_CLASSES.map((vehicleClass) => {
+              const Icon = classIcons[vehicleClass];
+              return <Link key={vehicleClass} to={sectionPath(key, vehicleClass)} params={{ lang }} onClick={close}
+                className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 text-[15px] text-ink hover:bg-brand-50" activeProps={{ className: "bg-brand-50 font-semibold", "aria-current": "page" }}>
+                <Icon className="size-4 text-brand-700" aria-hidden="true" />{t.nav.sections[key][vehicleClass]}
+              </Link>;
+            })}
+          </div>}
+        </div>)}
         <div className="mt-3 grid gap-2">
           {session && <>
             <div className="flex items-center gap-3 rounded-xl bg-canvas p-3">

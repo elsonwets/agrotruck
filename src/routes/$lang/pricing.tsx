@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { BadgeCheck, FileSignature, Handshake, MessageSquare, Route as RouteIcon, Sprout, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, FileSignature, Handshake, MessageSquare, Route as RouteIcon, Sprout, Wallet } from "lucide-react";
 import { buttonClass } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
 import { dictFor, type Dict } from "~/i18n";
@@ -7,6 +7,7 @@ import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
 import type { Lang } from "~/shared/domain";
 import { COMMISSION_ACTIVITIES, ownerPayout, ratePercent, type CommissionActivity } from "~/shared/marketplace";
+import { sectionPath } from "~/components/trucks/marketplace-page";
 
 export const Route = createFileRoute("/$lang/pricing")({
   head: ({ params }) => {
@@ -33,6 +34,11 @@ function exampleText(t: Dict, activity: CommissionActivity): string {
   if (activity === "rental_truck" || activity === "rental_machine") return t.pricing.examples[activity](days!, t.common.price(perDay!), price);
   return t.pricing.examples[activity](price);
 }
+
+// Annonces concernées par chaque ligne de la grille (le transport : le catalogue de l'accueil).
+const listingsPath = (activity: CommissionActivity) =>
+  activity === "transport" ? "/$lang" as const
+    : sectionPath(activity.startsWith("rental") ? "rental" : "sale", activity.endsWith("machine") ? "machine" : "truck");
 
 const payee = (activity: CommissionActivity) => (activity === "transport" ? "transport" : activity.startsWith("rental") ? "rental" : "sale");
 
@@ -78,6 +84,9 @@ function PricingPage() {
               <div>
                 <p className="font-semibold">{t.pricing.activities[activity].label}</p>
                 <p className="text-sm text-muted">{t.pricing.activities[activity].hint}</p>
+                <Link to={listingsPath(activity)} params={{ lang }} className="mt-1.5 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+                  {t.pricing.seeListings}<ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
               </div>
               <p className="text-3xl font-bold text-brand-800">{t.pricing.rate(ratePercent(activity))}</p>
               <div className="rounded-xl bg-canvas p-3 text-sm">

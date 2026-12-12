@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { CirclePlus } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { Button, buttonClass } from "~/components/ui/button";
+import { buttonClass } from "~/components/ui/button";
+import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
 import { Badge, Card, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
-import { useToken } from "~/lib/session";
+import { homePath, useSession, useToken } from "~/lib/session";
 import { LANGS, PROFILES, VEHICLE_CATEGORIES, type Lang, type VehicleCategory } from "~/shared/domain";
 import { zones, type Zone } from "~/shared/zones";
 
@@ -45,6 +46,13 @@ function ProfileForm({ me }: { me: Me }) {
   const [workZones, setWorkZones] = useState<Zone[]>(me.workZones);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const { session, space } = useSession();
+  // Modifications non enregistrées : quitter la page (Retour, en-tête) demande confirmation.
+  const snapshot = JSON.stringify({ form, categories, workZones, ownerZones });
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const { blocker } = useLeaveGuard(snapshot !== savedSnapshot);
+  const back = () => void navigate({ to: homePath[space ?? session?.role ?? "producer"], params: { lang } });
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [key]: event.target.value });
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value]);
 
@@ -60,6 +68,7 @@ function ProfileForm({ me }: { me: Me }) {
         ...(has("transporter") ? { vehicleCategories: categories, workZones, ...(form.capacityTons ? { capacityTons: Number(form.capacityTons) } : {}) } : {}),
         ...(has("producer") ? { mainZone: (form.mainZone || null) as Zone | null, mainLocation: form.mainLocation } : {}),
       });
+      setSavedSnapshot(snapshot);
       setMessage({ ok: true, text: t.profile.saved });
     } catch (error) {
       setMessage({ ok: false, text: errorMessage(error, t) });
@@ -109,7 +118,8 @@ function ProfileForm({ me }: { me: Me }) {
         </Field>
 
         {message && <FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage>}
-        <Button type="submit" size="lg" disabled={busy}>{busy ? t.common.saving : t.common.save}</Button>
+        <FormActions busy={busy} saveLabel={t.common.save} onBack={back} />
+        <LeavePrompt blocker={blocker} />
       </form>
     </Card>
   </div>;
