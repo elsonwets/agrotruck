@@ -3,7 +3,7 @@ import { Outlet, createFileRoute, notFound, useLocation } from "@tanstack/react-
 import { Footer } from "~/components/layout/footer";
 import { Header } from "~/components/layout/header";
 import { NotFound } from "~/components/not-found";
-import { OfflineBanner } from "~/components/offline-banner";
+import { OutboxSync } from "~/components/outbox-sync";
 import { useLang, useT } from "~/lib/i18n";
 import { isLang } from "~/shared/domain";
 
@@ -28,7 +28,7 @@ function LangLayout() {
   return <>
     <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">{t.nav.skipToContent}</a>
     {!inSpace && <Header />}
-    <OfflineBanner />
+    <OutboxSync />
     <main id="main" className="flex-1">
       <Outlet />
     </main>

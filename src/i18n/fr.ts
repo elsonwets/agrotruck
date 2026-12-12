@@ -603,14 +603,8 @@ export const fr = {
   },
 
   offline: {
-    offline: "Hors ligne",
-    dataFrom: (when: string) => `— données du ${when}.`,
-    lastData: "— dernières données enregistrées.",
-    pending: (count: number) => `${plural(count, "action", "actions")} en attente d'envoi.`,
-    willSend: "Vos actions seront envoyées au retour du réseau.",
+    queued: "Pas de réseau : action gardée sur le téléphone, elle sera envoyée automatiquement.",
     sent: (count: number) => `${plural(count, "action envoyée", "actions envoyées")} depuis la dernière connexion.`,
-    sending: (count: number) => `Envoi de ${plural(count, "action", "actions")} en attente…`,
-    refresh: "Actualiser",
     pendingBadge: "En attente d'envoi",
     pageTitle: "Pas de connexion",
     pageText: "Cette page n'est pas encore disponible hors ligne. Revenez quand le réseau sera rétabli.",

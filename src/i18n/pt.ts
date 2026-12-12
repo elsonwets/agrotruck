@@ -602,14 +602,8 @@ export const pt: Dict = {
   },
 
   offline: {
-    offline: "Sem internet",
-    dataFrom: (when: string) => `— dados de ${when}.`,
-    lastData: "— últimos dados guardados.",
-    pending: (count: number) => `${plural(count, "ação", "ações")} à espera de envio.`,
-    willSend: "As suas ações serão enviadas quando a rede voltar.",
+    queued: "Sem rede: ação guardada no telefone, será enviada automaticamente.",
     sent: (count: number) => `${plural(count, "ação enviada", "ações enviadas")} desde a última ligação.`,
-    sending: (count: number) => `A enviar ${plural(count, "ação pendente", "ações pendentes")}…`,
-    refresh: "Atualizar",
     pendingBadge: "À espera de envio",
     pageTitle: "Sem ligação",
     pageText: "Esta página ainda não está disponível sem internet. Volte quando a rede estiver restabelecida.",

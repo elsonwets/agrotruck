@@ -7,6 +7,7 @@ import { errorCode } from "./errors";
 // File d'attente du navigateur, branchée sur le client Convex (créé par le routeur).
 
 export const OUTBOX_EVENT = "agrotrucks:outbox";
+export const OUTBOX_QUEUED_EVENT = "agrotrucks:outbox-queued"; // une action vient d'être mise en attente (pas de réseau)
 const SEND_TIMEOUT = 10_000; // au-delà, la connexion est jugée perdue et l'action part en file
 
 let convex: ConvexReactClient | null = null;
@@ -42,12 +43,23 @@ async function send(item: Pick<OutboxItem, "kind" | "args">): Promise<unknown> {
 
 export function getOutbox() {
   if (typeof window === "undefined") return null;
-  outbox ??= createOutbox(
-    typeof indexedDB === "undefined" ? memoryStorage() : indexedDbStorage(),
-    send,
-    isOnline,
-    () => window.dispatchEvent(new Event(OUTBOX_EVENT)),
-  );
+  if (!outbox) {
+    const base = createOutbox(
+      typeof indexedDB === "undefined" ? memoryStorage() : indexedDbStorage(),
+      send,
+      isOnline,
+      () => window.dispatchEvent(new Event(OUTBOX_EVENT)),
+    );
+    outbox = {
+      ...base,
+      // Action gardée sur le téléphone faute de réseau : un message temporaire le dit (OutboxSync).
+      submit: async (input) => {
+        const result = await base.submit(input);
+        if (result.status === "queued") window.dispatchEvent(new Event(OUTBOX_QUEUED_EVENT));
+        return result;
+      },
+    };
+  }
   return outbox;
 }
 

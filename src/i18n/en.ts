@@ -602,14 +602,8 @@ export const en: Dict = {
   },
 
   offline: {
-    offline: "Offline",
-    dataFrom: (when: string) => `— data from ${when}.`,
-    lastData: "— last saved data.",
-    pending: (count: number) => `${plural(count, "action", "actions")} waiting to be sent.`,
-    willSend: "Your actions will be sent when the network comes back.",
+    queued: "No network: action saved on the phone, it will be sent automatically.",
     sent: (count: number) => `${plural(count, "action sent", "actions sent")} since the last connection.`,
-    sending: (count: number) => `Sending ${plural(count, "pending action", "pending actions")}…`,
-    refresh: "Refresh",
     pendingBadge: "Waiting to be sent",
     pageTitle: "No connection",
     pageText: "This page is not available offline yet. Come back when the network is back.",
