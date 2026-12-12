@@ -219,3 +219,13 @@ export function matchesCatalog(listing: CatalogListing, filters: CatalogFilters)
   if (filters.maxHours && vehicleClass === "machine" && (listing.meter == null || listing.meter > filters.maxHours)) return false;
   return true;
 }
+
+// --- Espace Propriétaire ---
+
+type OwnerRequest = { status: DealStatus; offer?: { status: PriceOfferStatus } | null };
+
+// Proposition de prix du client qui attend la réponse du propriétaire.
+export const awaitsOwnerAnswer = (request: OwnerRequest) => isOpenDeal(request.status) && request.offer?.status === "pending";
+
+// « À traiter » (compteur de la barre latérale) : demande nouvelle, ou proposition de prix sans réponse.
+export const ownerToHandle = (request: OwnerRequest) => request.status === "new" || awaitsOwnerAnswer(request);

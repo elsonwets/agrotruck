@@ -22,12 +22,12 @@ export function CategoryPicker<T extends VehicleType>({ value, onChange, types =
       </div>
       {value && <button type="button" onClick={() => onChange(undefined)} className="text-sm font-semibold text-brand-700 hover:underline">{t.home.resetFilters}</button>}
     </div>
-    <div role="list" className={cn("scroll-row -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:overflow-visible sm:px-0",
+    <ul className={cn("scroll-row -mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:overflow-visible sm:px-0",
       types.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
       {types.map((category) => {
         const selected = value === category;
-        return <button key={category} role="listitem" type="button" aria-pressed={selected} onClick={() => onChange(selected ? undefined : category)}
-          className={cn("relative flex min-w-[9.5rem] snap-start flex-col items-start gap-3 rounded-2xl border bg-white p-4 text-left sm:min-w-0",
+        return <li key={category} className="min-w-[9.5rem] snap-start sm:min-w-0"><button type="button" aria-pressed={selected} onClick={() => onChange(selected ? undefined : category)}
+          className={cn("relative flex size-full flex-col items-start gap-3 rounded-2xl border bg-white p-4 text-left",
             selected ? "border-brand-800 ring-2 ring-brand-800" : "border-line hover:border-brand-200")}>
           <span className={cn("grid size-12 place-items-center rounded-xl", selected ? "bg-brand-800 text-white" : "bg-brand-50 text-brand-800")}>
             <VehicleIcon category={category} className="size-7" strokeWidth={1.7} />
@@ -37,8 +37,8 @@ export function CategoryPicker<T extends VehicleType>({ value, onChange, types =
             <span className="mt-0.5 block text-xs leading-snug text-muted">{t.categories[category].hint}</span>
           </span>
           {selected && <Check className="absolute right-3 top-3 size-5 text-brand-800" aria-hidden="true" />}
-        </button>;
+        </button></li>;
       })}
-    </div>
+    </ul>
   </section>;
 }

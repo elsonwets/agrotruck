@@ -170,3 +170,14 @@ describe("public catalog filters", () => {
     expect(matchesCatalog(truck, { zone: "gabu" })).toBe(false);
   });
 });
+
+describe("owner space counters", () => {
+  it("counts new requests and price offers waiting for the owner's answer", async () => {
+    const { awaitsOwnerAnswer, ownerToHandle } = await import("./marketplace");
+    expect(ownerToHandle({ status: "new" })).toBe(true);
+    expect(ownerToHandle({ status: "contacted", offer: { status: "pending" } })).toBe(true);
+    expect(ownerToHandle({ status: "contacted", offer: { status: "accepted" } })).toBe(false);
+    expect(awaitsOwnerAnswer({ status: "cancelled", offer: { status: "pending" } })).toBe(false); // demande annulée : plus rien à répondre
+    expect(ownerToHandle({ status: "closed", offer: null })).toBe(false);
+  });
+});

@@ -27,6 +27,14 @@ const toNumber = (value: string) => (value.trim() ? Number(value.replace(/[\s.]/
 
 const classIcons = { truck: TruckIcon, machine: Tractor } as const;
 
+// Repère d'étape des annonces de location / vente : 1 offre et véhicule, 2 photos, 3 description, 4 état, 5 lieu,
+// 6 prix. Le formulaire reste sur une page, découpé en blocs courts.
+const STEPS = 6;
+function Step({ n }: { n: number }) {
+  const t = useT();
+  return <p className="mb-3 inline-flex w-fit items-center gap-2 rounded-full bg-harvest-100 px-2.5 py-1 text-xs font-semibold text-harvest-700">{t.market.step(n, STEPS)}</p>;
+}
+
 // `modes` : types d'offre du profil (Transporteur : transport ; Propriétaire : location et vente).
 // Location / vente : on choisit d'abord la catégorie (camion ou engin), puis le type ; les champs suivent
 // (kilométrage et charge utile pour un camion, heures d'utilisation pour un engin).
@@ -130,6 +138,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
   };
 
   const photoCard = <Card className="p-5 sm:p-6">
+      {marketplace && <Step n={2} />}
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <p className="text-sm font-semibold">{marketplace ? t.market.photosTitle : t.transporter.photos}</p>
       {marketplace && <p className={cn("text-sm font-semibold", photos.length >= MIN_MARKETPLACE_PHOTOS ? "text-brand-700" : "text-harvest-700")}>
@@ -163,6 +172,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
 
   return <form onSubmit={submit} className="grid gap-6">
     {modes.length > 1 && <Card className="p-5 sm:p-6">
+      <Step n={1} />
       <fieldset>
         <legend className="text-sm font-semibold">{t.market.modeTitle}</legend>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -209,6 +219,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
     {marketplace && photoCard}
 
     <Card className="grid gap-5 p-5 sm:p-6">
+      {marketplace && <Step n={3} />}
       <Field id="truck-name" label={t.transporter.truckName}><Input id="truck-name" placeholder={t.transporter.truckNamePlaceholder} value={form.name} onChange={set("name")} required /></Field>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field id="truck-brand" label={`${t.transporter.brand} (${t.common.optional})`}><Input id="truck-brand" value={form.brand} onChange={set("brand")} /></Field>
@@ -223,6 +234,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
     </Card>
 
     {marketplace && <Card className="grid gap-5 p-5 sm:p-6">
+      <Step n={4} />
       <fieldset>
         <legend className="text-sm font-semibold">{t.market.conditionTitle}</legend>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -245,6 +257,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
     </Card>}
 
     <Card className="grid gap-5 p-5 sm:p-6">
+      {marketplace && <Step n={5} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="truck-zone" label={t.transporter.zone}>
           <Select id="truck-zone" value={form.zone} onChange={set("zone")} required>
@@ -261,6 +274,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
     </Card>
 
     {marketplace && <Card className="grid gap-4 p-5 sm:p-6">
+      <Step n={6} />
       <p className="text-sm font-semibold">{t.market.priceTitle}</p>
       {mode === "rental"
         ? <><div className="grid gap-4 sm:grid-cols-3">

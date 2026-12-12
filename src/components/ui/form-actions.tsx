@@ -22,7 +22,7 @@ export function LeavePrompt({ blocker }: { blocker: ReturnType<typeof useLeaveGu
   const t = useT();
   if (blocker.status !== "blocked") return null;
   return <div role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-text"
-    className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white p-4 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2 sm:rounded-2xl sm:border">
+    className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white p-4 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:w-[30rem] sm:-translate-x-1/2 sm:rounded-2xl sm:border lg:left-[calc(50%+8rem)]">
     <p id="leave-title" className="font-semibold">{t.common.unsavedTitle}</p>
     <p id="leave-text" className="mt-1 text-sm text-muted">{t.common.unsavedText}</p>
     <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

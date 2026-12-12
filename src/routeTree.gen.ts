@@ -31,6 +31,7 @@ import { Route as LangDealTokenRouteImport } from './routes/$lang/deal.$token'
 import { Route as LangMessagesIndexRouteImport } from './routes/$lang/messages/index'
 import { Route as LangMessagesThreadIdRouteImport } from './routes/$lang/messages/$threadId'
 import { Route as LangOwnerIndexRouteImport } from './routes/$lang/owner/index'
+import { Route as LangOwnerRequestsRouteImport } from './routes/$lang/owner/requests'
 import { Route as LangProducerIndexRouteImport } from './routes/$lang/producer/index'
 import { Route as LangProducerNewRouteImport } from './routes/$lang/producer/new'
 import { Route as LangProducerRequestsRouteImport } from './routes/$lang/producer/requests'
@@ -46,6 +47,7 @@ import { Route as LangTransporterDriversRouteImport } from './routes/$lang/trans
 import { Route as LangTransporterFleetRouteImport } from './routes/$lang/transporter/fleet'
 import { Route as LangTrucksSlugRouteImport } from './routes/$lang/trucks.$slug'
 import { Route as LangAdminDealsIndexRouteImport } from './routes/$lang/admin/deals.index'
+import { Route as LangOwnerListingsIndexRouteImport } from './routes/$lang/owner/listings.index'
 import { Route as LangOwnerListingsTruckIdRouteImport } from './routes/$lang/owner/listings.$truckId'
 import { Route as LangOwnerListingsNewRouteImport } from './routes/$lang/owner/listings.new'
 import { Route as LangProducerMissionsMissionIdRouteImport } from './routes/$lang/producer/missions.$missionId'
@@ -167,6 +169,11 @@ const LangOwnerIndexRoute = LangOwnerIndexRouteImport.update({
   path: '/owner/',
   getParentRoute: () => LangRoute,
 } as any)
+const LangOwnerRequestsRoute = LangOwnerRequestsRouteImport.update({
+  id: '/owner/requests',
+  path: '/owner/requests',
+  getParentRoute: () => LangRoute,
+} as any)
 const LangProducerIndexRoute = LangProducerIndexRouteImport.update({
   id: '/producer/',
   path: '/producer/',
@@ -240,6 +247,11 @@ const LangTrucksSlugRoute = LangTrucksSlugRouteImport.update({
 const LangAdminDealsIndexRoute = LangAdminDealsIndexRouteImport.update({
   id: '/admin/deals/',
   path: '/admin/deals/',
+  getParentRoute: () => LangRoute,
+} as any)
+const LangOwnerListingsIndexRoute = LangOwnerListingsIndexRouteImport.update({
+  id: '/owner/listings/',
+  path: '/owner/listings/',
   getParentRoute: () => LangRoute,
 } as any)
 const LangOwnerListingsTruckIdRoute =
@@ -322,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/$lang/admin/users': typeof LangAdminUsersRoute
   '/$lang/deal/$token': typeof LangDealTokenRoute
   '/$lang/messages/$threadId': typeof LangMessagesThreadIdRoute
+  '/$lang/owner/requests': typeof LangOwnerRequestsRoute
   '/$lang/producer/new': typeof LangProducerNewRoute
   '/$lang/producer/requests': typeof LangProducerRequestsRoute
   '/$lang/rental/machinery': typeof LangRentalMachineryRoute
@@ -346,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals/': typeof LangAdminDealsIndexRoute
+  '/$lang/owner/listings/': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions/': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks/': typeof LangTransporterTrucksIndexRoute
   '/$lang/admin/deals/$requestId/contract': typeof LangAdminDealsRequestIdContractRoute
@@ -370,6 +384,7 @@ export interface FileRoutesByTo {
   '/$lang/admin/users': typeof LangAdminUsersRoute
   '/$lang/deal/$token': typeof LangDealTokenRoute
   '/$lang/messages/$threadId': typeof LangMessagesThreadIdRoute
+  '/$lang/owner/requests': typeof LangOwnerRequestsRoute
   '/$lang/producer/new': typeof LangProducerNewRoute
   '/$lang/producer/requests': typeof LangProducerRequestsRoute
   '/$lang/rental/machinery': typeof LangRentalMachineryRoute
@@ -394,6 +409,7 @@ export interface FileRoutesByTo {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals': typeof LangAdminDealsIndexRoute
+  '/$lang/owner/listings': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks': typeof LangTransporterTrucksIndexRoute
   '/$lang/admin/deals/$requestId/contract': typeof LangAdminDealsRequestIdContractRoute
@@ -420,6 +436,7 @@ export interface FileRoutesById {
   '/$lang/admin/users': typeof LangAdminUsersRoute
   '/$lang/deal/$token': typeof LangDealTokenRoute
   '/$lang/messages/$threadId': typeof LangMessagesThreadIdRoute
+  '/$lang/owner/requests': typeof LangOwnerRequestsRoute
   '/$lang/producer/new': typeof LangProducerNewRoute
   '/$lang/producer/requests': typeof LangProducerRequestsRoute
   '/$lang/rental/machinery': typeof LangRentalMachineryRoute
@@ -444,6 +461,7 @@ export interface FileRoutesById {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals/': typeof LangAdminDealsIndexRoute
+  '/$lang/owner/listings/': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions/': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks/': typeof LangTransporterTrucksIndexRoute
   '/$lang/admin/deals/$requestId/contract': typeof LangAdminDealsRequestIdContractRoute
@@ -471,6 +489,7 @@ export interface FileRouteTypes {
     | '/$lang/admin/users'
     | '/$lang/deal/$token'
     | '/$lang/messages/$threadId'
+    | '/$lang/owner/requests'
     | '/$lang/producer/new'
     | '/$lang/producer/requests'
     | '/$lang/rental/machinery'
@@ -495,6 +514,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals/'
+    | '/$lang/owner/listings/'
     | '/$lang/transporter/missions/'
     | '/$lang/transporter/trucks/'
     | '/$lang/admin/deals/$requestId/contract'
@@ -519,6 +539,7 @@ export interface FileRouteTypes {
     | '/$lang/admin/users'
     | '/$lang/deal/$token'
     | '/$lang/messages/$threadId'
+    | '/$lang/owner/requests'
     | '/$lang/producer/new'
     | '/$lang/producer/requests'
     | '/$lang/rental/machinery'
@@ -543,6 +564,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals'
+    | '/$lang/owner/listings'
     | '/$lang/transporter/missions'
     | '/$lang/transporter/trucks'
     | '/$lang/admin/deals/$requestId/contract'
@@ -568,6 +590,7 @@ export interface FileRouteTypes {
     | '/$lang/admin/users'
     | '/$lang/deal/$token'
     | '/$lang/messages/$threadId'
+    | '/$lang/owner/requests'
     | '/$lang/producer/new'
     | '/$lang/producer/requests'
     | '/$lang/rental/machinery'
@@ -592,6 +615,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals/'
+    | '/$lang/owner/listings/'
     | '/$lang/transporter/missions/'
     | '/$lang/transporter/trucks/'
     | '/$lang/admin/deals/$requestId/contract'
@@ -761,6 +785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangOwnerIndexRouteImport
       parentRoute: typeof LangRoute
     }
+    '/$lang/owner/requests': {
+      id: '/$lang/owner/requests'
+      path: '/owner/requests'
+      fullPath: '/$lang/owner/requests'
+      preLoaderRoute: typeof LangOwnerRequestsRouteImport
+      parentRoute: typeof LangRoute
+    }
     '/$lang/producer/': {
       id: '/$lang/producer/'
       path: '/producer'
@@ -866,6 +897,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAdminDealsIndexRouteImport
       parentRoute: typeof LangRoute
     }
+    '/$lang/owner/listings/': {
+      id: '/$lang/owner/listings/'
+      path: '/owner/listings'
+      fullPath: '/$lang/owner/listings/'
+      preLoaderRoute: typeof LangOwnerListingsIndexRouteImport
+      parentRoute: typeof LangRoute
+    }
     '/$lang/owner/listings/$truckId': {
       id: '/$lang/owner/listings/$truckId'
       path: '/owner/listings/$truckId'
@@ -955,6 +993,7 @@ interface LangRouteChildren {
   LangAdminUsersRoute: typeof LangAdminUsersRoute
   LangDealTokenRoute: typeof LangDealTokenRoute
   LangMessagesThreadIdRoute: typeof LangMessagesThreadIdRoute
+  LangOwnerRequestsRoute: typeof LangOwnerRequestsRoute
   LangProducerNewRoute: typeof LangProducerNewRoute
   LangProducerRequestsRoute: typeof LangProducerRequestsRoute
   LangRentalMachineryRoute: typeof LangRentalMachineryRoute
@@ -979,6 +1018,7 @@ interface LangRouteChildren {
   LangTransporterTrucksTruckIdRoute: typeof LangTransporterTrucksTruckIdRoute
   LangTransporterTrucksNewRoute: typeof LangTransporterTrucksNewRoute
   LangAdminDealsIndexRoute: typeof LangAdminDealsIndexRoute
+  LangOwnerListingsIndexRoute: typeof LangOwnerListingsIndexRoute
   LangTransporterMissionsIndexRoute: typeof LangTransporterMissionsIndexRoute
   LangTransporterTrucksIndexRoute: typeof LangTransporterTrucksIndexRoute
   LangAdminDealsRequestIdContractRoute: typeof LangAdminDealsRequestIdContractRoute
@@ -1001,6 +1041,7 @@ const LangRouteChildren: LangRouteChildren = {
   LangAdminUsersRoute: LangAdminUsersRoute,
   LangDealTokenRoute: LangDealTokenRoute,
   LangMessagesThreadIdRoute: LangMessagesThreadIdRoute,
+  LangOwnerRequestsRoute: LangOwnerRequestsRoute,
   LangProducerNewRoute: LangProducerNewRoute,
   LangProducerRequestsRoute: LangProducerRequestsRoute,
   LangRentalMachineryRoute: LangRentalMachineryRoute,
@@ -1025,6 +1066,7 @@ const LangRouteChildren: LangRouteChildren = {
   LangTransporterTrucksTruckIdRoute: LangTransporterTrucksTruckIdRoute,
   LangTransporterTrucksNewRoute: LangTransporterTrucksNewRoute,
   LangAdminDealsIndexRoute: LangAdminDealsIndexRoute,
+  LangOwnerListingsIndexRoute: LangOwnerListingsIndexRoute,
   LangTransporterMissionsIndexRoute: LangTransporterMissionsIndexRoute,
   LangTransporterTrucksIndexRoute: LangTransporterTrucksIndexRoute,
   LangAdminDealsRequestIdContractRoute: LangAdminDealsRequestIdContractRoute,

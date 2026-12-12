@@ -2,18 +2,19 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import {
-  Bell, CirclePlus, ClipboardList, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
+  Bell, CirclePlus, ClipboardList, Inbox, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
 } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
 import { homePath, spacesOf, useSession, type Space } from "~/lib/session";
 import { PROFILES } from "~/shared/domain";
+import { ownerToHandle } from "~/shared/marketplace";
 import { Avatar } from "./account-menu";
 import { Brand } from "./brand";
 import { LanguageSwitcher } from "./language-switcher";
 
-type Item = { to: string; label: string; icon: typeof Package; exact?: boolean; badge?: number };
+type Item = { to: string; label: string; icon: typeof Package; exact?: boolean; badge?: number; badgeLabel?: (count: number) => string };
 
 const spaceIcon: Record<Space, typeof Package> = { producer: Package, transporter: Truck, owner: KeyRound, admin: LayoutDashboard };
 
@@ -24,6 +25,8 @@ function useItems(space: Space): Item[] {
   // « Ma flotte » et « Conducteurs » : seulement pour un transporteur avec 2 véhicules de transport ou plus.
   const access = useQuery(api.fleet.access, space === "transporter" && token ? { token } : "skip");
   const unread = useQuery(api.messages.unread, token ? { token } : "skip");
+  // Espace Propriétaire : compteur des demandes à traiter (nouvelles ou proposition de prix sans réponse).
+  const ownerRequests = useQuery(api.deals.ownerSummary, space === "owner" && token ? { token } : "skip");
   const profile = { to: "/$lang/profile", label: t.nav.profile, icon: UserRound };
   const messages = { to: "/$lang/messages", label: t.messages.title, icon: MessageSquare, badge: unread?.[space] ?? 0 };
   if (!session) return [];
@@ -47,7 +50,9 @@ function useItems(space: Space): Item[] {
       profile,
     ],
     owner: [
-      { to: "/$lang/owner", label: t.space.ownerTabs.listings, icon: KeyRound, exact: true },
+      { to: "/$lang/owner", label: t.space.ownerTabs.home, icon: LayoutDashboard, exact: true },
+      { to: "/$lang/owner/listings", label: t.space.ownerTabs.listings, icon: KeyRound },
+      { to: "/$lang/owner/requests", label: t.space.ownerTabs.requests, icon: Inbox, badge: ownerRequests?.filter(ownerToHandle).length ?? 0, badgeLabel: (count: number) => `${count} — ${t.owner.statsToHandle}` },
       messages,
       { to: "/$lang/owner/listings/new", label: t.space.ownerTabs.add, icon: CirclePlus },
       profile,
@@ -102,7 +107,7 @@ function NavList({ items, onDone }: { items: Item[]; onDone?: () => void }) {
           className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-brand-50 hover:text-ink"
           activeProps={{ className: "bg-brand-800 !text-white hover:!bg-brand-800", "aria-current": "page" }}>
           <item.icon className="size-5 shrink-0" aria-hidden="true" /><span className="flex-1">{item.label}</span>
-          {item.badge ? <span className="grid min-w-6 place-items-center rounded-full bg-harvest-400 px-1.5 text-xs font-bold text-ink" aria-label={t.messages.unread(item.badge)}>{item.badge}</span> : null}
+          {item.badge ? <span className="grid min-w-6 place-items-center rounded-full bg-harvest-400 px-1.5 text-xs font-bold text-ink" aria-label={item.badgeLabel ? item.badgeLabel(item.badge) : t.messages.unread(item.badge)}>{item.badge}</span> : null}
         </Link>
       </li>
     ))}

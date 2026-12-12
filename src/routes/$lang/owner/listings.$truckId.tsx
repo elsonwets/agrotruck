@@ -22,7 +22,7 @@ function EditListing() {
   const listings = useQuery(api.trucks.mine, { token, scope: "marketplace" });
   const remove = useMutation(api.trucks.remove);
   const truck = listings?.find((item) => item._id === truckId);
-  const toList = () => void navigate({ to: "/$lang/owner", params: { lang } });
+  const toList = () => void navigate({ to: "/$lang/owner/listings", params: { lang } });
 
   if (listings === undefined) return <p className="text-muted">{t.common.loading}</p>;
   if (!truck) return <EmptyState title={t.errors.not_found ?? ""} />;
