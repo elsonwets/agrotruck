@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { periodOf, PeriodPicker, PrintButton, StatementView, validateStatementSearch } from "~/components/statement/statement-view";
-import { PageTitle } from "~/components/ui/card";
+import { CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { dictFor } from "~/i18n";
 import { useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -28,6 +28,6 @@ function MyStatement() {
   return <>
     <div data-print-hidden><PageTitle title={t.statement.title} intro={t.statement.intro} actions={<PrintButton />} /></div>
     <div className="mt-6"><PeriodPicker search={search} onChange={(next) => void navigate({ search: next, replace: true })} /></div>
-    <div className="mt-6">{data ? <StatementView data={data} period={period} title={t.statement.title} /> : <p className="text-muted">{t.common.loading}</p>}</div>
+    <div className="mt-6">{data ? <StatementView data={data} period={period} title={t.statement.title} /> : <CardsSkeleton label={t.common.loading} />}</div>
   </>;
 }

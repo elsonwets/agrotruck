@@ -8,7 +8,7 @@ import { LiveTruck } from "~/components/fleet/live-truck";
 import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionRoute, type MissionView } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { OffersPanel, TruckLine } from "~/components/missions/offers";
 import { FormMessage } from "~/components/ui/form";
 import { useCachedQuery } from "~/lib/cached-query";
@@ -46,7 +46,7 @@ function ProducerMission() {
   }, [server, session]);
 
   const back = <Link to="/$lang/producer" params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4" aria-hidden="true" />{t.producer.title}</Link>;
-  if (server === undefined) return <>{back}<p className="mt-6 text-muted">{t.common.loading}</p></>;
+  if (server === undefined) return <>{back}<CardsSkeleton label={t.common.loading} className="mt-6" /></>;
   if (server === null || !session) return <>{back}<div className="mt-6"><EmptyState title={t.producer.notFound} /></div></>;
 
   const mission = local?.mission ?? server;

@@ -4,7 +4,7 @@ import { ChevronRight, CircleAlert, HandCoins, Inbox, KeyRound, MessageSquare, P
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { Card, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -58,7 +58,7 @@ function OwnerHome() {
   return <>
     <PageTitle title={t.owner.dashboardTitle(session?.displayName ?? "")} intro={t.owner.dashboardIntro} actions={listings?.length ? add : undefined} />
 
-    {loading && <p className="mt-6 text-muted">{t.common.loading}</p>}
+    {loading && <CardsSkeleton label={t.common.loading} className="mt-6" />}
 
     {/* Aucune annonce : une seule chose à faire, publier. */}
     {listings?.length === 0 && <Card className="mt-6 flex flex-col items-start gap-4 p-6 sm:p-8">

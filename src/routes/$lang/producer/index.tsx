@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { getOutbox, OUTBOX_EVENT } from "~/lib/outbox-client";
@@ -49,7 +49,7 @@ function ProducerHome() {
       {visible?.map((mission) => (
         <MissionCard key={mission._id} mission={mission} link={{ to: "/$lang/producer/missions/$missionId", params: { lang, missionId: mission._id } }} />
       ))}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
       {visible?.length === 0 && !(tab === "current" && queued.length) && (
         <EmptyState title={tab === "current" ? t.producer.empty : t.producer.emptyFinished}
           action={tab === "current" ? <Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary")}>{t.producer.newRequest}</Link> : undefined} />

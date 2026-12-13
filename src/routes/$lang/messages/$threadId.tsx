@@ -6,7 +6,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { ThreadView } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -25,7 +25,7 @@ function Conversation() {
   const { threadId } = Route.useParams();
   const thread = useQuery(api.messages.byId, { token, threadId: threadId as Id<"threads"> });
   const back = <Link to="/$lang/messages" params={{ lang }} className={buttonClass("ghost", "sm")}><ArrowLeft aria-hidden="true" />{t.messages.back}</Link>;
-  if (thread === undefined) return <p className="text-muted">{t.common.loading}</p>;
+  if (thread === undefined) return <CardsSkeleton label={t.common.loading} />;
   if (thread === null) return <EmptyState title={t.errors.not_found ?? ""} action={back} />;
   return <div className="mx-auto max-w-3xl">
     {back}

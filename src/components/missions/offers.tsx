@@ -6,7 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Button } from "~/components/ui/button";
-import { Badge, Card } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { useCachedQuery } from "~/lib/cached-query";
@@ -81,7 +81,7 @@ export function OffersPanel({ mission }: { mission: MissionView }) {
     <p className="mt-1 text-sm text-muted">{pending.length ? t.offers.intro : t.offers.none}</p>
     {error && <div className="mt-3"><FormMessage>{error}</FormMessage></div>}
     <div className="mt-4 grid gap-3">
-      {offers === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {offers === undefined && <CardsSkeleton label={t.common.loading} />}
       {offers?.map((offer) => (
         <Card key={offer._id} className={cn("p-4 sm:p-5", offer.status !== "pending" && "opacity-70")}>
           <div className="flex flex-wrap items-start justify-between gap-3">

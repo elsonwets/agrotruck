@@ -31,12 +31,28 @@
 
   --radius-card: 1.25rem;
   --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px rgba(20, 32, 27, 0.06);
+  /* Ombre des éléments flottants (menus, messages temporaires, confirmations). */
+  --shadow-float: 0 12px 32px rgba(20, 32, 27, 0.16);
+  /* Couleurs de texte d'état (contraste AA sur fond blanc et sur leur fond pâle). */
+  --color-danger-ink: #a3201b;
+  --color-success-ink: #16693b;
 }
+
+/* Système de design AgroTrucks (résumé, détails dans le rapport de design) :
+   - couleurs : vert (confiance, action principale), jaune récolte (à faire, mise en avant), rouge du drapeau
+     (danger, rare) ; texte #14201b, secondaire #5b665f (5,6:1 sur le fond) ;
+   - typographie Poppins 400/500/600/700, 16 px minimum dans les champs, chiffres tabulaires pour les montants ;
+   - espacements par pas de 4 px, rayons 12 px (champs, boutons) et 20 px (cartes) ;
+   - cibles tactiles de 44 px minimum, focus jaune visible, aucune animation (téléphones modestes). */
 
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
+
+/* Toucher : pas de délai de double tap, retour visuel discret au lieu du flash gris par défaut. */
+a, button, summary, label, select, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: rgb(11 61 46 / 0.12); }
+.tabular { font-variant-numeric: tabular-nums; }
 
 body {
   background: var(--color-canvas);

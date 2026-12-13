@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { RequestCard } from "~/components/owner/parts";
 import { SessionGate } from "~/components/session-gate";
-import { EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { Select } from "~/components/ui/form";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -45,7 +45,7 @@ function OwnerRequests() {
 
   return <>
     <PageTitle title={t.space.ownerTabs.requests} intro={t.owner.requestsPageIntro} />
-    {requests === undefined && <p className="mt-6 text-muted">{t.common.loading}</p>}
+    {requests === undefined && <CardsSkeleton label={t.common.loading} className="mt-6" />}
     {requests?.length === 0 && <div className="mt-6"><EmptyState title={t.owner.noRequests} text={t.owner.noRequestsYet} /></div>}
     {!!requests?.length && <>
       <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap sm:items-center">

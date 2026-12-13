@@ -7,7 +7,7 @@ import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { ConditionBadge, dealTone, mainPrice } from "~/components/trucks/market-parts";
 import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { Field, FormMessage, Textarea } from "~/components/ui/form";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { errorMessage } from "~/lib/errors";
@@ -52,7 +52,7 @@ function AdminDeals() {
     </div>
     <div className="mt-5 grid gap-4">
       {data?.items.map((deal) => <DealCard key={deal._id} deal={deal} />)}
-      {data === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {data === undefined && <CardsSkeleton label={t.common.loading} />}
       {data?.items.length === 0 && <EmptyState title={t.market.noDeals} />}
     </div>
   </>;

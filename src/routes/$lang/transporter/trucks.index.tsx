@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { Select } from "~/components/ui/form";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
@@ -49,7 +49,7 @@ function MyTrucks() {
           </div>
         </Card>
       ))}
-      {trucks === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {trucks === undefined && <CardsSkeleton label={t.common.loading} />}
       {trucks?.length === 0 && <EmptyState title={t.transporter.noTrucks} action={add} />}
     </div>
   </>;

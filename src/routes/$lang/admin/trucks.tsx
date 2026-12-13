@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -65,7 +65,7 @@ function AdminTrucks() {
           </div>
         </Card>
       ))}
-      {trucks === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {trucks === undefined && <CardsSkeleton label={t.common.loading} />}
       {trucks?.length === 0 && <EmptyState title={t.transporter.noTrucks} />}
     </div>
   </>;

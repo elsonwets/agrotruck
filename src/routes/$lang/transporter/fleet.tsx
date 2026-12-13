@@ -9,7 +9,7 @@ import { ProgressBar } from "~/components/fleet/progress-bar";
 import { FleetStatusBadge } from "~/components/fleet/status-badge";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { Input } from "~/components/ui/form";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
@@ -54,7 +54,7 @@ function FleetPage() {
     stale: isStale(truck.position.at, now),
   }] : []), [shown, now, t]);
 
-  if (access === undefined) return <p className="text-muted">{t.common.loading}</p>;
+  if (access === undefined) return <CardsSkeleton label={t.common.loading} />;
   if (!access.fleet) return <EmptyState title={t.fleet.needTwoTrucks} text={t.fleet.needTwoTrucksText}
     action={<Link to="/$lang/transporter/trucks/new" params={{ lang }} className={buttonClass("primary")}>{t.transporter.addTruck}</Link>} />;
 
@@ -89,7 +89,7 @@ function FleetPage() {
 
     <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <div className={cn("grid content-start gap-3", view === "map" && "hidden lg:grid")}>
-        {trucks === undefined && <p className="text-muted">{t.common.loading}</p>}
+        {trucks === undefined && <CardsSkeleton label={t.common.loading} />}
         {shown.map(({ truck, label }) => <FleetRow key={truck._id} truck={truck} label={label} now={now} />)}
         {trucks && shown.length === 0 && <EmptyState title={t.fleet.noMatch} />}
       </div>

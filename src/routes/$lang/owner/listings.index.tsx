@@ -6,7 +6,7 @@ import { api } from "../../../../convex/_generated/api";
 import { ListingCard } from "~/components/owner/parts";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -32,7 +32,7 @@ function OwnerListings() {
 
   return <>
     <PageTitle title={t.owner.title} intro={t.owner.intro} actions={listings?.length ? add : undefined} />
-    {listings === undefined && <p className="mt-6 text-muted">{t.common.loading}</p>}
+    {listings === undefined && <CardsSkeleton label={t.common.loading} className="mt-6" />}
     {listings?.length === 0 && <div className="mt-6"><EmptyState title={t.owner.firstListingTitle} text={t.owner.firstListingText} action={add} /></div>}
     {!!listings?.length && <>
       <div className="mt-6"><Tabs label={t.catalog.tabsLabel} value={filter} options={options} onChange={setFilter} /></div>

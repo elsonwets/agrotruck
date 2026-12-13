@@ -2,7 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { dictFor } from "~/i18n";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
@@ -40,7 +40,7 @@ function Inbox() {
           </Card>
         </Link>
       ))}
-      {rows === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {rows === undefined && <CardsSkeleton label={t.common.loading} />}
       {rows?.length === 0 && <EmptyState title={t.messages.empty} />}
     </div>
   </>;

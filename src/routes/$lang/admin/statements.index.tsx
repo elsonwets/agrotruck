@@ -6,7 +6,7 @@ import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { periodOf, PeriodPicker, periodText, PrintButton, validateStatementSearch } from "~/components/statement/statement-view";
 import { Button } from "~/components/ui/button";
-import { Card, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { Input, Select } from "~/components/ui/form";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
@@ -81,7 +81,7 @@ function AdminStatements() {
       </label>
     </div>
 
-    {data === undefined && <p className="mt-6 text-muted">{t.common.loading}</p>}
+    {data === undefined && <CardsSkeleton label={t.common.loading} className="mt-6" />}
     {data && !rows.length && <p className="mt-6 rounded-2xl border border-dashed border-line bg-white p-5 text-center text-muted">{t.statement.noUsers}</p>}
     {rows.length > 0 && <ul className="mt-4 grid gap-2">
       {rows.map((row, index) => (

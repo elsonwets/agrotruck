@@ -7,7 +7,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { MissionCard, missionQuantity, missionRoute, type MissionView } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
 import { useT } from "~/lib/i18n";
@@ -82,7 +82,7 @@ function AdminMissions() {
 
     <div className="mt-5 grid gap-3">
       {visible.map((mission) => <AdminMissionRow key={mission._id} mission={mission} transporters={transporters ?? []} onDone={setMessage} />)}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
       {missions && visible.length === 0 && <EmptyState title={t.admin.noResults} />}
     </div>
   </>;

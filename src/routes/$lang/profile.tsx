@@ -6,7 +6,7 @@ import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
 import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
-import { Badge, Card, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { errorMessage } from "~/lib/errors";
@@ -25,7 +25,7 @@ function ProfilePage() {
   const t = useT();
   const token = useToken();
   const me = useQuery(api.users.me, { token });
-  if (!me) return <p className="text-muted">{t.common.loading}</p>;
+  if (!me) return <CardsSkeleton label={t.common.loading} />;
   return <ProfileForm key={me._id} me={me} />;
 }
 

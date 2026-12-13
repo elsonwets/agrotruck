@@ -7,7 +7,7 @@ import { ThreadView } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { dealTone } from "~/components/trucks/market-parts";
 import { buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -26,7 +26,7 @@ function DealConversations() {
   const { requestId } = Route.useParams();
   const dealId = requestId as Id<"dealRequests">;
   const deal = useQuery(api.deals.adminGet, { token, requestId: dealId });
-  if (deal === undefined) return <p className="text-muted">{t.common.loading}</p>;
+  if (deal === undefined) return <CardsSkeleton label={t.common.loading} />;
   if (!deal) return <EmptyState title={t.errors.not_found ?? ""} />;
 
   return <>

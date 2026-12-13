@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
 import { periodOf, PeriodPicker, PrintButton, StatementView, validateStatementSearch } from "~/components/statement/statement-view";
-import { Badge, PageTitle } from "~/components/ui/card";
+import { Badge, CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -36,6 +36,6 @@ function UserStatement() {
       {data && <div className="mt-2 flex flex-wrap gap-1.5">{data.user.profiles.map((profile) => <Badge key={profile} tone="brand">{t.roles[profile]}</Badge>)}</div>}
     </div>
     <div className="mt-6"><PeriodPicker search={search} onChange={(next) => void navigate({ search: next, replace: true })} /></div>
-    <div className="mt-6">{data ? <StatementView data={data} period={period} title={name} /> : <p className="text-muted">{t.common.loading}</p>}</div>
+    <div className="mt-6">{data ? <StatementView data={data} period={period} title={name} /> : <CardsSkeleton label={t.common.loading} />}</div>
   </>;
 }

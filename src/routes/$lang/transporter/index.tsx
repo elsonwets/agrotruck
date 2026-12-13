@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { EmptyState, PageTitle } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -42,7 +42,7 @@ function AvailableMissions() {
           {mission.producer && <span className="self-center text-sm text-muted">{mission.producer.name}</span>}
         </MissionCard>;
       })}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
       {missions?.length === 0 && !incomplete && <EmptyState title={t.transporter.noAvailable} />}
     </div>
   </>;

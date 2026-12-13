@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
-import { EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -31,7 +31,7 @@ function MyMissions() {
       {visible?.map((mission) => (
         <MissionCard key={mission._id} mission={mission} perspective="transporter" link={{ to: "/$lang/transporter/missions/$missionId", params: { lang, missionId: mission._id } }} />
       ))}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
       {visible?.length === 0 && <EmptyState title={tab === "current" ? t.transporter.noMissions : t.transporter.noFinished} />}
     </div>
   </>;

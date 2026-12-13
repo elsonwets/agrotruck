@@ -4,7 +4,7 @@ import { api } from "../../../../convex/_generated/api";
 import { ThreadDetails } from "~/components/messages/thread-view";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { dealTone } from "~/components/trucks/market-parts";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
@@ -59,7 +59,7 @@ function ClientRequests() {
           <div className="w-full"><ThreadDetails title={t.messages.withAgro} target={{ dealId: request._id, side: "client" }} /></div>
         </Card>
       ))}
-      {requests === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {requests === undefined && <CardsSkeleton label={t.common.loading} />}
       {requests?.length === 0 && <EmptyState title={t.client.noRequests} action={browse} />}
     </div>
   </>;

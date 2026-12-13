@@ -6,7 +6,7 @@ import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
 import { mainPrice, secondaryPrices } from "~/components/trucks/market-parts";
 import { Button, buttonClass } from "~/components/ui/button";
-import { EmptyState } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState } from "~/components/ui/card";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -28,7 +28,7 @@ function Contract() {
   const { requestId } = Route.useParams();
   const deal = useQuery(api.deals.adminGet, { token, requestId: requestId as Id<"dealRequests"> });
   const today = useNow(3_600_000);
-  if (deal === undefined) return <p className="text-muted">{t.common.loading}</p>;
+  if (deal === undefined) return <CardsSkeleton label={t.common.loading} />;
   if (!deal) return <EmptyState title={t.errors.not_found ?? ""} />;
 
   const c = t.contract;

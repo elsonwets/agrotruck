@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { TruckForm } from "~/components/trucks/truck-form";
-import { PageTitle } from "~/components/ui/card";
+import { CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -20,7 +20,7 @@ function NewListing() {
   const navigate = useNavigate();
   const me = useQuery(api.users.me, { token });
   const toList = () => void navigate({ to: "/$lang/owner/listings", params: { lang } });
-  if (!me) return <p className="text-muted">{t.common.loading}</p>;
+  if (!me) return <CardsSkeleton label={t.common.loading} />;
   return <div className="mx-auto max-w-3xl">
     <PageTitle title={t.owner.formNew} intro={t.owner.intro} />
     <div className="mt-6"><TruckForm modes={["rental", "sale"]} defaultZones={me.ownerZones} onSaved={toList} onBack={toList} /></div>

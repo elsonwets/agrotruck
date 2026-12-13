@@ -10,8 +10,8 @@ const tones: Record<Tone, string> = {
   neutral: "bg-canvas text-muted",
   brand: "bg-brand-50 text-brand-800",
   harvest: "bg-harvest-100 text-harvest-700",
-  success: "bg-[#e7f6ec] text-[#16693b]",
-  danger: "bg-flag-50 text-[#a3201b]",
+  success: "bg-[#e7f6ec] text-[var(--color-success-ink)]",
+  danger: "bg-flag-50 text-[var(--color-danger-ink)]",
   outline: "border border-dashed border-brand-200 text-brand-700",
 };
 
@@ -29,8 +29,10 @@ export function PageTitle({ title, intro, actions }: { title: string; intro?: st
   </div>;
 }
 
-export function EmptyState({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
+// État vide : une icône, ce qui se passe, et l'action à faire (« Publiez votre première annonce »).
+export function EmptyState({ title, text, action, icon: Icon }: { title: string; text?: string; action?: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }) {
   return <div className="rounded-[var(--radius-card)] border border-dashed border-brand-200 bg-white px-6 py-12 text-center">
+    {Icon && <span className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Icon className="size-7" aria-hidden /></span>}
     <p className="text-lg font-semibold text-ink">{title}</p>
     {text && <p className="mx-auto mt-2 max-w-md text-muted">{text}</p>}
     {action && <div className="mt-6">{action}</div>}
@@ -41,9 +43,37 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
   return <div role="group" aria-label={label} className="scroll-row inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-white p-1">
     {options.map(([option, text]) => (
       <button key={option} type="button" aria-pressed={value === option} onClick={() => onChange(option)}
-        className={cn("min-h-10 shrink-0 whitespace-nowrap rounded-lg px-4 text-sm font-semibold", value === option ? "bg-brand-800 text-white" : "text-muted hover:text-ink")}>
+        className={cn("min-h-11 shrink-0 whitespace-nowrap rounded-lg px-4 text-sm font-semibold", value === option ? "bg-brand-800 text-white" : "text-muted hover:text-ink")}>
         {text}
       </button>
+    ))}
+  </div>;
+}
+
+// Chiffre clé d'un tableau de bord : icône, grand nombre, libellé court ; lien facultatif ; mis en avant quand il
+// y a quelque chose à faire.
+export function StatTile({ label, value, icon: Icon, highlight, className }: {
+  label: string; value: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; highlight?: boolean; className?: string;
+}) {
+  return <div className={cn("h-full rounded-[var(--radius-card)] border bg-white p-3 shadow-[var(--shadow-card)] sm:p-5", highlight ? "border-harvest-300" : "border-line", className)}>
+    {Icon && <Icon className={cn("size-5", highlight ? "text-harvest-700" : "text-brand-700")} aria-hidden />}
+    <p className="tabular mt-2 text-2xl font-bold text-brand-900 sm:text-3xl">{value}</p>
+    <p className="mt-0.5 text-xs font-semibold leading-tight text-muted sm:text-sm">{label}</p>
+  </div>;
+}
+
+// Chargement : blocs gris à la forme du contenu (pas de texte « Chargement… » seul, pas d'animation).
+export function Skeleton({ className }: { className?: string }) {
+  return <span aria-hidden="true" className={cn("block rounded-lg bg-line/70", className)} />;
+}
+
+export function CardsSkeleton({ count = 3, label, className }: { count?: number; label: string; className?: string }) {
+  return <div role="status" aria-label={label} className={cn("grid gap-3", className)}>
+    {Array.from({ length: count }, (_, index) => (
+      <div key={index} className="flex gap-4 rounded-[var(--radius-card)] border border-line bg-white p-4 sm:p-5">
+        <Skeleton className="size-14 shrink-0 rounded-xl" />
+        <div className="grid flex-1 content-start gap-2.5"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3.5 w-1/2" /><Skeleton className="h-3.5 w-1/3" /></div>
+      </div>
     ))}
   </div>;
 }

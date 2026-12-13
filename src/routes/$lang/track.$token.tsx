@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { Truck } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { SharingPanel } from "~/components/fleet/sharing-panel";
-import { Card, EmptyState } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState } from "~/components/ui/card";
 import { useT } from "~/lib/i18n";
 import type { FixPayload } from "~/lib/location-sharing";
 import { privateHead } from "~/lib/private-route";
@@ -26,7 +26,7 @@ function TrackPage() {
   const valid = info && info.active && info.expiresAt > now;
 
   return <div className="container-page max-w-lg py-10">
-    {info === undefined && <p className="text-muted">{t.common.loading}</p>}
+    {info === undefined && <CardsSkeleton label={t.common.loading} />}
     {info !== undefined && !valid && <EmptyState title={t.fleet.linkInvalid} />}
     {info && valid && <Card className="grid gap-5 p-6">
       <div>

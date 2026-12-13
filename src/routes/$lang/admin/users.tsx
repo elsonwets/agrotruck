@@ -6,7 +6,7 @@ import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
 import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card, PageTitle, Tabs } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, PageTitle, Tabs } from "~/components/ui/card";
 import { FormMessage, Input } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
@@ -37,7 +37,7 @@ function Users() {
     {message && <div className="mt-4"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
     <div className="mt-5 grid gap-3">
       {visible?.map((user) => <UserRow key={user._id} user={user} onDone={setMessage} />)}
-      {users === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {users === undefined && <CardsSkeleton label={t.common.loading} />}
     </div>
   </>;
 }

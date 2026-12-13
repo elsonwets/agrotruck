@@ -8,7 +8,7 @@ import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, m
 import { SharingPanel } from "~/components/fleet/sharing-panel";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { OfferForm, TruckLine } from "~/components/missions/offers";
 import { ThreadDetails } from "~/components/messages/thread-view";
 import { PayoutLine } from "~/components/trucks/market-parts";
@@ -54,7 +54,7 @@ function TransporterMission() {
   }, [server, session]);
 
   const back = <Link to="/$lang/transporter/missions" params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4" aria-hidden="true" />{t.transporter.myMissions}</Link>;
-  if (server === undefined) return <>{back}<p className="mt-6 text-muted">{t.common.loading}</p></>;
+  if (server === undefined) return <>{back}<CardsSkeleton label={t.common.loading} className="mt-6" /></>;
   if (server === null || !session) return <>{back}<div className="mt-6"><EmptyState title={t.transporter.notFound} /></div></>;
 
   const mission = local?.mission ?? server;
