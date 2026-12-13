@@ -10,6 +10,24 @@ export interface OutboxItem {
   label: string;
   args: Record<string, unknown>;
   queuedAt: string;
+  userId?: string; // compte qui a fait l'action ; le jeton de session n'est jamais gardé dans la file (audit M9)
+}
+
+// Téléphone partagé (audit M9) : une action est gardée SANS le jeton de session, avec l'identifiant du compte. À
+// l'envoi, le jeton courant est ajouté s'il s'agit du même compte ; sinon l'action est refusée (jamais rejouée au nom
+// d'un autre compte). Les anciennes actions, gardées avec leur jeton avant ce correctif, partent telles quelles.
+export interface OutboxAuth { token: string; userId: string }
+
+export function withoutToken<T extends Omit<OutboxItem, "id" | "queuedAt">>(input: T, auth: OutboxAuth | null): T & { userId?: string } {
+  if (!auth || input.args.token === undefined) return input;
+  const { token: _token, ...args } = input.args;
+  return { ...input, args, userId: auth.userId };
+}
+
+export function authorize(item: Pick<OutboxItem, "kind" | "args" | "userId">, auth: OutboxAuth | null): Pick<OutboxItem, "kind" | "args"> {
+  if (!item.userId) return item;
+  if (!auth || auth.userId !== item.userId) throw new OutboxRejected("unauthenticated");
+  return { ...item, args: { ...item.args, token: auth.token } };
 }
 
 export interface OutboxStorage {
