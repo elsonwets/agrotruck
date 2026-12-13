@@ -178,6 +178,7 @@ export const pt: Dict = {
     name_has_phone: "O nome não pode conter um número de telefone.",
     invalid_file: "Este ficheiro não é uma foto (JPEG, PNG ou WebP, 5 MB no máximo).",
     invalid_photo: "Esta foto não pode ser usada: adicione-a de novo.",
+    rating_not_allowed: "Só pode avaliar depois de uma missão entregue com este camião.",
     invalid_transition: "Esta mudança de estado não é possível.",
   },
 
@@ -261,7 +262,7 @@ export const pt: Dict = {
     ratingCount: (count: number) => plural(count, "avaliação", "avaliações"),
     criteria: { vehicleQuality: "Estado da viatura", professionalism: "Profissionalismo", reliability: "Pontualidade" },
     rateTitle: "Deixar uma avaliação",
-    rateLogin: "Entre como produtor para deixar uma avaliação.",
+    rateLogin: "Entre: os clientes cuja mercadoria foi entregue por este camião podem avaliar.",
     rateSubmit: "Enviar a minha avaliação",
     rateThanks: "Obrigado, a sua avaliação foi guardada.",
     details: "Ver o detalhe",

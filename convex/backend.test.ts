@@ -225,6 +225,17 @@ describe("trucks", () => {
       serviceZones: [], goods: [], availability: "available", description: "", photoIds: [],
     });
     const producer = await signup(t, "producer", "+245955000602");
+    // Audit M3 : pas d'avis sans mission livrée avec ce camion.
+    expect(await t.query(api.trucks.canRate, { token: producer, truckId })).toBe(false);
+    await expect(t.mutation(api.trucks.rate, { token: producer, truckId, vehicleQuality: 1, professionalism: 1, reliability: 1 })).rejects.toThrow(/rating_not_allowed/);
+    await t.run(async (ctx) => {
+      const producerId = (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", "245955000602")).unique())!._id;
+      await ctx.db.insert("missions", {
+        producerId, vehicleCategory: "camionnette", pickupZone: "bissau", pickupLocation: "Bissau", dropoffZone: "gabu", dropoffLocation: "Gabú",
+        productType: "rice", quantitySacks: 10, neededFrom: "2027-01-01", comment: "", status: "delivered", events: [], truckId,
+      });
+    });
+    expect(await t.query(api.trucks.canRate, { token: producer, truckId })).toBe(true);
     await t.mutation(api.trucks.rate, { token: producer, truckId, vehicleQuality: 5, professionalism: 3, reliability: 4 });
     const summary = await t.mutation(api.trucks.rate, { token: producer, truckId, vehicleQuality: 4, professionalism: 4, reliability: 4 });
     expect(summary).toEqual({ count: 1, vehicleQuality: 4, professionalism: 4, reliability: 4, overall: 4 });

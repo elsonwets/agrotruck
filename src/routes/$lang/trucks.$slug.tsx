@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, createFileRoute, notFound } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, Scale, Star } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
@@ -257,6 +257,8 @@ function Ratings({ truckId, rating: initial }: { truckId: Id<"trucks">; rating: 
   const lang = useLang();
   const { session, token } = useSession();
   const rate = useMutation(api.trucks.rate);
+  // Avis réservé aux clients qui ont eu une mission livrée avec ce camion (audit M3).
+  const canRate = useQuery(api.trucks.canRate, token ? { token, truckId } : "skip");
   const [rating, setRating] = useState(initial);
   const [scores, setScores] = useState({ vehicleQuality: 0, professionalism: 0, reliability: 0 });
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -281,7 +283,7 @@ function Ratings({ truckId, rating: initial }: { truckId: Id<"trucks">; rating: 
         </div>
       : <p className="mt-2 text-muted">{t.truck.noRating}</p>}
 
-    {session?.role === "producer"
+    {canRate
       ? <form onSubmit={submit} className="mt-6 grid gap-4 rounded-2xl border border-line bg-white p-5">
           <p className="font-semibold">{t.truck.rateTitle}</p>
           {criteria.map((key) => (

@@ -1,7 +1,7 @@
 import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { hasProfile, requireUser } from "./lib/session";
+import { getSessionUser, hasProfile, requireUser } from "./lib/session";
 import { safeName } from "./lib/names";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { attachPhotos, claimPhotos, deletePhoto } from "./uploads";
@@ -351,6 +351,21 @@ export const setHidden = mutation({
   },
 });
 
+// Un avis n'est possible qu'après une mission livrée avec ce camion, pour ce client (audit M3 : avant, n'importe quel
+// compte client, créé à la volée, notait n'importe quel camion).
+async function hasDeliveredWith(ctx: QueryCtx, userId: Id<"users">, truckId: Id<"trucks">) {
+  const missions = await ctx.db.query("missions").withIndex("by_producerId", (q) => q.eq("producerId", userId)).order("desc").take(500);
+  return missions.some((mission) => mission.truckId === truckId && mission.status === "delivered");
+}
+
+export const canRate = query({
+  args: { token: v.string(), truckId: v.id("trucks") },
+  handler: async (ctx, { token, truckId }) => {
+    const user = await getSessionUser(ctx, token);
+    return Boolean(user && hasProfile(user, "producer") && (await hasDeliveredWith(ctx, user._id, truckId)));
+  },
+});
+
 export const rate = mutation({
   args: {
     token: v.string(),
@@ -364,6 +379,7 @@ export const rate = mutation({
     if (Object.values(scores).some((score) => !Number.isInteger(score) || score < 1 || score > 5)) throw new ConvexError({ code: "invalid_rating" });
     const truck = await ctx.db.get("trucks", truckId);
     if (!truck || truck.hidden) throw new ConvexError({ code: "not_found" });
+    if (!(await hasDeliveredWith(ctx, user._id, truckId))) throw new ConvexError({ code: "rating_not_allowed" });
     const previous = await ctx.db.query("reviews").withIndex("by_truckId_and_userId", (q) => q.eq("truckId", truckId).eq("userId", user._id)).unique();
     const totals = truck.ratings ?? { count: 0, vehicleQuality: 0, professionalism: 0, reliability: 0 };
     const next = {

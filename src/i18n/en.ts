@@ -178,6 +178,7 @@ export const en: Dict = {
     name_has_phone: "The name must not contain a phone number.",
     invalid_file: "This file is not a photo (JPEG, PNG or WebP, 5 MB at most).",
     invalid_photo: "This photo cannot be used: add it again.",
+    rating_not_allowed: "Reviews are only possible after a mission delivered with this truck.",
     invalid_transition: "This status change is not possible.",
   },
 
@@ -261,7 +262,7 @@ export const en: Dict = {
     ratingCount: (count: number) => plural(count, "review", "reviews"),
     criteria: { vehicleQuality: "Vehicle condition", professionalism: "Professionalism", reliability: "Punctuality" },
     rateTitle: "Leave a review",
-    rateLogin: "Log in as a farmer to leave a review.",
+    rateLogin: "Log in: clients whose goods were delivered by this truck can leave a review.",
     rateSubmit: "Send my review",
     rateThanks: "Thank you, your review is saved.",
     details: "See details",

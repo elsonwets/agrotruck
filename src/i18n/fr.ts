@@ -178,6 +178,7 @@ export const fr = {
     name_has_phone: "Le nom ne doit pas contenir de numéro de téléphone.",
     invalid_file: "Ce fichier n'est pas une photo (JPEG, PNG ou WebP, 5 Mo au plus).",
     invalid_photo: "Cette photo ne peut pas être utilisée : ajoutez-la de nouveau.",
+    rating_not_allowed: "Avis possible seulement après une mission livrée avec ce camion.",
     invalid_transition: "Ce changement de statut n'est pas possible.",
   } as Record<string, string>,
 
@@ -261,7 +262,7 @@ export const fr = {
     ratingCount: (count: number) => plural(count, "avis", "avis"),
     criteria: { vehicleQuality: "État du véhicule", professionalism: "Professionnalisme", reliability: "Ponctualité" },
     rateTitle: "Donner votre avis",
-    rateLogin: "Connectez-vous en tant que producteur pour donner un avis.",
+    rateLogin: "Connectez-vous : les clients dont la marchandise a été livrée par ce camion peuvent donner un avis.",
     rateSubmit: "Envoyer mon avis",
     rateThanks: "Merci, votre avis est enregistré.",
     details: "Voir le détail",
