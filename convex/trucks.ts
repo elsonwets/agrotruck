@@ -2,6 +2,7 @@ import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { hasProfile, requireUser } from "./lib/session";
+import { safeName } from "./lib/names";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
 import { vAvailability, vCondition, vListingMode, vVehicleClass, vVehicleType, vZone } from "./lib/validators";
 import { isVehicleCategory, listingClass } from "../src/shared/domain";
@@ -140,7 +141,7 @@ export async function card(ctx: QueryCtx, truck: Doc<"trucks">, owner: Doc<"user
     goods: truck.goods,
     availability: truck.availability,
     photoUrl: truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
-    ownerName: marketplace ? null : owner.companyName || owner.displayName,
+    ownerName: marketplace ? null : safeName(owner), // jamais un numéro (audit H1)
     rating: marketplace ? null : ratingSummary(truck),
     photoCount: truck.photoIds.length,
     ...marketplaceSummary(truck),

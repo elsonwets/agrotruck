@@ -174,6 +174,7 @@ export const pt: Dict = {
     incomplete_class: "Aluguer e venda: escolha «Camião» ou «Máquina» e depois o tipo.",
     invalid_vehicle_type: "Tipo de viatura inválido.",
     phone_change_admin: "Para mudar de número, contacte a AgroTrucks.",
+    name_has_phone: "O nome não pode conter um número de telefone.",
     invalid_transition: "Esta mudança de estado não é possível.",
   },
 

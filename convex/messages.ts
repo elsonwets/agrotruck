@@ -5,6 +5,7 @@ import { cleanMessage } from "../src/shared/messages";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { sha256 } from "./lib/security";
 import { getSessionUser, requireUser } from "./lib/session";
+import { safeName } from "./lib/names";
 import { accessTo, dealThreads, findThread, post, transportThread, type Viewer } from "./lib/threads";
 import { vProfile } from "./lib/validators";
 
@@ -55,7 +56,7 @@ async function present(ctx: QueryCtx, thread: Doc<"threads">) {
       author: message.author,
       mine: false,
       userId: message.userId ?? null,
-      name: message.author === "member" ? author?.companyName || author?.displayName || null : null,
+      name: message.author === "member" && author ? safeName(author) : null,
       body: message.body,
       event: message.event ?? null,
       clientId: message.clientId ?? null,

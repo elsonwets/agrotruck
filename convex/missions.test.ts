@@ -9,7 +9,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -42,7 +42,7 @@ describe("offers", () => {
     await t.mutation(api.offers.send, { token: good, missionId, price: 160_000 }); // mise à jour de sa propre offre
 
     const [offered] = await t.query(api.missions.available, { token: good });
-    expect(offered.producer).toEqual({ name: "producer +245955000700" });
+    expect(offered.producer).toEqual({ name: "producer 700" });
     expect(offered.myOffer).toMatchObject({ price: 160_000, status: "pending" });
 
     const offers = await t.query(api.offers.forMission, { token: producer, missionId });
@@ -64,11 +64,11 @@ describe("offers", () => {
     expect(chosen.transporter).toEqual({ name: "Transportes A" });
 
     const seenByWinner = await t.query(api.missions.get, { token: good, missionId });
-    expect(seenByWinner?.producer).toEqual({ name: "producer +245955000700" }); // nom seulement, jamais le numéro
+    expect(seenByWinner?.producer).toEqual({ name: "producer 700" }); // nom seulement, jamais le numéro
     expect(seenByWinner?.myOffer?.status).toBe("accepted");
     const seenByLoser = await t.query(api.missions.get, { token: other, missionId });
     expect(seenByLoser?.myOffer?.status).toBe("declined");
-    expect(seenByLoser?.producer).toEqual({ name: "producer +245955000700" });
+    expect(seenByLoser?.producer).toEqual({ name: "producer 700" });
     expect(await t.query(api.missions.available, { token: other })).toHaveLength(0);
 
     await expect(t.mutation(api.offers.send, { token: other, missionId, price: 100_000 })).rejects.toThrow(/already_taken/);

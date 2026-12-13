@@ -2,6 +2,8 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ensureProfiles } from "./lib/profiles";
+import { neutralName } from "./lib/names";
+import { looksLikePhone } from "../src/shared/contacts";
 import { classOfType, listingClass } from "../src/shared/domain";
 import { commissionAmount, isMarketplace } from "../src/shared/marketplace";
 
@@ -102,5 +104,29 @@ export const auditDealLinks = internalQuery({
       }
     }
     return { suspicious, isDone: page.isDone, continueCursor: page.continueCursor };
+  },
+});
+
+// Noms égaux à un numéro (audit H1, à lancer une fois en prod) :
+//   npx convex run migrations:renamePhoneNames
+// Avant le correctif, un compte inscrit sans nom prenait son numéro comme nom, montré dans le catalogue public et aux
+// autres utilisateurs. Ces noms deviennent « Membro #4F2A » (dans la langue du compte), l'entreprise égale à un numéro
+// est retirée. Le titulaire peut ensuite mettre son vrai nom dans son profil. Sans danger si relancée.
+export const renamePhoneNames = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("users").paginate({ numItems: 100, cursor: cursor ?? null });
+    let updated = 0;
+    for (const user of page.page) {
+      const patch: { displayName?: string; companyName?: undefined } = {};
+      if (looksLikePhone(user.displayName)) patch.displayName = neutralName(user);
+      if (looksLikePhone(user.companyName)) patch.companyName = undefined;
+      if (Object.keys(patch).length) {
+        await ctx.db.patch("users", user._id, { ...patch, updatedAt: Date.now() });
+        updated++;
+      }
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.renamePhoneNames, { cursor: page.continueCursor });
+    return { updated, done: page.isDone };
   },
 });

@@ -3,6 +3,7 @@ import { internalMutation, mutation, query } from "./_generated/server";
 import { normalizePhone, PIN_PATTERN } from "../src/shared/domain";
 import { ensureProfiles } from "./lib/profiles";
 import { hashPassword } from "./lib/security";
+import { cleanCompany, cleanName } from "./lib/names";
 import { hasProfile, profilesOf, publicUser, requireUser } from "./lib/session";
 import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
 
@@ -31,15 +32,12 @@ export const updateProfile = mutation({
   handler: async (ctx, { token, ...input }) => {
     const user = await requireUser(ctx, token);
     const patch: Partial<typeof user> = { updatedAt: Date.now() };
-    if (input.displayName !== undefined) {
-      const name = text(input.displayName, 80);
-      if (!name) throw new ConvexError({ code: "invalid_name" });
-      patch.displayName = name;
-    }
+    // Nom et entreprise montrés aux autres : jamais un numéro de téléphone (audit H1).
+    if (input.displayName !== undefined) patch.displayName = cleanName(input.displayName);
     // Le numéro sert d'identifiant et n'est pas vérifié : un compte ne peut pas le changer lui-même (sinon il prendrait
     // celui d'un autre, audit C3). Le champ reste accepté pour les anciennes versions de l'application, s'il est inchangé.
     if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) throw new ConvexError({ code: "phone_change_admin" });
-    if (input.companyName !== undefined) patch.companyName = text(input.companyName, 80) || undefined;
+    if (input.companyName !== undefined) patch.companyName = cleanCompany(input.companyName);
     if (input.lang !== undefined) patch.lang = input.lang;
     if (hasProfile(user, "transporter")) {
       if (input.vehicleCategories !== undefined) patch.vehicleCategories = [...new Set(input.vehicleCategories)];
@@ -156,7 +154,7 @@ export const bootstrapAdmin = internalMutation({
       throw new ConvexError({ code: "phone_taken" });
     }
     return ctx.db.insert("users", {
-      phone: phone.trim(), phoneKey: normalizePhone(phone), passwordHash: await hashPassword(pin), role: "admin", displayName: displayName.trim(),
+      phone: phone.trim(), phoneKey: normalizePhone(phone), passwordHash: await hashPassword(pin), role: "admin", displayName: cleanName(displayName),
     });
   },
 });

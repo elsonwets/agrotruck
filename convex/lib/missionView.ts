@@ -3,11 +3,12 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { matchesTransporter } from "../../src/shared/missions";
 import { isVehicleCategory, type VehicleCategory } from "../../src/shared/domain";
 import { hasProfile } from "./session";
+import { safeName } from "./names";
 
 // Aides partagées par missions.ts et offers.ts.
 
 export const contact = (user: Doc<"users"> | null, withPhone: boolean) =>
-  user ? { name: user.companyName || user.displayName, ...(withPhone ? { phone: user.phone } : {}) } : null;
+  user ? { name: safeName(user), ...(withPhone ? { phone: user.phone } : {}) } : null; // nom jamais égal au numéro (audit H1)
 
 export async function truckCategories(ctx: QueryCtx, userId: Id<"users">): Promise<VehicleCategory[]> {
   const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(100);

@@ -174,6 +174,7 @@ export const fr = {
     incomplete_class: "Location et vente : choisissez « Camion » ou « Engin », puis le type.",
     invalid_vehicle_type: "Type de véhicule invalide.",
     phone_change_admin: "Pour changer de numéro, contactez AgroTrucks.",
+    name_has_phone: "Le nom ne doit pas contenir de numéro de téléphone.",
     invalid_transition: "Ce changement de statut n'est pas possible.",
   } as Record<string, string>,
 

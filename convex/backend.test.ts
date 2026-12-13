@@ -9,7 +9,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -19,7 +19,7 @@ describe("auth", () => {
     const t = convexTest(schema, modules);
     const token = await signup(t, "producer", "+245955000300");
     expect(await t.query(api.auth.session, { token })).toMatchObject({ role: "producer" });
-    expect(await t.mutation(api.auth.signup, { role: "transporter", phone: "+245 955 000 300", pin: "1234" })).toEqual({ ok: false, error: "phone_taken" });
+    expect(await t.mutation(api.auth.signup, { role: "transporter", phone: "+245 955 000 300", pin: "1234", displayName: "Autre" })).toEqual({ ok: false, error: "phone_taken" });
     expect(await t.mutation(api.auth.signup, { role: "producer", phone: "+245955000301", pin: "12" })).toEqual({ ok: false, error: "invalid_pin" });
   });
 
@@ -39,6 +39,41 @@ describe("auth", () => {
     await t.mutation(api.auth.logout, { token });
     expect(await t.query(api.auth.session, { token })).toBeNull();
     expect(await t.query(api.auth.session, { token: "nope" })).toBeNull();
+  });
+});
+
+describe("audit H1 : le numéro ne sert jamais de nom", () => {
+  it("requires a name without a phone number at signup and in the profile", async () => {
+    const t = convexTest(schema, modules);
+    const base = { role: "transporter" as const, phone: "+245955000310", pin: "1234" };
+    expect(await t.mutation(api.auth.signup, base)).toEqual({ ok: false, error: "invalid_name" });
+    expect(await t.mutation(api.auth.signup, { ...base, displayName: "+245 955 000 310" })).toEqual({ ok: false, error: "name_has_phone" });
+    expect(await t.mutation(api.auth.signup, { ...base, displayName: "Braima", companyName: "Transportes 955000310" })).toEqual({ ok: false, error: "name_has_phone" });
+    const result = await t.mutation(api.auth.signup, { ...base, displayName: "Braima" });
+    if (!result.ok) throw new Error(result.error);
+    await expect(t.mutation(api.users.updateProfile, { token: result.token, displayName: "Braima 95 500 03 10" })).rejects.toThrow(/name_has_phone/);
+    await expect(t.mutation(api.users.updateProfile, { token: result.token, displayName: "  " })).rejects.toThrow(/invalid_name/);
+  });
+
+  it("hides an older account's phone-like name in public views, and the migration renames it", async () => {
+    const t = convexTest(schema, modules);
+    const token = await signup(t, "transporter", "+245955000320");
+    // Ancien compte inscrit sans nom : son numéro lui servait de nom.
+    await t.run(async (ctx) => {
+      const user = (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", "245955000320")).unique())!;
+      await ctx.db.patch("users", user._id, { displayName: "+245955000320", lang: "fr" });
+    });
+    await t.mutation(api.trucks.create, {
+      token, name: "Camion", category: "camion", listingMode: "transport", capacityTons: 10, zone: "gabu", location: "Gabú",
+      serviceZones: [], goods: [], availability: "available", description: "", photoIds: [],
+    });
+    const publicViews = JSON.stringify([await t.query(api.trucks.list, {}), await t.query(api.fleet.publicList, {})]);
+    expect(publicViews).not.toContain("955000320");
+    expect(publicViews).toMatch(/Membre #[0-9A-Z]{4}/);
+
+    expect(await t.mutation(internal.migrations.renamePhoneNames, {})).toEqual({ updated: 1, done: true });
+    expect((await t.query(api.users.me, { token })).displayName).toMatch(/^Membre #[0-9A-Z]{4}$/);
+    expect(await t.mutation(internal.migrations.renamePhoneNames, {})).toEqual({ updated: 0, done: true });
   });
 });
 

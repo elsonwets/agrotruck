@@ -10,6 +10,7 @@ import { Card } from "~/components/ui/card";
 import { Field, FormMessage, Input } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
+import { looksLikePhone } from "~/shared/contacts";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
 import { isProfile, PIN_PATTERN, PROFILES, type Lang, type Profile } from "~/shared/domain";
@@ -47,6 +48,9 @@ function SignupPage() {
     if (!/^\+?[\d\s-]{7,20}$/.test(form.phone.trim())) { setError(t.errors.invalid_phone ?? null); return; }
     if (!PIN_PATTERN.test(form.pin)) { setError(t.errors.invalid_pin ?? null); return; }
     if (form.pin !== form.pinConfirm) { setError(t.auth.pinMismatch); return; }
+    // Nom obligatoire, jamais un numéro : il est montré aux autres utilisateurs (audit H1).
+    if (!form.displayName.trim()) { setError(t.errors.invalid_name ?? null); return; }
+    if (looksLikePhone(form.displayName) || looksLikePhone(form.companyName)) { setError(t.errors.name_has_phone ?? null); return; }
     setError(null);
     setStep(2);
   };
@@ -59,14 +63,14 @@ function SignupPage() {
     try {
       const result = await signup({
         role: profile, lang, phone: form.phone, pin: form.pin,
-        displayName: form.displayName || undefined, companyName: form.companyName || undefined, ...answersFor(profile, answers),
+        displayName: form.displayName, companyName: form.companyName || undefined, ...answersFor(profile, answers),
       });
       if (result.ok) {
         setSpace(profile);
         signIn(result.token);
       } else {
         setError(t.errors[result.error] ?? t.common.genericError);
-        if (result.error === "invalid_phone" || result.error === "invalid_pin" || result.error === "phone_taken") setStep(1);
+        if (["invalid_phone", "invalid_pin", "phone_taken", "invalid_name", "name_has_phone"].includes(result.error)) setStep(1);
       }
     } catch {
       setError(t.common.offlineAction);
@@ -87,7 +91,7 @@ function SignupPage() {
           <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><Input id="signup-pin-confirm" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="signup-name" label={`${t.auth.name} (${t.common.optional})`}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} /></Field>
+          <Field id="signup-name" label={t.auth.name}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} required /></Field>
           <Field id="signup-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="signup-company" autoComplete="organization" value={form.companyName} onChange={set("companyName")} /></Field>
         </div>
         {error && <FormMessage>{error}</FormMessage>}

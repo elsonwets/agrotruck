@@ -3,6 +3,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import { normalizePhone, PIN_PATTERN, type Profile } from "../src/shared/domain";
+import { looksLikePhone } from "../src/shared/contacts";
 import { ensureProfiles } from "./lib/profiles";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
 import { hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
@@ -14,7 +15,7 @@ import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
 type AuthResult =
   | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string }
-  | { ok: false; error: "invalid_phone" | "invalid_pin" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
+  | { ok: false; error: "invalid_phone" | "invalid_pin" | "invalid_name" | "name_has_phone" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
 
 const DAY = 24 * 60 * 60 * 1000;
 const validPhone = (phone: string) => /^\+?[\d\s-]{7,20}$/.test(phone.trim());
@@ -48,10 +49,14 @@ export const signup = mutation({
     if (await isLocked(ctx, "signup", now)) return { ok: false, error: "rate_limited" };
     if (!validPhone(args.phone)) return { ok: false, error: "invalid_phone" };
     if (!PIN_PATTERN.test(args.pin)) return { ok: false, error: "invalid_pin" };
+    // Nom obligatoire et jamais un numéro : il est montré aux autres utilisateurs (audit H1).
+    const displayName = args.displayName?.trim().slice(0, 80) ?? "";
+    const companyName = args.companyName?.trim().slice(0, 80) || undefined;
+    if (!displayName) return { ok: false, error: "invalid_name" };
+    if (looksLikePhone(displayName) || looksLikePhone(companyName)) return { ok: false, error: "name_has_phone" };
     if (await phoneTaken(ctx, args.phone)) return { ok: false, error: "phone_taken" };
     await recordAttempt(ctx, "signup", SIGNUP_LIMIT, now);
     const phone = args.phone.trim();
-    const displayName = args.displayName?.trim().slice(0, 80) || phone;
     const userId = await ctx.db.insert("users", {
       phone,
       phoneKey: normalizePhone(phone),
@@ -59,7 +64,7 @@ export const signup = mutation({
       role: args.role,
       profiles: [args.role],
       displayName,
-      companyName: args.companyName?.trim().slice(0, 80) || undefined,
+      companyName,
       lang: args.lang,
       ...(args.role === "producer" ? { mainZone: args.mainZone, mainLocation: args.mainLocation?.trim().slice(0, 120) || undefined } : {}),
       ...(args.role === "transporter" ? { vehicleCategories: [...new Set(args.vehicleCategories ?? [])], workZones: [...new Set(args.workZones ?? [])] } : {}),

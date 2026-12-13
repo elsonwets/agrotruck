@@ -14,7 +14,7 @@ const OWNER_WHATSAPP = "+245966123456";
 const OWNER_NAME = "Djaló Locações";
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -57,7 +57,7 @@ describe("location / vente : annonce", () => {
     expect(detail?.photoUrls).toHaveLength(4);
     expect(live).toHaveLength(0); // pas sur la page « en direct »
     const published = JSON.stringify([catalogue, detail, live]);
-    for (const secret of [OWNER_NAME, "955000800", "966123456", "owner +245"]) expect(published).not.toContain(secret);
+    for (const secret of [OWNER_NAME, "955000800", "966123456", "owner 800"]) expect(published).not.toContain(secret);
   });
 
   it("requires photos, condition, regions and a price for rental and sale", async () => {
@@ -166,7 +166,7 @@ describe("location / vente : demandes", () => {
     const list = await t.query(api.deals.adminList, { token: adminToken });
     expect(list.counts.new).toBe(1);
     const [item] = list.items;
-    expect(item.owner).toMatchObject({ name: `owner ${OWNER_PHONE}`, company: OWNER_NAME, phone: OWNER_PHONE });
+    expect(item.owner).toMatchObject({ name: `owner ${OWNER_PHONE.slice(-3)}`, company: OWNER_NAME, phone: OWNER_PHONE });
     expect(item.clientPhone).toBe("+245 955 111 222");
     expect(item.truck).toMatchObject({ condition: "good", priceDay: 45_000, meterUnit: "hours" });
 
