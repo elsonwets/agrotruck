@@ -3,6 +3,7 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { getSessionUser, hasProfile, requireUser } from "./lib/session";
 import { safeName } from "./lib/names";
+import { maskContacts } from "../src/shared/contacts";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { attachPhotos, claimPhotos, deletePhoto } from "./uploads";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
@@ -54,8 +55,11 @@ function price(value: number | undefined): number | undefined {
   return Math.round(value);
 }
 
+// Textes publics d'une annonce : numéros, liens et e-mails masqués (audit M7 ; aucun contact public).
+const publicText = (value: string) => maskContacts(value).text;
+
 function clean(input: ObjectType<typeof truckFields>) {
-  const name = input.name.trim().slice(0, 80);
+  const name = publicText(input.name.trim().slice(0, 80));
   if (!name) throw new ConvexError({ code: "invalid_name" });
   if (!(input.capacityTons >= 0 && input.capacityTons <= 100)) throw new ConvexError({ code: "invalid_capacity" });
   if (input.photoIds.length > MAX_PHOTOS) throw new ConvexError({ code: "too_many_photos" });
@@ -69,16 +73,16 @@ function clean(input: ObjectType<typeof truckFields>) {
     ...input,
     vehicleClass: marketplace ? input.vehicleClass : undefined,
     name,
-    brand: input.brand?.trim().slice(0, 40) || undefined,
-    model: input.model?.trim().slice(0, 40) || undefined,
-    location: input.location.trim().slice(0, 120),
+    brand: publicText(input.brand?.trim().slice(0, 40) ?? "") || undefined,
+    model: publicText(input.model?.trim().slice(0, 40) ?? "") || undefined,
+    location: publicText(input.location.trim().slice(0, 120)),
     serviceZones: [...new Set(input.serviceZones)],
-    goods: input.goods.map((good) => good.trim().slice(0, 40)).filter(Boolean).slice(0, 12),
-    description: input.description.trim().slice(0, 1500),
+    goods: input.goods.map((good) => publicText(good.trim().slice(0, 40))).filter(Boolean).slice(0, 12),
+    description: publicText(input.description.trim().slice(0, 1500)),
     // Location / vente : aucun contact public, AgroTrucks fait le lien. Le numéro WhatsApp n'est pas gardé.
     whatsapp: marketplace ? undefined : input.whatsapp?.trim().slice(0, 25) || undefined,
     plate: input.plate?.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 15) || undefined,
-    conditionNotes: input.conditionNotes?.trim().slice(0, 1000) || undefined,
+    conditionNotes: publicText(input.conditionNotes?.trim().slice(0, 1000) ?? "") || undefined,
     year,
     meter: input.meter === undefined ? undefined : Math.round(input.meter),
     priceDay: price(input.priceDay),

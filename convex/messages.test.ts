@@ -189,3 +189,48 @@ describe("messagerie : transport", () => {
     await expect(t.mutation(api.messages.send, { token: adminToken, target: { missionId }, body: "Bonjour" })).rejects.toThrow(/forbidden/);
   });
 });
+
+describe("audit M7 : coordonnées masquées dans les textes libres", () => {
+  it("hides phone numbers and links typed in messages, offers, missions and listings, and shows the original to the admin only", async () => {
+    const t = convexTest(schema, modules);
+    const adminToken = await admin(t);
+    const producer = await signup(t, "producer", "+245955001020");
+    const transporter = await signup(t, "transporter", "+245955001021", { vehicleCategories: ["camion"], workZones: ["gabu"] });
+    const missionId = await t.mutation(api.missions.create, {
+      token: producer, vehicleCategory: "camion", pickupZone: "gabu", pickupLocation: "Pirada, appelez 955 123 456", dropoffZone: "bissau", dropoffLocation: "Porto",
+      productType: "cashew", quantitySacks: 100, neededFrom: "2027-01-10", comment: "WhatsApp wa.me/245955123456 — 150 000 FCFA max",
+    });
+    const offerId = await t.mutation(api.offers.send, { token: transporter, missionId, price: 150_000, message: "Mon numéro : +245 96 612 34 56" });
+    await t.mutation(api.messages.send, { token: producer, target: { offerId }, body: "Écrivez-moi à moi@exemple.com ou au 955123456" });
+
+    const mission = await t.query(api.missions.get, { token: transporter, missionId });
+    expect(mission?.pickupLocation).toBe("Pirada, appelez […]");
+    expect(mission?.comment).toBe("WhatsApp […] — 150 000 FCFA max");
+    const [offer] = await t.query(api.offers.forMission, { token: producer, missionId });
+    expect(offer.message).toBe("Mon numéro : […]");
+    const seen = await t.query(api.messages.byTarget, { token: transporter, target: { offerId } });
+    expect(seen?.messages[0]).toMatchObject({ body: "Écrivez-moi à […] ou au […]", masked: true, original: null });
+    const byAdmin = await t.query(api.messages.byTarget, { token: adminToken, target: { offerId } });
+    expect(byAdmin?.messages[0].original).toBe("Écrivez-moi à moi@exemple.com ou au 955123456");
+
+    const truckId = await t.mutation(api.trucks.create, {
+      token: transporter, name: "Camion 955 123 456", category: "camion", listingMode: "transport", capacityTons: 10, zone: "gabu", location: "Gabú",
+      serviceZones: [], goods: [], availability: "available", description: "Appelez le +245 955 123 456 ou https://exemple.com", photoIds: [],
+    });
+    const published = JSON.stringify(await t.query(api.trucks.list, {}));
+    expect(published).not.toMatch(/955|exemple/);
+    expect(truckId).toBeTruthy();
+  });
+
+  it("masks the texts published before the fix with the migration", async () => {
+    const t = convexTest(schema, modules);
+    const producer = await signup(t, "producer", "+245955001030");
+    const missionId = await t.mutation(api.missions.create, {
+      token: producer, vehicleCategory: "camion", pickupZone: "gabu", pickupLocation: "Pirada", dropoffZone: "bissau", dropoffLocation: "Porto",
+      productType: "cashew", quantitySacks: 100, neededFrom: "2027-01-10",
+    });
+    await t.run(async (ctx) => ctx.db.patch("missions", missionId, { comment: "Appelez le 955 123 456" }));
+    await t.mutation(internal.migrations.maskExistingTexts, { table: "missions" });
+    expect(await t.run(async (ctx) => (await ctx.db.get("missions", missionId))!.comment)).toBe("Appelez le […]");
+  });
+});

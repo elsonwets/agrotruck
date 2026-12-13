@@ -992,9 +992,10 @@ export const en: Dict = {
     createAccountHint: "Create an account or log in, then come back to this link to attach the request and your messages to your space.",
     claim: "Attach to my account",
     claimHint: "Attach this request and your messages to your Client space.",
+    original: "Original text (contact details hidden from others)",
     linked: "This request is attached to your account: find it in your space.",
     seeInSpace: "See in my space",
-    inSiteNote: "For your safety, all exchanges go through the AgroTrucks messaging.",
+    inSiteNote: "For your safety, all exchanges go through the AgroTrucks messaging (phone numbers, links and e-mails are hidden).",
   },
 
   footer: {

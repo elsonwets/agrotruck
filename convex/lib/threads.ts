@@ -78,7 +78,7 @@ export async function transportThread(ctx: MutationCtx, kind: "offer" | "mission
 
 // Ajoute un message et met à jour les non-lus de tous les autres participants.
 export async function post(ctx: MutationCtx, thread: Doc<"threads">, message: {
-  author: Doc<"messages">["author"]; userId?: Id<"users">; body: string; event?: MessageEvent; clientId?: string;
+  author: Doc<"messages">["author"]; userId?: Id<"users">; body: string; event?: MessageEvent; clientId?: string; original?: string;
 }) {
   const now = Date.now();
   const id = await ctx.db.insert("messages", { threadId: thread._id, ...message });

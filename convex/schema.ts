@@ -252,6 +252,8 @@ export default defineSchema({
     body: v.string(),
     event: v.optional(vMessageEvent),
     clientId: v.optional(v.string()), // choisi par le téléphone : un message rejoué hors ligne n'est pas doublé
+    // Coordonnées masquées dans `body` (audit M7) : texte d'origine, montré à l'admin seulement.
+    original: v.optional(v.string()),
   })
     .index("by_threadId", ["threadId"])
     .index("by_threadId_and_clientId", ["threadId", "clientId"]),

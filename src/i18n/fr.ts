@@ -997,9 +997,10 @@ export const fr = {
     createAccountHint: "Créez un compte ou connectez-vous, puis revenez sur ce lien pour rattacher la demande et vos messages à votre espace.",
     claim: "Rattacher à mon compte",
     claimHint: "Rattachez cette demande et vos messages à votre espace Client.",
+    original: "Texte d'origine (coordonnées masquées pour les autres)",
     linked: "Cette demande est rattachée à votre compte : retrouvez-la dans votre espace.",
     seeInSpace: "Voir dans mon espace",
-    inSiteNote: "Pour votre sécurité, tous les échanges passent par la messagerie d'AgroTrucks.",
+    inSiteNote: "Pour votre sécurité, tous les échanges passent par la messagerie d'AgroTrucks (numéros, liens et e-mails y sont masqués).",
   },
 
   footer: {

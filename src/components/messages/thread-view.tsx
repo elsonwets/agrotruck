@@ -102,6 +102,8 @@ export function ThreadView({ target, guestToken, className, height = "max-h-96" 
         : <div key={message._id} className={cn("max-w-[85%] rounded-2xl px-3 py-2", message.mine ? "justify-self-end bg-brand-800 text-white" : "justify-self-start bg-white text-ink")}>
             <p className={cn("text-[11px] font-semibold", message.mine ? "text-white/75" : message.author === "admin" ? "text-brand-700" : "text-muted")}>{who(message)} · {t.common.dateTime(message.at)}</p>
             <p className="whitespace-pre-line break-words text-sm">{message.body}</p>
+            {/* Coordonnées masquées (audit M7) : le texte d'origine n'arrive qu'à l'équipe AgroTrucks. */}
+            {message.original && <p className="mt-1 whitespace-pre-line break-words text-xs opacity-75">{t.messages.original} : {message.original}</p>}
           </div>)}
       {queued.map((item) => (
         <div key={item.id} className="max-w-[85%] justify-self-end rounded-2xl border border-dashed border-brand-200 bg-white px-3 py-2">

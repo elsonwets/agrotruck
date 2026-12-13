@@ -992,9 +992,10 @@ export const pt: Dict = {
     createAccountHint: "Crie uma conta ou entre, depois volte a este link para ligar o pedido e as mensagens ao seu espaço.",
     claim: "Ligar à minha conta",
     claimHint: "Ligue este pedido e as suas mensagens ao seu espaço Cliente.",
+    original: "Texto original (contactos ocultados para os outros)",
     linked: "Este pedido está ligado à sua conta: encontre-o no seu espaço.",
     seeInSpace: "Ver no meu espaço",
-    inSiteNote: "Para sua segurança, todas as trocas passam pelas mensagens da AgroTrucks.",
+    inSiteNote: "Para sua segurança, todas as trocas passam pelas mensagens da AgroTrucks (números, links e e-mails ficam ocultos).",
   },
 
   footer: {
