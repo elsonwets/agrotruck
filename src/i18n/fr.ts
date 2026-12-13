@@ -473,6 +473,7 @@ export const fr = {
   },
 
   transporter: {
+    toDoBanner: (count: number) => `${plural(count, "mission retenue", "missions retenues")} à charger ou à livrer`,
     availableTitle: "Missions disponibles",
     availableIntro: "Missions de vos régions, pour vos types de véhicules.",
     completeProfile: "Complétez votre profil : régions de chargement et véhicules.",

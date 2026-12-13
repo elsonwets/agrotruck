@@ -472,6 +472,7 @@ export const pt: Dict = {
   },
 
   transporter: {
+    toDoBanner: (count: number) => `${plural(count, "missão escolhida", "missões escolhidas")} para carregar ou entregar`,
     availableTitle: "Missões disponíveis",
     availableIntro: "Missões das suas regiões, para os seus tipos de viatura.",
     completeProfile: "Complete o seu perfil: regiões de carga e viaturas.",
