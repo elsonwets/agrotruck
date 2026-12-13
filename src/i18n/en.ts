@@ -458,6 +458,12 @@ export const en: Dict = {
   },
 
   producer: {
+    town: "Town or village",
+    townPlaceholder: "E.g. Contuboel",
+    exactPlace: "Exact place (optional)",
+    exactPlaceHint: "Address, shop or position: only shown to the transporter you choose.",
+    distance: "Distance (approx.)",
+    approxKm: (km: number) => `≈ ${km.toLocaleString("en-GB")} km`,
     offersToCompare: (count: number) => `${plural(count, "transporter offer is", "transporter offers are")} waiting for your choice`,
     vehicleHint: "Tap the type of vehicle you need, or “Any vehicle”.",
     title: "My transports",
@@ -497,6 +503,7 @@ export const en: Dict = {
   },
 
   transporter: {
+    locationHiddenNote: "You see the departure and arrival towns. The exact place is given to you if the client chooses your offer.",
     toDoBanner: (count: number) => `${plural(count, "chosen mission", "chosen missions")} to load or deliver`,
     availableTitle: "Available missions",
     availableIntro: "Missions from your regions, for your types of vehicles.",

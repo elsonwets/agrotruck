@@ -204,8 +204,10 @@ describe("audit M7 : coordonnées masquées dans les textes libres", () => {
     await t.mutation(api.messages.send, { token: producer, target: { offerId }, body: "Écrivez-moi à moi@exemple.com ou au 955123456" });
 
     const mission = await t.query(api.missions.get, { token: transporter, missionId });
-    expect(mission?.pickupLocation).toBe("Pirada, appelez […]");
+    // Le transporteur non retenu ne reçoit que la ville (audit M4) ; le lieu précis gardé est masqué (M7).
+    expect(mission?.pickupLocation).toBe("Gabú");
     expect(mission?.comment).toBe("WhatsApp […] — 150 000 FCFA max");
+    expect((await t.query(api.missions.get, { token: producer, missionId }))?.pickupLocation).toBe("Pirada, appelez […]");
     const [offer] = await t.query(api.offers.forMission, { token: producer, missionId });
     expect(offer.message).toBe("Mon numéro : […]");
     const seen = await t.query(api.messages.byTarget, { token: transporter, target: { offerId } });

@@ -7,6 +7,8 @@ import { looksLikePhone, maskContacts } from "../src/shared/contacts";
 import type { Doc } from "./_generated/dataModel";
 import { classOfType, listingClass, normalizePhone } from "../src/shared/domain";
 import { commissionAmount, isMarketplace } from "../src/shared/marketplace";
+import { zoneLabels } from "../src/shared/zones";
+import { missionThreadTitle } from "./lib/threads";
 
 // Migration douce des comptes vers les profils multiples (à lancer une fois après le déploiement) :
 //   npx convex run migrations:backfillProfiles
@@ -227,5 +229,42 @@ export const findPhoneDuplicates = internalQuery({
       groups.set(key, [...(groups.get(key) ?? []), { userId: user._id, phone: user.phone, displayName: user.displayName, createdAt: user._creationTime }]);
     }
     return [...groups.entries()].filter(([, accounts]) => accounts.length > 1).map(([key, accounts]) => ({ key, accounts }));
+  },
+});
+
+// Lieux des missions (audit M4, à lancer une fois après le déploiement) :
+//   npx convex run migrations:backfillMissionTowns
+// Les missions publiées avant le champ « ville » reçoivent comme ville publique le nom de leur région (le lieu libre
+// pouvait contenir une adresse ou des coordonnées GPS : il n'est jamais recopié). Puis les fils de messages des offres
+// et des missions reçoivent un titre fait des seules villes. Le lieu précis reste inchangé (client, admin, transporteur
+// retenu). Sans danger si relancée.
+export const backfillMissionTowns = internalMutation({
+  args: { table: v.optional(v.union(v.literal("missions"), v.literal("threads"))), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { table = "missions", cursor }) => {
+    let updated = 0;
+    let page;
+    if (table === "missions") {
+      page = await ctx.db.query("missions").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const mission of page.page) {
+        if (mission.pickupTown !== undefined && mission.dropoffTown !== undefined) continue;
+        await ctx.db.patch("missions", mission._id, {
+          pickupTown: mission.pickupTown ?? zoneLabels[mission.pickupZone],
+          dropoffTown: mission.dropoffTown ?? zoneLabels[mission.dropoffZone],
+        });
+        updated++;
+      }
+    } else {
+      page = await ctx.db.query("threads").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const thread of page.page) {
+        if ((thread.kind !== "offer" && thread.kind !== "mission") || !thread.missionId) continue;
+        const mission = await ctx.db.get("missions", thread.missionId);
+        if (!mission) continue;
+        const title = missionThreadTitle(mission);
+        if (thread.title !== title) { await ctx.db.patch("threads", thread._id, { title }); updated++; }
+      }
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillMissionTowns, { table, cursor: page.continueCursor });
+    else if (table === "missions") await ctx.scheduler.runAfter(0, internal.migrations.backfillMissionTowns, { table: "threads", cursor: null });
+    return { table, updated, done: page.isDone };
   },
 });

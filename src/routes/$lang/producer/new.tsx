@@ -35,7 +35,7 @@ function NewRequest() {
   const navigate = useNavigate();
   const me = useQuery(api.users.me, { token });
   const [category, setCategory] = useState<VehicleCategory | "any">(Route.useSearch().category ?? "camion");
-  const [form, setForm] = useState({ pickupZone: "", pickupLocation: "", dropoffZone: "bissau", dropoffLocation: "", productType: "cashew", quantitySacks: "", quantityKg: "", neededFrom: today(), comment: "" });
+  const [form, setForm] = useState({ pickupZone: "", pickupTown: "", pickupLocation: "", dropoffZone: "bissau", dropoffTown: "", dropoffLocation: "", productType: "cashew", quantitySacks: "", quantityKg: "", neededFrom: today(), comment: "" });
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +45,9 @@ function NewRequest() {
   // Lieu de chargement pré-rempli avec la région et le village du profil (tant que l'utilisateur n'a rien saisi).
   const pickupZone = form.pickupZone || (!touched && me?.mainZone) || "";
   const pickupLocation = form.pickupLocation || (!touched && me?.mainLocation) || "";
+  // Ville ou localité publique (audit M4) : pré-remplie avec le début du lieu du profil s'il ne contient pas de chiffres.
+  const profileTown = me?.mainLocation?.split(",")[0]?.trim() ?? "";
+  const pickupTown = form.pickupTown || (!touched && !/\d/.test(profileTown) && profileTown) || "";
 
   const locate = () => {
     setLocating(true);
@@ -71,10 +74,10 @@ function NewRequest() {
     const clientRequestId = crypto.randomUUID();
     const result = await outbox.submit({
       kind: "create",
-      label: `${pickupLocation} → ${form.dropoffLocation}`,
+      label: `${pickupTown} → ${form.dropoffTown}`,
       args: {
-        token, clientRequestId, vehicleCategory: category, pickupZone: pickupZone as Zone, pickupLocation,
-        dropoffZone: form.dropoffZone as Zone, dropoffLocation: form.dropoffLocation, productType: form.productType as ProductType,
+        token, clientRequestId, vehicleCategory: category, pickupZone: pickupZone as Zone, pickupTown, pickupLocation,
+        dropoffZone: form.dropoffZone as Zone, dropoffTown: form.dropoffTown, dropoffLocation: form.dropoffLocation, productType: form.productType as ProductType,
         quantitySacks: form.quantitySacks ? Number(form.quantitySacks) : undefined, quantityKg: form.quantityKg ? Number(form.quantityKg) : undefined,
         neededFrom: form.neededFrom, comment: form.comment,
       },
@@ -103,7 +106,10 @@ function NewRequest() {
             <option value="">{t.producer.regionPlaceholder}</option>
             {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.label}</option>)}
           </Select>
-          <Input aria-label={t.producer.pickup} placeholder={t.producer.pickupPlaceholder} value={pickupLocation} onChange={set("pickupLocation")} required />
+          <Input aria-label={`${t.producer.pickup} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={pickupTown} onChange={set("pickupTown")} required />
+          <Field id="pickup-exact" label={t.producer.exactPlace} hint={t.producer.exactPlaceHint} className="sm:col-span-2">
+            <Input id="pickup-exact" placeholder={t.producer.pickupPlaceholder} value={pickupLocation} onChange={set("pickupLocation")} />
+          </Field>
           {typeof navigator !== "undefined" && "geolocation" in navigator && (
             <Button variant="secondary" size="sm" onClick={locate} disabled={locating} className="sm:col-span-2 sm:justify-self-start"><LocateFixed aria-hidden="true" />{locating ? t.producer.locating : t.producer.myLocation}</Button>
           )}
@@ -113,7 +119,10 @@ function NewRequest() {
           <Select aria-label={`${t.producer.dropoff} — ${t.auth.region}`} value={form.dropoffZone} onChange={set("dropoffZone")} required>
             {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.label}</option>)}
           </Select>
-          <Input aria-label={t.producer.dropoff} placeholder={t.producer.dropoffPlaceholder} value={form.dropoffLocation} onChange={set("dropoffLocation")} required />
+          <Input aria-label={`${t.producer.dropoff} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={form.dropoffTown} onChange={set("dropoffTown")} required />
+          <Field id="dropoff-exact" label={t.producer.exactPlace} hint={t.producer.exactPlaceHint} className="sm:col-span-2">
+            <Input id="dropoff-exact" placeholder={t.producer.dropoffPlaceholder} value={form.dropoffLocation} onChange={set("dropoffLocation")} />
+          </Field>
         </fieldset>
       </Card>
 

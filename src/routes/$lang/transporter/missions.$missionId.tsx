@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MapPinned } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionPlaces, missionRoute, type MissionView } from "~/components/missions/parts";
@@ -81,6 +81,8 @@ function TransporterMission() {
 
     <div className="mt-6 grid gap-4">
       <MissionFacts mission={mission} />
+      {/* Avant l'attribution : villes seulement (audit M4), le lieu précis vient avec l'offre retenue. */}
+      {mission.locationHidden && <p className="flex gap-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900"><MapPinned className="size-5 shrink-0 text-brand-700" aria-hidden="true" />{t.transporter.locationHiddenNote}</p>}
       {/* Prix convenu − commission AgroTrucks = ce que reçoit le transporteur. */}
       {mine && mission.status !== "cancelled" && <PayoutLine activity="transport" price={mission.agreedPrice} commission={mission.commission} />}
       <ContactCard title={t.transporter.producer} contact={mission.producer} empty={t.transporter.producerHidden} missionId={mine ? mission._id : undefined} />

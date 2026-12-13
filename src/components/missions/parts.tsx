@@ -17,6 +17,8 @@ export function missionRoute(mission: Pick<MissionView, "pickupZone" | "dropoffZ
   return `${zoneLabels[mission.pickupZone]} → ${zoneLabels[mission.dropoffZone]}`;
 }
 
+// Lieux : précis pour le client, l'admin et le transporteur retenu ; ville ou localité pour les autres (audit M4,
+// filtré par Convex).
 export function missionPlaces(mission: Pick<MissionView, "pickupLocation" | "dropoffLocation">) {
   return `${mission.pickupLocation} → ${mission.dropoffLocation}`;
 }
@@ -43,7 +45,7 @@ export function PendingBadge() {
 }
 
 type CardMission = Pick<MissionView, "status" | "vehicleCategory" | "pickupLocation" | "pickupZone" | "dropoffLocation" | "dropoffZone" | "productType" | "quantitySacks" | "quantityKg" | "neededFrom">
-  & Partial<Pick<MissionView, "pendingOffers" | "myOffer" | "agreedPrice">>;
+  & Partial<Pick<MissionView, "pendingOffers" | "myOffer" | "agreedPrice" | "approxKm">>;
 
 export function MissionCard({ mission, link, perspective = "producer", pending, children }: {
   mission: CardMission;
@@ -65,6 +67,7 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
       {mission.vehicleCategory !== "any" && <VehicleIcon category={mission.vehicleCategory} className="size-4 text-brand-700" />}
       <span>{t.products[mission.productType]}{missionQuantity(mission, t) && ` · ${missionQuantity(mission, t)}`}</span>
       <span>· {t.common.day(mission.neededFrom)}</span>
+      {mission.approxKm ? <span>· {t.producer.approxKm(mission.approxKm)}</span> : null}
     </p>
     {(mission.agreedPrice || (mission.status === "pending" && (mission.pendingOffers || mission.myOffer))) && <p className="mt-2 flex flex-wrap gap-1.5">
       {mission.agreedPrice !== undefined && <Badge tone="brand">{t.offers.agreedPrice} : {t.common.price(mission.agreedPrice)}</Badge>}
@@ -87,6 +90,7 @@ export function MissionFacts({ mission }: { mission: MissionView }) {
     [t.producer.quantity, missionQuantity(mission, t) || "—"],
     [t.producer.date, t.common.day(mission.neededFrom)],
     [t.producer.vehicle, vehicle],
+    ...(mission.approxKm ? [[t.producer.distance, t.producer.approxKm(mission.approxKm)]] : []),
     ...(mission.agreedPrice !== undefined ? [[t.offers.agreedPrice, t.common.price(mission.agreedPrice)]] : []),
   ];
   return <Card className="p-5">

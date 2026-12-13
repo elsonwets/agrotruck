@@ -3,6 +3,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { matchesTransporter } from "../../src/shared/missions";
 import { isVehicleCategory, type VehicleCategory } from "../../src/shared/domain";
 import { hasProfile } from "./session";
+import { approxKm } from "../../src/shared/places";
+import { zoneLabels } from "../../src/shared/zones";
 import { safeName } from "./names";
 
 // Aides partagées par missions.ts et offers.ts.
@@ -52,6 +54,9 @@ export async function truckSummary(ctx: QueryCtx, truckId: Id<"trucks"> | undefi
   };
 }
 
+const town = (mission: Doc<"missions">, end: "pickup" | "dropoff") =>
+  end === "pickup" ? mission.pickupTown ?? zoneLabels[mission.pickupZone] : mission.dropoffTown ?? zoneLabels[mission.dropoffZone];
+
 // Vue d'une mission selon qui la regarde :
 // - le numéro du producteur n'est donné qu'au transporteur retenu ;
 // - un transporteur voit sa propre offre ; le producteur et l'admin voient le nombre d'offres en attente.
@@ -76,9 +81,15 @@ export async function view(ctx: QueryCtx, mission: Doc<"missions">, viewer: Doc<
     status: mission.status,
     vehicleCategory: mission.vehicleCategory,
     pickupZone: mission.pickupZone,
-    pickupLocation: mission.pickupLocation,
     dropoffZone: mission.dropoffZone,
-    dropoffLocation: mission.dropoffLocation,
+    // Lieu précis (audit M4) : seulement au client, à l'admin et au transporteur retenu (mission attribuée). Les autres
+    // transporteurs reçoivent la ville ou localité à la place, et une distance approximative pour chiffrer leur offre.
+    pickupLocation: party ? mission.pickupLocation : town(mission, "pickup"),
+    dropoffLocation: party ? mission.dropoffLocation : town(mission, "dropoff"),
+    pickupTown: town(mission, "pickup"),
+    dropoffTown: town(mission, "dropoff"),
+    locationHidden: !party,
+    approxKm: approxKm(mission.pickupZone, mission.dropoffZone),
     productType: mission.productType,
     quantitySacks: mission.quantitySacks,
     quantityKg: mission.quantityKg,

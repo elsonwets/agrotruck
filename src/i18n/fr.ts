@@ -459,6 +459,12 @@ export const fr = {
   },
 
   producer: {
+    town: "Ville ou village",
+    townPlaceholder: "Ex. Contuboel",
+    exactPlace: "Lieu précis (facultatif)",
+    exactPlaceHint: "Adresse, magasin ou position : montré seulement au transporteur que vous retenez.",
+    distance: "Distance (environ)",
+    approxKm: (km: number) => `≈ ${km.toLocaleString("fr-FR")} km`,
     offersToCompare: (count: number) => `${plural(count, "offre de transporteur attend", "offres de transporteurs attendent")} votre choix`,
     vehicleHint: "Touchez le type de véhicule dont vous avez besoin, ou « Peu importe ».",
     title: "Mes transports",
@@ -498,6 +504,7 @@ export const fr = {
   },
 
   transporter: {
+    locationHiddenNote: "Vous voyez la ville de départ et d'arrivée. Le lieu précis vous est donné si le client retient votre offre.",
     toDoBanner: (count: number) => `${plural(count, "mission retenue", "missions retenues")} à charger ou à livrer`,
     availableTitle: "Missions disponibles",
     availableIntro: "Missions de vos régions, pour vos types de véhicules.",

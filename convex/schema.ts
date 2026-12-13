@@ -99,9 +99,11 @@ export default defineSchema({
     clientRequestId: v.optional(v.string()), // choisi par le téléphone : rejouer hors ligne ne crée pas de doublon
     vehicleCategory: vCategoryOrAny,
     pickupZone: vZone,
-    pickupLocation: v.string(),
+    pickupLocation: v.string(), // lieu précis (adresse, magasin, GPS) : client, admin et transporteur retenu seulement
+    pickupTown: v.optional(v.string()), // ville ou localité, publique (audit M4) ; absente avant la migration
     dropoffZone: vZone,
     dropoffLocation: v.string(),
+    dropoffTown: v.optional(v.string()),
     productType: vProductType,
     quantitySacks: v.optional(v.number()),
     quantityKg: v.optional(v.number()),

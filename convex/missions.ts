@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { commissionAmount } from "../src/shared/marketplace";
+import { publicTown } from "../src/shared/places";
 import { maskContacts } from "../src/shared/contacts";
 import type { Doc, Id } from "./_generated/dataModel";
 import { matchesTransporter, transition } from "../src/shared/missions";
@@ -21,9 +22,11 @@ export const create = mutation({
     clientRequestId: v.optional(v.string()),
     vehicleCategory: vCategoryOrAny,
     pickupZone: vZone,
-    pickupLocation: v.string(),
+    pickupLocation: v.string(), // lieu précis (vide : la ville)
+    pickupTown: v.optional(v.string()), // ville ou localité publique (absente sur une demande ancienne rejouée hors ligne)
     dropoffZone: vZone,
     dropoffLocation: v.string(),
+    dropoffTown: v.optional(v.string()),
     productType: vProductType,
     quantitySacks: v.optional(v.number()),
     quantityKg: v.optional(v.number()),
@@ -41,9 +44,13 @@ export const create = mutation({
       }
     }
     // Lieux et commentaire lus par les transporteurs de la région : numéros et liens masqués (audit M7).
-    const pickupLocation = maskContacts(input.pickupLocation.trim().slice(0, 200)).text;
-    const dropoffLocation = maskContacts(input.dropoffLocation.trim().slice(0, 200)).text;
-    if (!pickupLocation || !dropoffLocation) throw new ConvexError({ code: "invalid_location" });
+    // Ville ou localité publique (sans coordonnées ni contact), lieu précis réservé aux parties (audit M4).
+    const pickupTown = publicTown(input.pickupTown ?? undefined, input.pickupZone);
+    const dropoffTown = publicTown(input.dropoffTown ?? undefined, input.dropoffZone);
+    const pickupLocation = maskContacts(input.pickupLocation.trim().slice(0, 200)).text || pickupTown;
+    const dropoffLocation = maskContacts(input.dropoffLocation.trim().slice(0, 200)).text || dropoffTown;
+    if (input.pickupTown === undefined && !input.pickupLocation.trim()) throw new ConvexError({ code: "invalid_location" });
+    if (input.dropoffTown === undefined && !input.dropoffLocation.trim()) throw new ConvexError({ code: "invalid_location" });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.neededFrom)) throw new ConvexError({ code: "invalid_date" });
     const quantitySacks = input.quantitySacks && input.quantitySacks > 0 ? Math.round(input.quantitySacks) : undefined;
     const quantityKg = input.quantityKg && input.quantityKg > 0 ? input.quantityKg : undefined;
@@ -53,6 +60,8 @@ export const create = mutation({
       ...input,
       pickupLocation,
       dropoffLocation,
+      pickupTown,
+      dropoffTown,
       quantitySacks,
       quantityKg,
       comment: maskContacts(input.comment?.trim().slice(0, 500) ?? "").text,

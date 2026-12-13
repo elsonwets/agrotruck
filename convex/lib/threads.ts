@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Profile } from "../../src/shared/domain";
 import type { MessageEvent, ThreadKind } from "../../src/shared/messages";
 import { hasProfile } from "./session";
+import { zoneLabels } from "../../src/shared/zones";
 
 // Aides de la messagerie : création des fils, droits d'accès, envoi et non-lus.
 
@@ -65,12 +66,16 @@ export async function dealThreads(ctx: MutationCtx, deal: Doc<"dealRequests">) {
   return { client, owner };
 }
 
+export const missionThreadTitle = (mission: Pick<Doc<"missions">, "pickupTown" | "dropoffTown" | "pickupZone" | "dropoffZone">) =>
+  `${mission.pickupTown ?? zoneLabels[mission.pickupZone]} → ${mission.dropoffTown ?? zoneLabels[mission.dropoffZone]}`;
+
 // Fil d'une offre ou d'une mission de transport, créé au premier message.
 export async function transportThread(ctx: MutationCtx, kind: "offer" | "mission", mission: Doc<"missions">, offer: Doc<"offers"> | null) {
   const existing = await findThread(ctx, kind, { offerId: offer?._id, missionId: mission._id });
   if (existing) return existing;
   const transporterId = kind === "offer" ? offer!.transporterId : mission.transporterId;
-  const title = `${mission.pickupLocation} → ${mission.dropoffLocation}`;
+  // Titre visible des transporteurs qui font une offre : villes seulement, jamais le lieu précis (audit M4).
+  const title = missionThreadTitle(mission);
   const members: [Id<"users">, Profile][] = [[mission.producerId, "producer"]];
   if (transporterId) members.push([transporterId, "transporter"]);
   return createThread(ctx, kind === "offer" ? { kind, offerId: offer!._id, missionId: mission._id, title } : { kind, missionId: mission._id, title }, members);
