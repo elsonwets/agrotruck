@@ -94,7 +94,7 @@ function DealCard({ deal }: { deal: Deal }) {
   return <Card className="p-4 sm:p-5">
     <div className="flex flex-wrap items-start gap-4">
       <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-        {truck?.photoUrl ? <img src={truck.photoUrl} alt="" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-7" />}
+        {truck?.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-7" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">

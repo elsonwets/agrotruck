@@ -41,7 +41,7 @@ function GuestDeal() {
       </div>
       <Card className="flex gap-4 p-4">
         <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-          {deal.photoUrl ? <img src={deal.photoUrl} alt="" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-8" />}
+          {deal.photoUrl ? <img src={deal.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-8" />}
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap gap-1.5"><Badge tone="brand">{t.modes[deal.kind]}</Badge><Badge tone={dealTone[deal.status]}>{t.market.status[deal.status]}</Badge></div>

@@ -39,7 +39,7 @@ export function TruckLine({ truck }: { truck: TruckSummary | null }) {
   if (!truck) return <p className="text-sm text-muted">{t.offers.noTruck}</p>;
   const body = <>
     <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-      {truck.photoUrl ? <img src={truck.photoUrl} alt="" loading="lazy" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-7" />}
+      {truck.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-7" />}
     </span>
     <span className="min-w-0">
       <span className="block truncate font-semibold text-ink">{truck.name}</span>

@@ -37,7 +37,7 @@ export function ListingCard({ truck, requests }: { truck: OwnerListing; requests
   return <Card className="overflow-hidden">
     <div className="flex gap-4 p-4 sm:p-5">
       <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700 sm:size-32">
-        {truck.photoUrls[0] ? <img src={truck.photoUrls[0]} alt="" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-10" />}
+        {truck.photoUrls[0] ? <img src={truck.photoUrls[0]} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-10" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -93,7 +93,7 @@ export function RequestCard({ request, photoUrl }: { request: OwnerRequest; phot
   return <Card className={cn("p-4 sm:p-5", waiting && "border-harvest-300 ring-1 ring-harvest-300")}>
     <div className="flex items-start gap-3">
       <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-        {photoUrl ? <img src={photoUrl} alt="" className="size-full object-cover" /> : <VehicleIcon category={request.truckCategory} className="size-7" />}
+        {photoUrl ? <img src={photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={request.truckCategory} className="size-7" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">

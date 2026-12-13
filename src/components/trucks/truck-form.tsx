@@ -158,7 +158,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
     <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-6">
       {photos.map((photo, index) => (
         <div key={photo.id} className="relative overflow-hidden rounded-xl border border-line bg-brand-50">
-          {photo.url && <img src={photo.url} alt="" className="aspect-square w-full object-cover" />}
+          {photo.url && <img src={photo.url} alt="" width={160} height={160} decoding="async" className="aspect-square w-full object-cover" />}
           <button type="button" onClick={() => setPhotos(photos.filter((_, other) => other !== index))} aria-label={t.transporter.removePhoto}
             className="absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-white text-ink shadow"><X className="size-4" aria-hidden="true" /></button>
         </div>

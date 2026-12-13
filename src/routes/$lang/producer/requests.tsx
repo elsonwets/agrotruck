@@ -35,7 +35,7 @@ function ClientRequests() {
       {requests?.map((request) => (
         <Card key={request._id} className="flex flex-wrap gap-4 p-4">
           <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-            {request.photoUrl ? <img src={request.photoUrl} alt="" className="size-full object-cover" /> : <VehicleIcon category={request.truckCategory} className="size-8" />}
+            {request.photoUrl ? <img src={request.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={request.truckCategory} className="size-8" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">

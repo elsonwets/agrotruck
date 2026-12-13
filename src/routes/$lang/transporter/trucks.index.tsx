@@ -32,7 +32,7 @@ function MyTrucks() {
       {trucks?.map((truck) => (
         <Card key={truck._id} className="flex flex-wrap items-center gap-4 p-4">
           <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-            {truck.photoUrls[0] ? <img src={truck.photoUrls[0]} alt="" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-8" />}
+            {truck.photoUrls[0] ? <img src={truck.photoUrls[0]} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-8" />}
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{truck.name}</p>
