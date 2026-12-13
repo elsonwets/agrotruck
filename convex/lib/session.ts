@@ -8,12 +8,24 @@ import { sha256 } from "./security";
 // on ne stocke que leur empreinte. Les sessions expirées sont supprimées par un cron (pas d'horloge dans les requêtes).
 
 export const SESSION_DAYS = 30;
+export const ADMIN_SESSION_HOURS = 12; // compte le plus sensible : session courte (audit H3)
+
+// Révoque toutes les sessions d'un compte, sauf éventuellement celle de l'appareil en cours.
+export async function revokeSessions(ctx: MutationCtx, userId: Doc<"users">["_id"], keepTokenHash?: string) {
+  const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", userId)).take(200);
+  for (const session of sessions) if (session.tokenHash !== keepTokenHash) await ctx.db.delete("sessions", session._id);
+}
+
+// Les mutations (où l'horloge est permise) refusent une session expirée ; les requêtes s'appuient sur le cron, qui
+// supprime les sessions expirées toutes les 15 minutes (pas d'horloge dans les requêtes, règle Convex).
+const isMutation = (ctx: QueryCtx | MutationCtx): ctx is MutationCtx => "insert" in ctx.db;
 
 export async function getSessionUser(ctx: QueryCtx | MutationCtx, token: string | undefined): Promise<Doc<"users"> | null> {
   if (!token) return null;
   const tokenHash = await sha256(token);
   const session = await ctx.db.query("sessions").withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash)).unique();
   if (!session) return null;
+  if (isMutation(ctx) && session.expiresAt <= Date.now()) return null;
   const user = await ctx.db.get("users", session.userId);
   return user && !user.disabled ? user : null;
 }

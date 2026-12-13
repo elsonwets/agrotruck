@@ -4,7 +4,7 @@ import { CirclePlus } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { buttonClass } from "~/components/ui/button";
+import { Button, buttonClass } from "~/components/ui/button";
 import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
 import { Badge, Card, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
@@ -37,6 +37,7 @@ function ProfileForm({ me }: { me: Me }) {
   const lang = useLang();
   const token = useToken();
   const update = useMutation(api.users.updateProfile);
+  const logoutAll = useMutation(api.auth.logoutAll);
   const has = (profile: (typeof PROFILES)[number]) => me.profiles.includes(profile);
   const [ownerZones, setOwnerZones] = useState<Zone[]>(me.ownerZones);
   const [form, setForm] = useState({
@@ -48,7 +49,7 @@ function ProfileForm({ me }: { me: Me }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
-  const { session, space } = useSession();
+  const { session, space, signOut } = useSession();
   // Modifications non enregistrées : quitter la page (Retour, en-tête) demande confirmation.
   const snapshot = JSON.stringify({ form, categories, workZones, ownerZones });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
@@ -129,6 +130,7 @@ function ProfileForm({ me }: { me: Me }) {
       <h2 className="text-lg font-semibold">{t.auth.changePinTitle}</h2>
       <p className="mt-1 mb-4 text-sm text-muted">{t.auth.changePinIntro}</p>
       <ChangePinForm token={token} />
+      <Button type="button" variant="ghost" className="mt-4" onClick={() => void logoutAll({ token }).catch(() => null).then(() => signOut(lang))}>{t.auth.logoutAll}</Button>
     </Card>
   </div>;
 }

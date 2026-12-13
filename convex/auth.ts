@@ -8,7 +8,7 @@ import { looksLikePhone } from "../src/shared/contacts";
 import { ensureProfiles } from "./lib/profiles";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
 import { DUMMY_HASH, hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
-import { getSessionUser, profilesOf, SESSION_DAYS } from "./lib/session";
+import { ADMIN_SESSION_HOURS, getSessionUser, profilesOf, requireUser, revokeSessions, SESSION_DAYS } from "./lib/session";
 import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
 // Connexion par téléphone + PIN. Les échecs sont renvoyés comme résultats (pas comme erreurs) :
@@ -22,9 +22,10 @@ type AuthResult =
 const DAY = 24 * 60 * 60 * 1000;
 const validPhone = (phone: string) => /^\+?[\d\s-]{7,20}$/.test(phone.trim());
 
-async function openSession(ctx: MutationCtx, userId: Id<"users">, now: number): Promise<string> {
+async function openSession(ctx: MutationCtx, userId: Id<"users">, now: number, admin = false): Promise<string> {
   const token = newSessionToken();
-  await ctx.db.insert("sessions", { userId, tokenHash: await sha256(token), expiresAt: now + SESSION_DAYS * DAY });
+  const lifetime = admin ? ADMIN_SESSION_HOURS * 60 * 60 * 1000 : SESSION_DAYS * DAY;
+  await ctx.db.insert("sessions", { userId, tokenHash: await sha256(token), expiresAt: now + lifetime });
   return token;
 }
 
@@ -97,7 +98,7 @@ export const login = mutation({
     if (user.disabled) return { ok: false, error: "disabled" };
     await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
     const profiles = profilesOf((await ctx.db.get("users", user._id))!);
-    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName, pinUpgrade: needsPinUpgrade(args.pin) };
+    return { ok: true, token: await openSession(ctx, user._id, now, user.role === "admin"), role: user.role, profiles, displayName: user.displayName, pinUpgrade: needsPinUpgrade(args.pin) };
   },
 });
 
@@ -107,6 +108,16 @@ export const logout = mutation({
     const tokenHash = await sha256(token);
     const session = await ctx.db.query("sessions").withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash)).unique();
     if (session) await ctx.db.delete("sessions", session._id);
+    return null;
+  },
+});
+
+// « Déconnecter tous mes appareils » (téléphone perdu, PIN partagé) : toutes les sessions du compte sont supprimées.
+export const logoutAll = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const user = await requireUser(ctx, token);
+    await revokeSessions(ctx, user._id);
     return null;
   },
 });

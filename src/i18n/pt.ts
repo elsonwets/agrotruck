@@ -419,6 +419,7 @@ export const pt: Dict = {
     savePin: "Guardar o PIN",
     pinChanged: "Novo PIN guardado.",
     later: "Mais tarde",
+    logoutAll: "Desligar todos os meus aparelhos",
   },
 
   space: {

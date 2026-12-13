@@ -420,6 +420,7 @@ export const fr = {
     savePin: "Enregistrer le PIN",
     pinChanged: "Nouveau PIN enregistré.",
     later: "Plus tard",
+    logoutAll: "Déconnecter tous mes appareils",
   },
 
   space: {

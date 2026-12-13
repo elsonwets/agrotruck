@@ -6,7 +6,7 @@ import { ensureProfiles } from "./lib/profiles";
 import { hashPassword, sha256, verifyPassword } from "./lib/security";
 import { isLocked, LOGIN_LIMIT, recordAttempt } from "./lib/attempts";
 import { cleanCompany, cleanName } from "./lib/names";
-import { hasProfile, profilesOf, publicUser, requireUser } from "./lib/session";
+import { hasProfile, profilesOf, publicUser, requireUser, revokeSessions } from "./lib/session";
 import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
 
 const text = (value: string | undefined, max: number) => (value === undefined ? undefined : value.trim().slice(0, max));
@@ -103,9 +103,7 @@ export const changePin = mutation({
     const pinError = newPinError(newPin);
     if (pinError) return { ok: false, error: pinError };
     await ctx.db.patch("users", user._id, { passwordHash: await hashPassword(newPin), updatedAt: now });
-    const current = await sha256(token);
-    const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", user._id)).take(100);
-    for (const session of sessions) if (session.tokenHash !== current) await ctx.db.delete("sessions", session._id);
+    await revokeSessions(ctx, user._id, await sha256(token));
     return { ok: true };
   },
 });
@@ -132,8 +130,7 @@ export const setDisabled = mutation({
     await ctx.db.patch("users", userId, { disabled, updatedAt: Date.now() });
     if (disabled) {
       // Déconnexion immédiate sur tous les appareils.
-      const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", userId)).take(100);
-      for (const session of sessions) await ctx.db.delete("sessions", session._id);
+      await revokeSessions(ctx, userId);
     }
     return null;
   },
@@ -147,6 +144,8 @@ export const resetPin = mutation({
     if (pinError) throw new ConvexError({ code: pinError });
     if (!(await ctx.db.get("users", userId))) throw new ConvexError({ code: "not_found" });
     await ctx.db.patch("users", userId, { passwordHash: await hashPassword(pin), updatedAt: Date.now() });
+    // PIN réinitialisé (compte repris, téléphone perdu) : toutes les sessions ouvertes sont fermées (audit H3).
+    await revokeSessions(ctx, userId);
     return null;
   },
 });
@@ -163,8 +162,7 @@ export const adminSetPhone = mutation({
     if (phoneKey === user.phoneKey) return null;
     if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", phoneKey)).unique()) throw new ConvexError({ code: "phone_taken" });
     await ctx.db.patch("users", userId, { phone: phone.trim(), phoneKey, updatedAt: Date.now() });
-    const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", userId)).take(100);
-    for (const session of sessions) await ctx.db.delete("sessions", session._id);
+    await revokeSessions(ctx, userId);
     return null;
   },
 });

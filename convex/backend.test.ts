@@ -135,6 +135,42 @@ describe("audit H2 : PIN et blocage", () => {
   });
 });
 
+describe("audit H3 : sessions", () => {
+  it("closes every session when the admin resets the PIN, and on « log out everywhere »", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Admin" });
+    const admin = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+    if (!admin.ok) throw new Error(admin.error);
+    const first = await signup(t, "producer", "+245955000360");
+    const userId = (await t.query(api.auth.session, { token: first }))!.userId;
+    await t.mutation(api.users.resetPin, { token: admin.token, userId, pin: "730291" });
+    expect(await t.query(api.auth.session, { token: first })).toBeNull();
+
+    const a = await t.mutation(api.auth.login, { phone: "+245955000360", pin: "730291" });
+    const b = await t.mutation(api.auth.login, { phone: "+245955000360", pin: "730291" });
+    if (!a.ok || !b.ok) throw new Error("login");
+    await t.mutation(api.auth.logoutAll, { token: a.token });
+    expect(await t.query(api.auth.session, { token: a.token })).toBeNull();
+    expect(await t.query(api.auth.session, { token: b.token })).toBeNull();
+  });
+
+  it("gives the admin a 12-hour session and refuses an expired session in mutations", async () => {
+    const t = convexTest(schema, modules);
+    await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Admin" });
+    const admin = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+    if (!admin.ok) throw new Error(admin.error);
+    const hours = await t.run(async (ctx) => Math.round(((await ctx.db.query("sessions").first())!.expiresAt - Date.now()) / 3_600_000));
+    expect(hours).toBe(12);
+    const token = await signup(t, "producer", "+245955000370");
+    await t.run(async (ctx) => {
+      for (const session of await ctx.db.query("sessions").collect()) await ctx.db.patch("sessions", session._id, { expiresAt: Date.now() - 1 });
+    });
+    await expect(t.mutation(api.users.updateProfile, { token, displayName: "Awa" })).rejects.toThrow(/unauthenticated/);
+    await t.mutation(internal.auth.purgeExpired, {});
+    expect(await t.query(api.auth.session, { token })).toBeNull();
+  });
+});
+
 describe("admin", () => {
   it("bootstraps a single admin who can block an account, which logs it out", async () => {
     const t = convexTest(schema, modules);
