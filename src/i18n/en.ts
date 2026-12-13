@@ -395,6 +395,7 @@ export const en: Dict = {
     phonePlaceholder: "+245 95 000 00 00",
     pin: "PIN (6 digits)",
     pinConfirm: "Confirm the PIN",
+    loginPin: "Your PIN", // connexion : les anciens PIN (4 ou 5 chiffres) sont encore acceptés
     pinMismatch: "The two PINs do not match.",
     submitLogin: "Log in",
     loggingIn: "Logging in…",

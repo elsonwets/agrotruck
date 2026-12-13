@@ -70,7 +70,7 @@ function LoginPage() {
         <Field id="login-phone" label={t.auth.phone}>
           <Input id="login-phone" type="tel" inputMode="tel" autoComplete="username" placeholder={t.auth.phonePlaceholder} value={phone} onChange={(event) => setPhone(event.target.value)} required />
         </Field>
-        <Field id="login-pin" label={t.auth.pin}>
+        <Field id="login-pin" label={t.auth.loginPin}>
           <PinInput id="login-pin" autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} required />
         </Field>
         <BotCheck lang={lang} onToken={setBotToken} />

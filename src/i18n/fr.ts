@@ -396,6 +396,7 @@ export const fr = {
     phonePlaceholder: "+245 95 000 00 00",
     pin: "PIN (6 chiffres)",
     pinConfirm: "Confirmer le PIN",
+    loginPin: "Votre PIN", // connexion : les anciens PIN (4 ou 5 chiffres) sont encore acceptés
     pinMismatch: "Les deux PIN ne sont pas identiques.",
     submitLogin: "Se connecter",
     loggingIn: "Connexion…",
