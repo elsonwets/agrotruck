@@ -12,8 +12,13 @@ import { zoneLabels } from "~/shared/zones";
 
 export type MissionView = NonNullable<FunctionReturnType<typeof api.missions.get>>;
 
-export function missionRoute(mission: Pick<MissionView, "pickupLocation" | "pickupZone" | "dropoffLocation" | "dropoffZone">) {
-  return `${mission.pickupLocation} (${zoneLabels[mission.pickupZone]}) → ${mission.dropoffLocation} (${zoneLabels[mission.dropoffZone]})`;
+// Trajet en deux niveaux : régions en gros (« Bafatá → Bissau (SAB) »), lieux précis en petit dessous.
+export function missionRoute(mission: Pick<MissionView, "pickupZone" | "dropoffZone">) {
+  return `${zoneLabels[mission.pickupZone]} → ${zoneLabels[mission.dropoffZone]}`;
+}
+
+export function missionPlaces(mission: Pick<MissionView, "pickupLocation" | "dropoffLocation">) {
+  return `${mission.pickupLocation} → ${mission.dropoffLocation}`;
 }
 
 export function missionQuantity(mission: Pick<MissionView, "quantitySacks" | "quantityKg">, t: Dict) {
@@ -50,10 +55,13 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
   const t = useT();
   const summary = <>
     <div className="flex items-start justify-between gap-3">
-      <p className="font-semibold leading-snug">{missionRoute(mission)}</p>
+      <div className="min-w-0">
+        <p className="text-lg font-semibold leading-snug">{missionRoute(mission)}</p>
+        <p className="mt-0.5 break-words text-sm text-muted">{missionPlaces(mission)}</p>
+      </div>
       <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{pending && <PendingBadge />}<StatusBadge status={mission.status} perspective={perspective} /></div>
     </div>
-    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
       {mission.vehicleCategory !== "any" && <VehicleIcon category={mission.vehicleCategory} className="size-4 text-brand-700" />}
       <span>{t.products[mission.productType]}{missionQuantity(mission, t) && ` · ${missionQuantity(mission, t)}`}</span>
       <span>· {t.common.day(mission.neededFrom)}</span>
@@ -65,7 +73,7 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
         ? <Badge tone={mission.myOffer.status === "pending" ? "harvest" : "neutral"}>{t.offers.yourOffer} : {t.common.price(mission.myOffer.price)}</Badge> : null}
     </p>}
   </>;
-  return <Card className={pending ? "border-dashed p-5" : "p-5 hover:border-brand-200"}>
+  return <Card className={pending ? "border-dashed p-4 sm:p-5" : "p-4 hover:border-brand-200 sm:p-5"}>
     {link ? <Link to={link.to} params={link.params} className="block">{summary}</Link> : summary}
     {children && <div className="mt-4 flex flex-wrap gap-2">{children}</div>}
   </Card>;
@@ -97,10 +105,11 @@ export function ContactCard({ title, contact, empty, missionId }: { title: strin
     <h2 className="font-semibold text-muted">{title}</h2>
     {contact ? <>
       <p className="mt-1 text-lg font-semibold">{contact.name}</p>
-      {contact.phone ? <>
-        <p className="text-sm text-muted">{contact.phone}</p>
-        {missionId && <div className="mt-4"><p className="mb-2 text-sm font-semibold">{t.messages.missionThread}</p><ThreadView target={{ missionId }} /></div>}
-      </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
+      {contact.phone && <p className="text-sm text-muted">{contact.phone}</p>}
+      {/* Fil de la mission : client et transporteur retenu s'écrivent ici (numéros masqués, seul l'admin les voit). */}
+      {missionId
+        ? <div className="mt-4 border-t border-line pt-4"><p className="mb-2 text-sm font-semibold">{t.messages.missionThread}</p><ThreadView target={{ missionId }} /></div>
+        : !contact.phone && <p className="mt-2 text-sm text-muted">{empty}</p>}
     </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
   </Card>;
 }

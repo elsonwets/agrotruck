@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { LiveTruck } from "~/components/fleet/live-truck";
-import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionRoute, type MissionView } from "~/components/missions/parts";
+import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionPlaces, missionRoute, type MissionView } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
 import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
@@ -71,7 +71,7 @@ function ProducerMission() {
 
   return <div className="mx-auto max-w-3xl">
     {back}
-    <div className="mt-6"><PageTitle title={missionRoute(mission)} actions={<div className="flex gap-1.5">{local && <PendingBadge />}<StatusBadge status={mission.status} /></div>} /></div>
+    <div className="mt-6"><PageTitle title={missionRoute(mission)} intro={missionPlaces(mission)} actions={<div className="flex gap-1.5">{local && <PendingBadge />}<StatusBadge status={mission.status} /></div>} /></div>
     {local && <p className="mt-3 text-sm text-muted">{t.producer.queuedNote}</p>}
 
     <div className="mt-6 grid gap-4">

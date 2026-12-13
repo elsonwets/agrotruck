@@ -431,6 +431,8 @@ export const fr = {
   },
 
   producer: {
+    offersToCompare: (count: number) => `${plural(count, "offre de transporteur attend", "offres de transporteurs attendent")} votre choix`,
+    vehicleHint: "Touchez le type de véhicule dont vous avez besoin, ou « Peu importe ».",
     title: "Mes transports",
     newRequest: "Nouvelle demande de transport",
     empty: "Aucune demande en cours.",
@@ -473,6 +475,7 @@ export const fr = {
     completeProfile: "Complétez votre profil : régions de chargement et véhicules.",
     completeProfileCta: "Compléter mon profil",
     noAvailable: "Aucune mission disponible pour le moment.",
+    noAvailableHint: "Les nouvelles demandes de vos régions apparaissent ici. Ajoutez des régions ou des types de véhicules dans votre profil pour en voir plus.",
     myMissions: "Mes missions",
     noMissions: "Aucune mission en cours. Consultez les missions disponibles.",
     noFinished: "Aucune mission terminée.",
@@ -480,8 +483,8 @@ export const fr = {
     accepting: "Acceptation…",
     acceptMission: "Accepter cette mission",
     details: "Détails",
-    producer: "Producteur",
-    producerHidden: "Le contact du producteur s'affiche après acceptation.",
+    producer: "Client",
+    producerHidden: "Le nom du client apparaît quand votre offre est retenue. Vous échangez ensuite par la messagerie du site.",
     time: "Heure (facultatif)",
     loaded: "J'ai chargé",
     delivered: "J'ai livré",

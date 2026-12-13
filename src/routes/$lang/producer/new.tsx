@@ -89,7 +89,7 @@ function NewRequest() {
     <PageTitle title={t.producer.formTitle} />
     <form onSubmit={submit} className="mt-6 grid gap-6">
       <Card className="p-5 sm:p-6">
-        <CategoryPicker value={category === "any" ? undefined : category} onChange={(value) => setCategory(value ?? "any")} />
+        <CategoryPicker value={category === "any" ? undefined : category} onChange={(value) => setCategory(value ?? "any")} hint={t.producer.vehicleHint} />
         <button type="button" onClick={() => setCategory("any")} aria-pressed={category === "any"}
           className={cn("mt-3 min-h-10 rounded-full border px-4 text-sm font-medium", category === "any" ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white")}>
           {t.categories.any}

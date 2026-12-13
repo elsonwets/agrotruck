@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { MapPin } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
@@ -43,7 +43,7 @@ function AvailableMissions() {
         </MissionCard>;
       })}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
-      {missions?.length === 0 && !incomplete && <EmptyState title={t.transporter.noAvailable} />}
+      {missions?.length === 0 && !incomplete && <EmptyState icon={Search} title={t.transporter.noAvailable} text={t.transporter.noAvailableHint} />}
     </div>
   </>;
 }

@@ -430,6 +430,8 @@ export const pt: Dict = {
   },
 
   producer: {
+    offersToCompare: (count: number) => `${plural(count, "oferta de transportador espera", "ofertas de transportadores esperam")} pela sua escolha`,
+    vehicleHint: "Toque no tipo de viatura de que precisa, ou «Qualquer viatura».",
     title: "Os meus transportes",
     newRequest: "Novo pedido de transporte",
     empty: "Nenhum pedido em curso.",
@@ -472,6 +474,7 @@ export const pt: Dict = {
     completeProfile: "Complete o seu perfil: regiões de carga e viaturas.",
     completeProfileCta: "Completar o meu perfil",
     noAvailable: "Nenhuma missão disponível de momento.",
+    noAvailableHint: "Os novos pedidos das suas regiões aparecem aqui. Acrescente regiões ou tipos de viatura no seu perfil para ver mais.",
     myMissions: "As minhas missões",
     noMissions: "Nenhuma missão em curso. Consulte as missões disponíveis.",
     noFinished: "Nenhuma missão terminada.",
@@ -479,8 +482,8 @@ export const pt: Dict = {
     accepting: "A aceitar…",
     acceptMission: "Aceitar esta missão",
     details: "Detalhes",
-    producer: "Produtor",
-    producerHidden: "O contacto do produtor aparece depois de aceitar.",
+    producer: "Cliente",
+    producerHidden: "O nome do cliente aparece quando a sua oferta é escolhida. Depois falam pelas mensagens do site.",
     time: "Hora (opcional)",
     loaded: "Carreguei",
     delivered: "Entreguei",
