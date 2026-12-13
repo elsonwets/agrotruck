@@ -59,7 +59,6 @@ function LiveCard({ truck }: { truck: PublicTruck }) {
     <div className="flex items-start justify-between gap-3 p-5 pb-0">
       <div className="min-w-0">
         <h2 className="truncate font-semibold text-ink"><Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className="hover:text-brand-700">{truck.name}</Link></h2>
-        {truck.plate && <p className="text-sm text-muted">{truck.plate}</p>}
       </div>
       <FleetStatusBadge status={truck.status} />
     </div>

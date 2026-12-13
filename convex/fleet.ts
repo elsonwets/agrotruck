@@ -45,6 +45,9 @@ export const overview = query({
 });
 
 // Liste publique : statut, prénom du conducteur et progression arrondie. Jamais de coordonnées ni de téléphone.
+// Audit M6 : ni plaque d'immatriculation, ni trajet ou progression d'un camion chargé (cargaison en route : la
+// plaque et l'itinéraire faciliteraient un vol ciblé). Le trajet reste visible pour un camion en route vers le
+// chargement.
 export const publicList = query({
   args: {},
   handler: async (ctx) => {
@@ -56,16 +59,14 @@ export const publicList = query({
       const owner = await visibleOwner(ctx, truck);
       if (!owner) continue;
       const mission = await currentMission(ctx, truck._id);
-      const position = mission?.status === "loaded" ? await latestPosition(ctx, truck._id) : null;
+      const inTransit = mission?.status === "loaded";
       const driver = truck.driverId ? await ctx.db.get("drivers", truck.driverId) : null;
       cards.push({
         ...(await card(ctx, truck, owner)),
-        plate: truck.plate ?? null,
         status: displayStatus(truck.availability, mission?.status ?? null),
         driverName: driver && !driver.disabled ? firstName(driver.name) : null,
-        route: mission ? { pickupZone: mission.pickupZone, dropoffZone: mission.dropoffZone } : null,
-        // Arrondie à 5 % : on ne peut pas en déduire une position précise.
-        progress: mission ? Math.round(progress(mission.pickupZone, mission.dropoffZone, mission.status, position) * 20) / 20 : null,
+        route: mission && !inTransit ? { pickupZone: mission.pickupZone, dropoffZone: mission.dropoffZone } : null,
+        progress: mission && !inTransit ? progress(mission.pickupZone, mission.dropoffZone, mission.status, null) : null,
       });
     }
     return cards;
