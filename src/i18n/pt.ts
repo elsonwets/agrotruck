@@ -133,7 +133,7 @@ export const pt: Dict = {
     invalid_credentials: "Número ou PIN incorretos.",
     locked: "Demasiadas tentativas. Tente mais tarde (até 4 horas) ou contacte o administrador.",
     disabled: "Esta conta está bloqueada. Contacte o administrador.",
-    rate_limited: "Demasiadas inscrições neste momento. Tente dentro de alguns minutos.",
+    rate_limited: "Demasiados pedidos neste momento. Tente dentro de alguns minutos.",
     unauthenticated: "A sua sessão expirou. Entre novamente.",
     forbidden: "Ação não autorizada.",
     not_found: "Não encontrado.",
@@ -176,6 +176,8 @@ export const pt: Dict = {
     invalid_vehicle_type: "Tipo de viatura inválido.",
     phone_change_admin: "Para mudar de número, contacte a AgroTrucks.",
     name_has_phone: "O nome não pode conter um número de telefone.",
+    invalid_file: "Este ficheiro não é uma foto (JPEG, PNG ou WebP, 5 MB no máximo).",
+    invalid_photo: "Esta foto não pode ser usada: adicione-a de novo.",
     invalid_transition: "Esta mudança de estado não é possível.",
   },
 

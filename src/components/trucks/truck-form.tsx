@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Tractor, Truck as TruckIcon } from "lucide-react";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { Camera, CircleCheck, ShieldCheck, X } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
@@ -49,6 +49,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
   const create = useMutation(api.trucks.create);
   const update = useMutation(api.trucks.update);
   const uploadUrl = useMutation(api.trucks.generateUploadUrl);
+  const registerUpload = useAction(api.uploads.register);
   const [mode, setMode] = useState<ListingMode>(truck?.listingMode ?? modes[0] ?? "transport");
   const [form, setForm] = useState({
     name: truck?.name ?? "", brand: truck?.brand ?? "", model: truck?.model ?? "", plate: truck?.plate ?? "",
@@ -94,6 +95,8 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
       for (const file of [...files].slice(0, MAX_PHOTOS - photos.length)) {
         const response = await fetch(await uploadUrl({ token }), { method: "POST", headers: { "Content-Type": file.type }, body: file });
         const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
+        // Vérification côté serveur (vraie image, 5 Mo max) et inscription au nom du compte (audit H4).
+        await registerUpload({ token, storageId });
         setPhotos((current) => [...current, { id: storageId, url: URL.createObjectURL(file) }]);
       }
     } catch (reason) {
@@ -165,7 +168,7 @@ export function TruckForm({ truck, onSaved, onBack, onDelete, deleteLabel, modes
       ))}
       {photos.length < MAX_PHOTOS && <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border border-dashed border-brand-200 bg-white text-center text-xs font-semibold text-brand-700 hover:bg-brand-50">
         <span className="grid place-items-center gap-1 p-2"><Camera className="size-6" aria-hidden="true" />{uploading ? t.transporter.uploading : t.transporter.addPhotos}</span>
-        <input type="file" accept="image/*" multiple className="sr-only" disabled={uploading} onChange={(event) => void addPhotos(event.target.files)} />
+        <input type="file" accept="image/jpeg,image/png,image/webp" multiple className="sr-only" disabled={uploading} onChange={(event) => void addPhotos(event.target.files)} />
       </label>}
     </div>
   </Card>;

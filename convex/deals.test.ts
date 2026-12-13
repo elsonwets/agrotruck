@@ -26,8 +26,12 @@ async function admin(t: T) {
   return result.token;
 }
 
-const photos = (t: T, count: number) =>
-  t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([`photo ${index}`], { type: "image/jpeg" })))));
+// Vraies images (signature JPEG) inscrites par uploads.register, comme dans l'application (audit H4).
+const photos = async (t: T, count: number, token: string) => {
+  const ids = await t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, index])], { type: "image/jpeg" })))));
+  for (const storageId of ids) await t.action(api.uploads.register, { token, storageId });
+  return ids;
+};
 
 const rentalInput = (photoIds: Id<"_storage">[]) => ({
   name: "Tracteur Massey Ferguson 290", category: "tracteur" as const, vehicleClass: "machine" as const, listingMode: "rental" as const, capacityTons: 5, zone: "biombo" as const,
@@ -37,7 +41,7 @@ const rentalInput = (photoIds: Id<"_storage">[]) => ({
 
 async function setup(t: T) {
   const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
-  const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 4)) });
+  const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 4, owner)) });
   const slug = (await t.query(api.trucks.mine, { token: owner, scope: "marketplace" }))[0].slug;
   return { owner, truckId, slug };
 }
@@ -63,7 +67,7 @@ describe("location / vente : annonce", () => {
   it("requires photos, condition, regions and a price for rental and sale", async () => {
     const t = convexTest(schema, modules);
     const owner = await signup(t, "owner", OWNER_PHONE);
-    const ids = await photos(t, 3);
+    const ids = await photos(t, 3, owner);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids.slice(0, 2)) })).rejects.toThrow(/incomplete_photos/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), condition: undefined })).rejects.toThrow(/incomplete_condition/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), serviceZones: [] })).rejects.toThrow(/incomplete_regions/);
@@ -206,7 +210,7 @@ describe("location / vente : demandes", () => {
 describe("location / vente : proposition de prix", () => {
   async function negotiableSetup(t: T, negotiable: boolean) {
     const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
-    const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3)), negotiable });
+    const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3, owner)), negotiable });
     return { owner, truckId };
   }
 

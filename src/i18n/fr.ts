@@ -133,7 +133,7 @@ export const fr = {
     invalid_credentials: "Numéro ou PIN incorrect.",
     locked: "Trop d'essais. Réessayez plus tard (jusqu'à 4 heures) ou contactez l'administrateur.",
     disabled: "Ce compte est bloqué. Contactez l'administrateur.",
-    rate_limited: "Trop d'inscriptions en ce moment. Réessayez dans quelques minutes.",
+    rate_limited: "Trop de demandes en ce moment. Réessayez dans quelques minutes.",
     unauthenticated: "Votre session a expiré. Reconnectez-vous.",
     forbidden: "Action non autorisée.",
     not_found: "Introuvable.",
@@ -176,6 +176,8 @@ export const fr = {
     invalid_vehicle_type: "Type de véhicule invalide.",
     phone_change_admin: "Pour changer de numéro, contactez AgroTrucks.",
     name_has_phone: "Le nom ne doit pas contenir de numéro de téléphone.",
+    invalid_file: "Ce fichier n'est pas une photo (JPEG, PNG ou WebP, 5 Mo au plus).",
+    invalid_photo: "Cette photo ne peut pas être utilisée : ajoutez-la de nouveau.",
     invalid_transition: "Ce changement de statut n'est pas possible.",
   } as Record<string, string>,
 

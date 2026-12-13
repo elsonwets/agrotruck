@@ -3,6 +3,8 @@ import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel";
 import { hasProfile, requireUser } from "./lib/session";
 import { safeName } from "./lib/names";
+import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
+import { attachPhotos, claimPhotos, deletePhoto } from "./uploads";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
 import { vAvailability, vCondition, vListingMode, vVehicleClass, vVehicleType, vZone } from "./lib/validators";
 import { isVehicleCategory, listingClass } from "../src/shared/domain";
@@ -238,10 +240,16 @@ export const mine = query({
   },
 });
 
+// Envois limités par compte (audit H4) : 40 photos par heure. La photo doit ensuite passer par uploads.register.
+export const UPLOAD_LIMIT: AttemptLimit = { max: 40, windowMinutes: 60, lockMinutes: 60 };
+
 export const generateUploadUrl = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token, ["transporter", "owner"]);
+    const user = await requireUser(ctx, token, ["transporter", "owner"]);
+    const now = Date.now();
+    if (await isLocked(ctx, `upload:${user._id}`, now)) throw new ConvexError({ code: "rate_limited" });
+    await recordAttempt(ctx, `upload:${user._id}`, UPLOAD_LIMIT, now);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -262,7 +270,9 @@ export const create = mutation({
   handler: async (ctx, { token, ...input }) => {
     const user = await requireUser(ctx, token, [profileForMode(input.listingMode)]);
     const fields = clean(input);
+    await claimPhotos(ctx, user._id, fields.photoIds, null); // ses propres photos vérifiées seulement (audit H4)
     const id = await ctx.db.insert("trucks", { ...fields, ownerId: user._id, slug: slugify(fields.name), hidden: false, updatedAt: Date.now() });
+    await attachPhotos(ctx, id, fields.photoIds);
     // Véhicule de transport : son type s'ajoute aux types du transporteur, qui verra les missions correspondantes.
     const categories = new Set(user.vehicleCategories ?? []);
     if (fields.listingMode === "transport" && isVehicleCategory(fields.category) && !categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
@@ -275,8 +285,10 @@ export const update = mutation({
   handler: async (ctx, { token, truckId, ...input }) => {
     const truck = await ownedTruck(ctx, token, truckId, input.listingMode);
     const fields = clean(input);
-    for (const photoId of truck.photoIds) if (!fields.photoIds.includes(photoId)) await ctx.storage.delete(photoId);
+    await claimPhotos(ctx, truck.ownerId, fields.photoIds, truck); // jamais la photo d'un autre compte (audit H4)
+    for (const photoId of truck.photoIds) if (!fields.photoIds.includes(photoId)) await deletePhoto(ctx, photoId);
     await ctx.db.patch("trucks", truckId, { ...fields, updatedAt: Date.now() });
+    await attachPhotos(ctx, truckId, fields.photoIds);
     return null;
   },
 });
@@ -294,7 +306,7 @@ export const remove = mutation({
   args: { token: v.string(), truckId: v.id("trucks") },
   handler: async (ctx, { token, truckId }) => {
     const truck = await ownedTruck(ctx, token, truckId);
-    for (const photoId of truck.photoIds) await ctx.storage.delete(photoId);
+    for (const photoId of truck.photoIds) await deletePhoto(ctx, photoId);
     const reviews = await ctx.db.query("reviews").withIndex("by_truckId", (q) => q.eq("truckId", truckId)).take(1000);
     for (const review of reviews) await ctx.db.delete("reviews", review._id);
     // Suivi GPS : la position disparaît, le conducteur est détaché et les liens vers ce camion sont coupés.
