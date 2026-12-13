@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as crons from "../crons.js";
 import type * as deals from "../deals.js";
+import type * as devSeed from "../devSeed.js";
 import type * as drivers from "../drivers.js";
 import type * as fleet from "../fleet.js";
 import type * as lib_attempts from "../lib/attempts.js";
@@ -25,6 +26,7 @@ import type * as messages from "../messages.js";
 import type * as migrations from "../migrations.js";
 import type * as missions from "../missions.js";
 import type * as offers from "../offers.js";
+import type * as statements from "../statements.js";
 import type * as tracking from "../tracking.js";
 import type * as trucks from "../trucks.js";
 import type * as users from "../users.js";
@@ -39,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   crons: typeof crons;
   deals: typeof deals;
+  devSeed: typeof devSeed;
   drivers: typeof drivers;
   fleet: typeof fleet;
   "lib/attempts": typeof lib_attempts;
@@ -53,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   migrations: typeof migrations;
   missions: typeof missions;
   offers: typeof offers;
+  statements: typeof statements;
   tracking: typeof tracking;
   trucks: typeof trucks;
   users: typeof users;

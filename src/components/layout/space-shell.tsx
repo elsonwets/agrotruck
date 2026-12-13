@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import {
-  Bell, CirclePlus, ClipboardList, Inbox, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
+  Bell, ChartColumn, CirclePlus, ClipboardList, Inbox, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
 } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { cn } from "~/lib/cn";
@@ -29,6 +29,8 @@ function useItems(space: Space): Item[] {
   const ownerRequests = useQuery(api.deals.ownerSummary, space === "owner" && token ? { token } : "skip");
   const profile = { to: "/$lang/profile", label: t.nav.profile, icon: UserRound };
   const messages = { to: "/$lang/messages", label: t.messages.title, icon: MessageSquare, badge: unread?.[space] ?? 0 };
+  // « Mon bilan » : commun aux profils (un seul bilan pour le compte, tous profils confondus).
+  const statement = { to: "/$lang/statement", label: t.statement.navLabel, icon: ChartColumn };
   if (!session) return [];
   const items: Record<Space, Item[]> = {
     producer: [
@@ -36,6 +38,7 @@ function useItems(space: Space): Item[] {
       { to: "/$lang/producer/new", label: t.space.producerTabs.new, icon: CirclePlus },
       { to: "/$lang/producer/requests", label: t.space.producerTabs.requests, icon: Handshake },
       messages,
+      statement,
       profile,
     ],
     transporter: [
@@ -47,6 +50,7 @@ function useItems(space: Space): Item[] {
         { to: "/$lang/transporter/fleet", label: t.space.transporterTabs.fleet, icon: MapIcon },
         { to: "/$lang/transporter/drivers", label: t.space.transporterTabs.drivers, icon: Users },
       ] : []),
+      statement,
       profile,
     ],
     owner: [
@@ -55,6 +59,7 @@ function useItems(space: Space): Item[] {
       { to: "/$lang/owner/requests", label: t.space.ownerTabs.requests, icon: Inbox, badge: ownerRequests?.filter(ownerToHandle).length ?? 0, badgeLabel: (count: number) => `${count} — ${t.owner.statsToHandle}` },
       messages,
       { to: "/$lang/owner/listings/new", label: t.space.ownerTabs.add, icon: CirclePlus },
+      statement,
       profile,
     ],
     admin: [
@@ -64,6 +69,7 @@ function useItems(space: Space): Item[] {
       messages,
       { to: "/$lang/admin/users", label: t.space.adminTabs.users, icon: Users },
       { to: "/$lang/admin/trucks", label: t.space.adminTabs.trucks, icon: Tags },
+      { to: "/$lang/admin/statements", label: t.space.adminTabs.statements, icon: ChartColumn },
       profile,
     ],
   };
@@ -136,7 +142,7 @@ export function SpaceShell({ space, children }: { space: Space; children: React.
     <LogOut className="size-5 shrink-0" aria-hidden="true" />{t.nav.logout}
   </button>;
 
-  return <div className="min-h-dvh bg-canvas lg:pl-64">
+  return <div className="min-h-dvh bg-canvas lg:pl-64 print:bg-white print:pl-0">
     <aside data-print-hidden className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-line bg-white lg:flex">
       <div className="brand-stripe" />
       <div className="flex h-16 items-center px-5"><Brand /></div>

@@ -23,6 +23,7 @@ import { Route as LangOfflineRouteImport } from './routes/$lang/offline'
 import { Route as LangPricingRouteImport } from './routes/$lang/pricing'
 import { Route as LangProfileRouteImport } from './routes/$lang/profile'
 import { Route as LangSignupRouteImport } from './routes/$lang/signup'
+import { Route as LangStatementRouteImport } from './routes/$lang/statement'
 import { Route as LangAdminIndexRouteImport } from './routes/$lang/admin/index'
 import { Route as LangAdminMissionsRouteImport } from './routes/$lang/admin/missions'
 import { Route as LangAdminTrucksRouteImport } from './routes/$lang/admin/trucks'
@@ -47,6 +48,8 @@ import { Route as LangTransporterDriversRouteImport } from './routes/$lang/trans
 import { Route as LangTransporterFleetRouteImport } from './routes/$lang/transporter/fleet'
 import { Route as LangTrucksSlugRouteImport } from './routes/$lang/trucks.$slug'
 import { Route as LangAdminDealsIndexRouteImport } from './routes/$lang/admin/deals.index'
+import { Route as LangAdminStatementsIndexRouteImport } from './routes/$lang/admin/statements.index'
+import { Route as LangAdminStatementsUserIdRouteImport } from './routes/$lang/admin/statements.$userId'
 import { Route as LangOwnerListingsIndexRouteImport } from './routes/$lang/owner/listings.index'
 import { Route as LangOwnerListingsTruckIdRouteImport } from './routes/$lang/owner/listings.$truckId'
 import { Route as LangOwnerListingsNewRouteImport } from './routes/$lang/owner/listings.new'
@@ -127,6 +130,11 @@ const LangProfileRoute = LangProfileRouteImport.update({
 const LangSignupRoute = LangSignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => LangRoute,
+} as any)
+const LangStatementRoute = LangStatementRouteImport.update({
+  id: '/statement',
+  path: '/statement',
   getParentRoute: () => LangRoute,
 } as any)
 const LangAdminIndexRoute = LangAdminIndexRouteImport.update({
@@ -249,6 +257,18 @@ const LangAdminDealsIndexRoute = LangAdminDealsIndexRouteImport.update({
   path: '/admin/deals/',
   getParentRoute: () => LangRoute,
 } as any)
+const LangAdminStatementsIndexRoute =
+  LangAdminStatementsIndexRouteImport.update({
+    id: '/admin/statements/',
+    path: '/admin/statements/',
+    getParentRoute: () => LangRoute,
+  } as any)
+const LangAdminStatementsUserIdRoute =
+  LangAdminStatementsUserIdRouteImport.update({
+    id: '/admin/statements/$userId',
+    path: '/admin/statements/$userId',
+    getParentRoute: () => LangRoute,
+  } as any)
 const LangOwnerListingsIndexRoute = LangOwnerListingsIndexRouteImport.update({
   id: '/owner/listings/',
   path: '/owner/listings/',
@@ -328,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/$lang/pricing': typeof LangPricingRoute
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
+  '/$lang/statement': typeof LangStatementRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -352,6 +373,7 @@ export interface FileRoutesByFullPath {
   '/$lang/rental/': typeof LangRentalIndexRoute
   '/$lang/sale/': typeof LangSaleIndexRoute
   '/$lang/transporter/': typeof LangTransporterIndexRoute
+  '/$lang/admin/statements/$userId': typeof LangAdminStatementsUserIdRoute
   '/$lang/owner/listings/$truckId': typeof LangOwnerListingsTruckIdRoute
   '/$lang/owner/listings/new': typeof LangOwnerListingsNewRoute
   '/$lang/producer/missions/$missionId': typeof LangProducerMissionsMissionIdRoute
@@ -359,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals/': typeof LangAdminDealsIndexRoute
+  '/$lang/admin/statements/': typeof LangAdminStatementsIndexRoute
   '/$lang/owner/listings/': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions/': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks/': typeof LangTransporterTrucksIndexRoute
@@ -378,6 +401,7 @@ export interface FileRoutesByTo {
   '/$lang/pricing': typeof LangPricingRoute
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
+  '/$lang/statement': typeof LangStatementRoute
   '/$lang': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -402,6 +426,7 @@ export interface FileRoutesByTo {
   '/$lang/rental': typeof LangRentalIndexRoute
   '/$lang/sale': typeof LangSaleIndexRoute
   '/$lang/transporter': typeof LangTransporterIndexRoute
+  '/$lang/admin/statements/$userId': typeof LangAdminStatementsUserIdRoute
   '/$lang/owner/listings/$truckId': typeof LangOwnerListingsTruckIdRoute
   '/$lang/owner/listings/new': typeof LangOwnerListingsNewRoute
   '/$lang/producer/missions/$missionId': typeof LangProducerMissionsMissionIdRoute
@@ -409,6 +434,7 @@ export interface FileRoutesByTo {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals': typeof LangAdminDealsIndexRoute
+  '/$lang/admin/statements': typeof LangAdminStatementsIndexRoute
   '/$lang/owner/listings': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks': typeof LangTransporterTrucksIndexRoute
@@ -430,6 +456,7 @@ export interface FileRoutesById {
   '/$lang/pricing': typeof LangPricingRoute
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
+  '/$lang/statement': typeof LangStatementRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -454,6 +481,7 @@ export interface FileRoutesById {
   '/$lang/rental/': typeof LangRentalIndexRoute
   '/$lang/sale/': typeof LangSaleIndexRoute
   '/$lang/transporter/': typeof LangTransporterIndexRoute
+  '/$lang/admin/statements/$userId': typeof LangAdminStatementsUserIdRoute
   '/$lang/owner/listings/$truckId': typeof LangOwnerListingsTruckIdRoute
   '/$lang/owner/listings/new': typeof LangOwnerListingsNewRoute
   '/$lang/producer/missions/$missionId': typeof LangProducerMissionsMissionIdRoute
@@ -461,6 +489,7 @@ export interface FileRoutesById {
   '/$lang/transporter/trucks/$truckId': typeof LangTransporterTrucksTruckIdRoute
   '/$lang/transporter/trucks/new': typeof LangTransporterTrucksNewRoute
   '/$lang/admin/deals/': typeof LangAdminDealsIndexRoute
+  '/$lang/admin/statements/': typeof LangAdminStatementsIndexRoute
   '/$lang/owner/listings/': typeof LangOwnerListingsIndexRoute
   '/$lang/transporter/missions/': typeof LangTransporterMissionsIndexRoute
   '/$lang/transporter/trucks/': typeof LangTransporterTrucksIndexRoute
@@ -483,6 +512,7 @@ export interface FileRouteTypes {
     | '/$lang/pricing'
     | '/$lang/profile'
     | '/$lang/signup'
+    | '/$lang/statement'
     | '/$lang/'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -507,6 +537,7 @@ export interface FileRouteTypes {
     | '/$lang/rental/'
     | '/$lang/sale/'
     | '/$lang/transporter/'
+    | '/$lang/admin/statements/$userId'
     | '/$lang/owner/listings/$truckId'
     | '/$lang/owner/listings/new'
     | '/$lang/producer/missions/$missionId'
@@ -514,6 +545,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals/'
+    | '/$lang/admin/statements/'
     | '/$lang/owner/listings/'
     | '/$lang/transporter/missions/'
     | '/$lang/transporter/trucks/'
@@ -533,6 +565,7 @@ export interface FileRouteTypes {
     | '/$lang/pricing'
     | '/$lang/profile'
     | '/$lang/signup'
+    | '/$lang/statement'
     | '/$lang'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -557,6 +590,7 @@ export interface FileRouteTypes {
     | '/$lang/rental'
     | '/$lang/sale'
     | '/$lang/transporter'
+    | '/$lang/admin/statements/$userId'
     | '/$lang/owner/listings/$truckId'
     | '/$lang/owner/listings/new'
     | '/$lang/producer/missions/$missionId'
@@ -564,6 +598,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals'
+    | '/$lang/admin/statements'
     | '/$lang/owner/listings'
     | '/$lang/transporter/missions'
     | '/$lang/transporter/trucks'
@@ -584,6 +619,7 @@ export interface FileRouteTypes {
     | '/$lang/pricing'
     | '/$lang/profile'
     | '/$lang/signup'
+    | '/$lang/statement'
     | '/$lang/'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -608,6 +644,7 @@ export interface FileRouteTypes {
     | '/$lang/rental/'
     | '/$lang/sale/'
     | '/$lang/transporter/'
+    | '/$lang/admin/statements/$userId'
     | '/$lang/owner/listings/$truckId'
     | '/$lang/owner/listings/new'
     | '/$lang/producer/missions/$missionId'
@@ -615,6 +652,7 @@ export interface FileRouteTypes {
     | '/$lang/transporter/trucks/$truckId'
     | '/$lang/transporter/trucks/new'
     | '/$lang/admin/deals/'
+    | '/$lang/admin/statements/'
     | '/$lang/owner/listings/'
     | '/$lang/transporter/missions/'
     | '/$lang/transporter/trucks/'
@@ -727,6 +765,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/$lang/signup'
       preLoaderRoute: typeof LangSignupRouteImport
+      parentRoute: typeof LangRoute
+    }
+    '/$lang/statement': {
+      id: '/$lang/statement'
+      path: '/statement'
+      fullPath: '/$lang/statement'
+      preLoaderRoute: typeof LangStatementRouteImport
       parentRoute: typeof LangRoute
     }
     '/$lang/admin/': {
@@ -897,6 +942,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAdminDealsIndexRouteImport
       parentRoute: typeof LangRoute
     }
+    '/$lang/admin/statements/': {
+      id: '/$lang/admin/statements/'
+      path: '/admin/statements'
+      fullPath: '/$lang/admin/statements/'
+      preLoaderRoute: typeof LangAdminStatementsIndexRouteImport
+      parentRoute: typeof LangRoute
+    }
+    '/$lang/admin/statements/$userId': {
+      id: '/$lang/admin/statements/$userId'
+      path: '/admin/statements/$userId'
+      fullPath: '/$lang/admin/statements/$userId'
+      preLoaderRoute: typeof LangAdminStatementsUserIdRouteImport
+      parentRoute: typeof LangRoute
+    }
     '/$lang/owner/listings/': {
       id: '/$lang/owner/listings/'
       path: '/owner/listings'
@@ -987,6 +1046,7 @@ interface LangRouteChildren {
   LangPricingRoute: typeof LangPricingRoute
   LangProfileRoute: typeof LangProfileRoute
   LangSignupRoute: typeof LangSignupRoute
+  LangStatementRoute: typeof LangStatementRoute
   LangIndexRoute: typeof LangIndexRoute
   LangAdminMissionsRoute: typeof LangAdminMissionsRoute
   LangAdminTrucksRoute: typeof LangAdminTrucksRoute
@@ -1011,6 +1071,7 @@ interface LangRouteChildren {
   LangRentalIndexRoute: typeof LangRentalIndexRoute
   LangSaleIndexRoute: typeof LangSaleIndexRoute
   LangTransporterIndexRoute: typeof LangTransporterIndexRoute
+  LangAdminStatementsUserIdRoute: typeof LangAdminStatementsUserIdRoute
   LangOwnerListingsTruckIdRoute: typeof LangOwnerListingsTruckIdRoute
   LangOwnerListingsNewRoute: typeof LangOwnerListingsNewRoute
   LangProducerMissionsMissionIdRoute: typeof LangProducerMissionsMissionIdRoute
@@ -1018,6 +1079,7 @@ interface LangRouteChildren {
   LangTransporterTrucksTruckIdRoute: typeof LangTransporterTrucksTruckIdRoute
   LangTransporterTrucksNewRoute: typeof LangTransporterTrucksNewRoute
   LangAdminDealsIndexRoute: typeof LangAdminDealsIndexRoute
+  LangAdminStatementsIndexRoute: typeof LangAdminStatementsIndexRoute
   LangOwnerListingsIndexRoute: typeof LangOwnerListingsIndexRoute
   LangTransporterMissionsIndexRoute: typeof LangTransporterMissionsIndexRoute
   LangTransporterTrucksIndexRoute: typeof LangTransporterTrucksIndexRoute
@@ -1035,6 +1097,7 @@ const LangRouteChildren: LangRouteChildren = {
   LangPricingRoute: LangPricingRoute,
   LangProfileRoute: LangProfileRoute,
   LangSignupRoute: LangSignupRoute,
+  LangStatementRoute: LangStatementRoute,
   LangIndexRoute: LangIndexRoute,
   LangAdminMissionsRoute: LangAdminMissionsRoute,
   LangAdminTrucksRoute: LangAdminTrucksRoute,
@@ -1059,6 +1122,7 @@ const LangRouteChildren: LangRouteChildren = {
   LangRentalIndexRoute: LangRentalIndexRoute,
   LangSaleIndexRoute: LangSaleIndexRoute,
   LangTransporterIndexRoute: LangTransporterIndexRoute,
+  LangAdminStatementsUserIdRoute: LangAdminStatementsUserIdRoute,
   LangOwnerListingsTruckIdRoute: LangOwnerListingsTruckIdRoute,
   LangOwnerListingsNewRoute: LangOwnerListingsNewRoute,
   LangProducerMissionsMissionIdRoute: LangProducerMissionsMissionIdRoute,
@@ -1066,6 +1130,7 @@ const LangRouteChildren: LangRouteChildren = {
   LangTransporterTrucksTruckIdRoute: LangTransporterTrucksTruckIdRoute,
   LangTransporterTrucksNewRoute: LangTransporterTrucksNewRoute,
   LangAdminDealsIndexRoute: LangAdminDealsIndexRoute,
+  LangAdminStatementsIndexRoute: LangAdminStatementsIndexRoute,
   LangOwnerListingsIndexRoute: LangOwnerListingsIndexRoute,
   LangTransporterMissionsIndexRoute: LangTransporterMissionsIndexRoute,
   LangTransporterTrucksIndexRoute: LangTransporterTrucksIndexRoute,

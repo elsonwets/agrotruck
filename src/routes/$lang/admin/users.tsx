@@ -1,14 +1,15 @@
 import { useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { ChartColumn } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
-import { Button } from "~/components/ui/button";
+import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, PageTitle, Tabs } from "~/components/ui/card";
 import { FormMessage, Input } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
-import { useT } from "~/lib/i18n";
+import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useSession, useToken } from "~/lib/session";
 import type { Role } from "~/shared/domain";
@@ -45,6 +46,7 @@ type User = NonNullable<ReturnType<typeof useQuery<typeof api.users.list>>>[numb
 
 function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean; text: string }) => void }) {
   const t = useT();
+  const lang = useLang();
   const token = useToken();
   const { session } = useSession();
   const setDisabled = useMutation(api.users.setDisabled);
@@ -74,6 +76,9 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
       </div>
     </div>
     <div className="mt-4 flex flex-wrap items-center gap-2">
+      {user.role !== "admin" && <Link to="/$lang/admin/statements/$userId" params={{ lang, userId: user._id }} className={buttonClass("secondary", "sm")}>
+        <ChartColumn aria-hidden="true" />{t.statement.seeStatement}
+      </Link>}
       {!isMe && <Button size="sm" variant={user.disabled ? "primary" : "secondary"}
         onClick={() => void run(() => setDisabled({ token, userId: user._id as Id<"users">, disabled: !user.disabled }), user.disabled ? t.admin.unblock : t.admin.block)}>
         {user.disabled ? t.admin.unblock : t.admin.block}
