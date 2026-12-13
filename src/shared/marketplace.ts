@@ -150,36 +150,12 @@ export function commissionAmount(activity: CommissionActivity, contractAmount: n
 // Taux affiché, ex. « 10 % » (fr) ou « 10% » (en, pt).
 export const ratePercent = (activity: CommissionActivity) => Math.round(COMMISSION_RATES[activity] * 1000) / 10;
 
-export interface CommissionTotals { estimated: number; concluded: number }
-
-// Totaux pour le tableau de bord admin : « conclues » = mission livrée ou demande conclue ; « estimées » = contrat
-// en cours (offre retenue, mission chargée, demande contactée ou contrat préparé) avec un prix convenu.
-export function commissionTotals(
-  missions: { status: string; agreedPrice?: number | null; createdAt: number }[],
-  deals: { status: DealStatus; kind: MarketplaceMode; truckCategory: VehicleType; truckClass?: VehicleClass | null; agreedPrice?: number | null; commission?: number | null; createdAt: number }[],
-  month?: string,
-): CommissionTotals {
-  const inMonth = (at: number) => !month || new Date(at).toISOString().startsWith(month);
-  const totals: CommissionTotals = { estimated: 0, concluded: 0 };
-  for (const mission of missions) {
-    if (!inMonth(mission.createdAt)) continue;
-    const amount = commissionAmount("transport", mission.agreedPrice) ?? 0;
-    if (mission.status === "delivered") totals.concluded += amount;
-    else if (mission.status === "assigned" || mission.status === "loaded") totals.estimated += amount;
-  }
-  for (const deal of deals) {
-    if (!inMonth(deal.createdAt)) continue;
-    const amount = deal.commission ?? commissionAmount(commissionActivity(deal.kind, dealClass(deal)), deal.agreedPrice) ?? 0;
-    if (deal.status === "closed") totals.concluded += amount;
-    else if (deal.status === "contacted" || deal.status === "contract_ready") totals.estimated += amount;
-  }
-  return totals;
-}
-
 // La commission est payée par le transporteur ou le propriétaire du véhicule : elle est déduite de son prix.
 // Le client paie le prix affiché, sans frais en plus.
-export function ownerPayout(activity: CommissionActivity, price: number | null | undefined): { commission: number; net: number } | null {
-  const commission = commissionAmount(activity, price);
+// `recorded` : commission enregistrée (fixée ou modifiée par l'admin), prioritaire sur la grille.
+export function ownerPayout(activity: CommissionActivity, price: number | null | undefined, recorded?: number | null): { commission: number; net: number } | null {
+  if (!price || price <= 0 || !Number.isFinite(price)) return null;
+  const commission = recorded ?? commissionAmount(activity, price);
   return commission === null ? null : { commission, net: price! - commission };
 }
 

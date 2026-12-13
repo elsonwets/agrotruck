@@ -3,7 +3,7 @@ import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ensureProfiles } from "./lib/profiles";
 import { classOfType, listingClass } from "../src/shared/domain";
-import { isMarketplace } from "../src/shared/marketplace";
+import { commissionAmount, isMarketplace } from "../src/shared/marketplace";
 
 // Migration douce des comptes vers les profils multiples (à lancer une fois après le déploiement) :
 //   npx convex run migrations:backfillProfiles
@@ -60,5 +60,26 @@ export const backfillVehicleClass = internalMutation({
     if (!isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillVehicleClass, { table, cursor: continueCursor });
     else if (table === "trucks") await ctx.scheduler.runAfter(0, internal.migrations.backfillVehicleClass, { table: "dealRequests", cursor: null });
     return { table, updated, done: isDone };
+  },
+});
+
+// Commission des missions (à lancer une fois après le déploiement) :
+//   npx convex run migrations:backfillMissionCommission
+// Chaque mission qui a un prix convenu mais pas encore de commission enregistrée reçoit 10 % de ce prix (la valeur
+// qui était calculée jusqu'ici, donc aucun bilan ne change). Une commission déjà enregistrée n'est jamais écrasée.
+export const backfillMissionCommission = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("missions").paginate({ numItems: 100, cursor: cursor ?? null });
+    let updated = 0;
+    for (const mission of page.page) {
+      if (mission.commission !== undefined || mission.agreedPrice === undefined) continue;
+      const commission = commissionAmount("transport", mission.agreedPrice);
+      if (commission === null) continue;
+      await ctx.db.patch("missions", mission._id, { commission });
+      updated++;
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillMissionCommission, { cursor: page.continueCursor });
+    return { updated, done: page.isDone };
   },
 });

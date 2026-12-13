@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canMoveDeal, commissionActivity, commissionAmount, commissionTotals, dealClass, dealInputError, matchesCatalog, meterUnit, missingForMarketplace, nextDealStatuses, ownerPayout, ratePercent, rentalDays, type CatalogListing } from "./marketplace";
+import { canMoveDeal, commissionActivity, commissionAmount, dealClass, dealInputError, matchesCatalog, meterUnit, missingForMarketplace, nextDealStatuses, ownerPayout, ratePercent, rentalDays, type CatalogListing } from "./marketplace";
 import { classOfType, listingClass, MACHINE_TYPES, TRUCK_TYPES, typesOfClass, VEHICLE_TYPES } from "./domain";
 
 describe("missingForMarketplace", () => {
@@ -87,25 +87,6 @@ describe("commissions", () => {
     expect(ratePercent("transport")).toBe(10);
     expect(ratePercent("sale_machine")).toBe(2);
   });
-
-  it("sums estimated and concluded commissions for the admin dashboard", () => {
-    const at = Date.parse("2026-12-05T10:00:00Z");
-    const totals = commissionTotals(
-      [
-        { status: "delivered", agreedPrice: 200_000, createdAt: at },
-        { status: "loaded", agreedPrice: 100_000, createdAt: at },
-        { status: "pending", agreedPrice: null, createdAt: at },
-        { status: "delivered", agreedPrice: 500_000, createdAt: Date.parse("2026-11-05T10:00:00Z") },
-      ],
-      [
-        { status: "closed", kind: "sale", truckCategory: "camion", agreedPrice: 15_000_000, createdAt: at },
-        { status: "contract_ready", kind: "rental", truckCategory: "tracteur", truckClass: "machine", agreedPrice: 180_000, commission: 15_000, createdAt: at },
-        { status: "new", kind: "rental", truckCategory: "camion", agreedPrice: 100_000, createdAt: at },
-      ],
-      "2026-12",
-    );
-    expect(totals).toEqual({ concluded: 20_000 + 300_000, estimated: 10_000 + 15_000 });
-  });
 });
 
 describe("ownerPayout", () => {
@@ -113,6 +94,7 @@ describe("ownerPayout", () => {
     expect(ownerPayout("transport", 200_000)).toEqual({ commission: 20_000, net: 180_000 });
     expect(ownerPayout("sale_truck", 15_000_000)).toEqual({ commission: 300_000, net: 14_700_000 });
     expect(ownerPayout("rental_machine", null)).toBeNull();
+    expect(ownerPayout("transport", 200_000, 15_000)).toEqual({ commission: 15_000, net: 185_000 }); // commission modifiée par l'admin
   });
 });
 

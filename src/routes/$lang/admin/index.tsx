@@ -9,7 +9,8 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { missionStats } from "~/shared/missions";
-import { commissionTotals, ratePercent } from "~/shared/marketplace";
+import { ratePercent } from "~/shared/marketplace";
+import { commissionTotals, dealLines, missionLines } from "~/shared/statement";
 
 export const Route = createFileRoute("/$lang/admin/")({
   head: ({ params }) => privateHead(params.lang),
@@ -29,7 +30,8 @@ function Dashboard() {
   const stats = missionStats(missions ?? [], month);
   const waiting = missions?.filter((mission) => mission.candidateIds !== undefined) ?? [];
   const orphans = waiting.filter((mission) => mission.candidateIds?.length === 0).length;
-  const commissions = commissionTotals(missions ?? [], (deals?.items ?? []).map((deal) => ({ ...deal, createdAt: deal._creationTime })), month);
+  // Commissions enregistrées, à la date de conclusion des contrats (livraison, demande conclue) : mêmes règles que les bilans.
+  const commissions = commissionTotals([...(missions ?? []).flatMap((mission) => missionLines(mission)), ...(deals?.items ?? []).flatMap((deal) => dealLines(deal, null))], month);
   const maxRoute = Math.max(1, ...stats.topRoutes.map((route) => route.count));
 
   const tiles = [

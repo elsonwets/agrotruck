@@ -15,7 +15,7 @@ import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { MISSION_STATUSES, PRODUCT_TYPES, type MissionStatus, type ProductType } from "~/shared/domain";
 import { filterMissions, toCsv, type MissionFilters } from "~/shared/missions";
-import { commissionAmount, ratePercent } from "~/shared/marketplace";
+import { commissionDraft, CommissionFields, draftAmount } from "~/components/admin/commission-fields";
 import { zoneLabels, zones, type Zone } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/admin/missions")({
@@ -123,9 +123,8 @@ function AdminMissionRow({ mission, transporters, onDone }: { mission: AdminMiss
       {mission.transporter && <> · {t.producer.transporter} : <span className="font-semibold">{mission.transporter.name}</span> {mission.transporter.phone}</>}
       <span className="text-muted"> · {t.common.date(mission.createdAt)} · {missionQuantity(mission, t)}</span>
     </p>
-    {mission.agreedPrice && mission.status !== "cancelled" ? <p className="w-full text-sm font-semibold text-brand-800">
-      {t.admin.missionCommission(t.common.price(commissionAmount("transport", mission.agreedPrice) ?? 0), t.pricing.rate(ratePercent("transport")))}
-    </p> : null}
+    {/* Prix convenu et commission (10 % par défaut, modifiable) : dès qu'un transporteur est retenu. */}
+    {mission.transporterId && <MissionPrice mission={mission} />}
     {mission.status === "pending" && <div data-print-hidden className="flex w-full flex-wrap items-center gap-2">
       {mission.candidateIds?.length === 0 && <p className="w-full text-sm font-semibold text-[#a3201b]">{t.admin.noCandidate}</p>}
       <Select aria-label={t.admin.chooseTransporter} className="min-h-10 w-full sm:w-72" value={choice} onChange={(event) => setChoice(event.target.value)}>
@@ -137,4 +136,34 @@ function AdminMissionRow({ mission, transporters, onDone }: { mission: AdminMiss
     </div>}
     {(mission.status === "pending" || mission.status === "assigned") && <Button data-print-hidden size="sm" variant="ghost" onClick={() => run("cancel")}>{t.admin.cancelMission}</Button>}
   </MissionCard>;
+}
+
+function MissionPrice({ mission }: { mission: AdminMission }) {
+  const t = useT();
+  const token = useToken();
+  const setPrice = useMutation(api.missions.adminSetPrice);
+  const [draft, setDraft] = useState(() => commissionDraft("transport", mission.agreedPrice, mission.commission));
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await setPrice({ token, missionId: mission._id, agreedPrice: draftAmount(draft.agreedPrice), commission: draftAmount(draft.commission) });
+      setMessage({ ok: true, text: t.market.saved });
+    } catch (error) {
+      setMessage({ ok: false, text: errorMessage(error, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div data-print-hidden className="w-full rounded-xl bg-canvas p-3">
+    <p className="text-sm font-semibold">{t.admin.missionPriceTitle}</p>
+    {!mission.agreedPrice && <p className="mt-1 text-xs text-muted">{t.admin.missionNoPrice}</p>}
+    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <CommissionFields id={mission._id} activity="transport" commissionLabel={t.admin.missionCommissionField} value={draft} onChange={setDraft} />
+    </div>
+    {message && <div className="mt-3"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
+    <Button size="sm" variant="secondary" className="mt-3" disabled={busy} onClick={() => void save()}>{t.common.save}</Button>
+  </div>;
 }

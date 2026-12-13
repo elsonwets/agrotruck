@@ -1,5 +1,6 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { commissionAmount } from "../src/shared/marketplace";
 import type { Doc, Id } from "./_generated/dataModel";
 import { matchesTransporter, transition } from "../src/shared/missions";
 import { canSee, declinePendingOffers, profileOf, truckCategories, view } from "./lib/missionView";
@@ -162,5 +163,34 @@ export const adminList = query({
         ? transporters.filter((user) => user._id !== mission.producerId && matchesTransporter(mission, profileOf(user), categories.get(user._id))).map((user) => user._id)
         : undefined,
     })));
+  },
+});
+
+const MAX_AMOUNT = 10_000_000_000;
+const amount = (value: number | null) => {
+  if (value === null) return undefined;
+  if (!Number.isFinite(value) || value < 0 || value > MAX_AMOUNT) throw new ConvexError({ code: "invalid_price" });
+  return Math.round(value);
+};
+
+// Admin : prix convenu et commission AgroTrucks d'une mission (comme pour les demandes de location / vente).
+// Un prix modifié sans commission saisie recalcule la commission à 10 % ; null efface la valeur.
+export const adminSetPrice = mutation({
+  args: {
+    token: v.string(),
+    missionId: v.id("missions"),
+    agreedPrice: v.optional(v.union(v.number(), v.null())),
+    commission: v.optional(v.union(v.number(), v.null())),
+  },
+  handler: async (ctx, { token, missionId, agreedPrice, commission }) => {
+    await requireUser(ctx, token, ["admin"]);
+    const mission = await ctx.db.get("missions", missionId);
+    if (!mission) throw new ConvexError({ code: "not_found" });
+    const patch: Partial<Doc<"missions">> = { updatedAt: Date.now() };
+    if (agreedPrice !== undefined) patch.agreedPrice = amount(agreedPrice);
+    if (commission !== undefined) patch.commission = amount(commission);
+    else if (agreedPrice !== undefined) patch.commission = commissionAmount("transport", patch.agreedPrice) ?? undefined;
+    await ctx.db.patch("missions", missionId, patch);
+    return null;
   },
 });

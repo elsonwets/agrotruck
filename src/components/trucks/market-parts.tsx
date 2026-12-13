@@ -75,12 +75,14 @@ export function MarketplaceSteps() {
 }
 
 // Côté propriétaire / transporteur : prix demandé − commission AgroTrucks = ce qu'il reçoit (grille partagée).
-export function PayoutLine({ activity, price, className }: { activity: CommissionActivity; price: number | null | undefined; className?: string }) {
+// `commission` : valeur enregistrée sur le contrat (ex. mission dont l'admin a modifié la commission).
+export function PayoutLine({ activity, price, commission, className }: { activity: CommissionActivity; price: number | null | undefined; commission?: number | null; className?: string }) {
   const t = useT();
-  const split = ownerPayout(activity, price);
+  const split = ownerPayout(activity, price, commission);
   if (!split || !price) return null;
+  const rate = commission === undefined || commission === null ? ratePercent(activity) : Math.round((commission / price) * 1000) / 10;
   return <div className={cn("rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-900", className)}>
-    <p className="font-semibold">{t.market.payout(t.common.price(price), t.pricing.rate(ratePercent(activity)), t.common.price(split.commission), t.common.price(split.net))}</p>
+    <p className="font-semibold">{t.market.payout(t.common.price(price), t.pricing.rate(rate), t.common.price(split.commission), t.common.price(split.net))}</p>
     <p className="text-xs text-brand-800">{t.market.payoutHint}</p>
   </div>;
 }

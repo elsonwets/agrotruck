@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dealLines, inPeriod, missionLines, presetOf, presetPeriod, sortLines, summarize, type DealLike, type MissionLike } from "./statement";
+import { commissionTotals, dealLines, inPeriod, missionLines, presetOf, presetPeriod, sortLines, summarize, type DealLike, type MissionLike } from "./statement";
 
 const at = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 
@@ -101,5 +101,25 @@ describe("summarize", () => {
     const sorted = sortLines(summarize(lines, {}).lines, "amount", "desc");
     expect(sorted.map((line) => line.amount)).toEqual([500_000, 300_000, 200_000, 100_000, 50_000, null]);
     expect(sortLines(lines, "date", "asc")[0]!.id).toBe("f");
+  });
+});
+
+describe("recorded commission", () => {
+  it("uses the transport commission recorded on the mission, 10 % otherwise", () => {
+    expect(missionLines(mission({ commission: 15_000 }))[1]).toMatchObject({ commission: 15_000, net: 185_000 });
+    expect(missionLines(mission({}))[1]).toMatchObject({ commission: 20_000, net: 180_000 });
+  });
+
+  it("sums the admin dashboard commissions of the month at the contracts' conclusion date", () => {
+    const lines = [
+      // Créée en octobre, livrée en décembre : comptée en décembre.
+      ...missionLines(mission({ _id: "a", _creationTime: at("2026-10-01"), commission: 25_000, events: [{ type: "assigned", at: at("2026-10-02") }, { type: "delivered", at: at("2026-12-03") }] })),
+      ...missionLines(mission({ _id: "b", status: "loaded", agreedPrice: 100_000, events: [{ type: "assigned", at: at("2026-12-05") }] })),
+      ...dealLines(deal({ _id: "c", commission: 30_000, history: [{ status: "new", at: at("2026-11-20") }, { status: "contacted", at: at("2026-11-21") }, { status: "closed", at: at("2026-12-08") }] }), "client"),
+      ...dealLines(deal({ _id: "d", status: "closed" }), null), // conclue en novembre
+    ];
+    expect(commissionTotals(lines, "2026-12")).toEqual({ concluded: 25_000 + 30_000, estimated: 10_000 });
+    expect(commissionTotals(lines, "2026-11")).toEqual({ concluded: 35_000, estimated: 0 });
+    expect(commissionTotals(lines, "2026-10")).toEqual({ concluded: 0, estimated: 0 });
   });
 });

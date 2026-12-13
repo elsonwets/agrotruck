@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { commissionAmount } from "../src/shared/marketplace";
 import { mutation, query } from "./_generated/server";
 import { transition } from "../src/shared/missions";
 import { isValidPrice, sortOffers } from "../src/shared/offers";
@@ -101,6 +102,7 @@ export const choose = mutation({
       updatedAt: result.mission.updatedAt,
       acceptedOfferId: offer._id,
       agreedPrice: offer.price,
+      commission: commissionAmount("transport", offer.price) ?? undefined, // pré-calculée, modifiable par l'admin
       truckId: offer.truckId,
     });
     await ctx.db.patch("offers", offer._id, { status: "accepted", updatedAt: Date.now() });

@@ -69,6 +69,8 @@ export async function view(ctx: QueryCtx, mission: Doc<"missions">, viewer: Doc<
   return {
     ...mission,
     createdAt: mission._creationTime,
+    // Commission : entre AgroTrucks et le transporteur retenu, jamais montrée au client.
+    commission: isAdmin || isAssigned ? mission.commission : undefined,
     // Numéros masqués : client et transporteur échangent par la messagerie interne ; seul l'admin les voit.
     producer: contact(producer, isAdmin),
     transporter: contact(transporter, isAdmin),

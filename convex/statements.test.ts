@@ -145,3 +145,46 @@ describe("données de démonstration", () => {
     await expect(t.mutation(internal.devSeed.backdate, { missions: [], deals: [] })).rejects.toThrow(/forbidden/);
   });
 });
+
+describe("commission des missions", () => {
+  it("records 10 % when the offer is chosen, lets only the admin change it, and uses it in statements", async () => {
+    const t = convexTest(schema, modules);
+    const adminToken = await admin(t);
+    const client = await signup(t, "producer", "+245955003040");
+    const carrier = await signup(t, "transporter", "+245955003041", { vehicleCategories: ["camion"], workZones: ["gabu"] });
+    const missionId = await deliveredMission(t, client, carrier, 200_000);
+    expect((await t.run((ctx) => ctx.db.get("missions", missionId)))?.commission).toBe(20_000);
+
+    await expect(t.mutation(api.missions.adminSetPrice, { token: carrier, missionId, commission: 0 })).rejects.toThrow(/forbidden/);
+    await t.mutation(api.missions.adminSetPrice, { token: adminToken, missionId, agreedPrice: 200_000, commission: 15_000 });
+    expect((await t.query(api.statements.mine, { token: carrier })).transporter).toMatchObject({ gross: 200_000, commission: 15_000, net: 185_000 });
+    expect((await t.query(api.statements.adminSummary, { token: adminToken })).totals.commission).toBe(15_000);
+    // Le transporteur retenu voit la commission (« vous recevez ») ; le client jamais.
+    expect((await t.query(api.missions.get, { token: carrier, missionId }))?.commission).toBe(15_000);
+    expect((await t.query(api.missions.get, { token: client, missionId }))?.commission).toBeUndefined();
+
+    // Prix modifié sans commission saisie : elle est recalculée à 10 %.
+    await t.mutation(api.missions.adminSetPrice, { token: adminToken, missionId, agreedPrice: 300_000 });
+    expect((await t.run((ctx) => ctx.db.get("missions", missionId)))).toMatchObject({ agreedPrice: 300_000, commission: 30_000 });
+    await expect(t.mutation(api.missions.adminSetPrice, { token: adminToken, missionId, commission: -1 })).rejects.toThrow(/invalid_price/);
+  });
+
+  it("backfills the commission of older missions without overwriting a recorded one", async () => {
+    const t = convexTest(schema, modules);
+    const client = await signup(t, "producer", "+245955003050");
+    const carrier = await signup(t, "transporter", "+245955003051", { vehicleCategories: ["camion"], workZones: ["gabu"] });
+    const oldId = await deliveredMission(t, client, carrier, 250_000);
+    const keptId = await deliveredMission(t, client, carrier, 100_000);
+    const pendingId = await t.mutation(api.missions.create, { token: client, ...missionInput });
+    await t.run(async (ctx) => {
+      await ctx.db.patch("missions", oldId, { commission: undefined }); // mission d'avant ce champ
+      await ctx.db.patch("missions", keptId, { commission: 5_000 }); // déjà modifiée par l'admin
+    });
+    expect(await t.mutation(internal.migrations.backfillMissionCommission, {})).toEqual({ updated: 1, done: true });
+    const [old, kept, pending] = await t.run((ctx) => Promise.all([oldId, keptId, pendingId].map((id) => ctx.db.get("missions", id))));
+    expect(old?.commission).toBe(25_000);
+    expect(kept?.commission).toBe(5_000);
+    expect(pending?.commission).toBeUndefined(); // pas de prix convenu
+    expect(await t.mutation(internal.migrations.backfillMissionCommission, {})).toEqual({ updated: 0, done: true });
+  });
+});

@@ -111,6 +111,9 @@ export default defineSchema({
     // Offre retenue par le producteur : prix convenu (FCFA) et camion proposé.
     acceptedOfferId: v.optional(v.id("offers")),
     agreedPrice: v.optional(v.number()),
+    // Commission AgroTrucks due par le transporteur (FCFA) : 10 % du prix convenu à l'offre retenue, modifiable par
+    // l'admin. Absente sur les anciennes missions : calculée (voir migrations:backfillMissionCommission).
+    commission: v.optional(v.number()),
     truckId: v.optional(v.id("trucks")),
     updatedAt: v.optional(v.number()),
   })

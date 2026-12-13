@@ -65,6 +65,7 @@ export interface MissionLike {
   status: string;
   events: { type: string; at: number }[];
   agreedPrice?: number;
+  commission?: number; // enregistrée (offre retenue, admin) ; sinon 10 % du prix convenu
   pickupZone: Zone;
   dropoffZone: Zone;
 }
@@ -77,7 +78,7 @@ export function missionLines(mission: MissionLike): ContractLine[] {
   const eventAt = (type: string) => mission.events.find((event) => event.type === type)?.at;
   const at = (state === "done" ? eventAt("delivered") : state === "cancelled" ? eventAt("cancelled") : eventAt("assigned")) ?? mission._creationTime;
   const amount = mission.agreedPrice ?? null;
-  const commission = commissionAmount("transport", amount);
+  const commission = mission.commission ?? commissionAmount("transport", amount);
   const base = { id: mission._id, kind: "transport" as const, state, at, label: `${zoneLabels[mission.pickupZone]} → ${zoneLabels[mission.dropoffZone]}`, vehicleClass: null, vehicleType: null, amount };
   return [
     { ...base, userId: mission.producerId, role: "client", commission: null, net: null },
@@ -176,6 +177,19 @@ export function summarize(all: ContractLine[], period: Period): Statement {
   result.received = result.transporter.net + result.owner.net;
   result.balance = result.received - result.client.spent;
   return result;
+}
+
+// Tableau de bord admin : commissions du mois, à la date de conclusion des contrats (livraison, demande conclue).
+// « Conclues » = contrats conclus ; « estimées » = contrats en cours (offre retenue, demande en négociation).
+export interface CommissionTotals { estimated: number; concluded: number }
+export function commissionTotals(lines: ContractLine[], month?: string): CommissionTotals {
+  const totals: CommissionTotals = { estimated: 0, concluded: 0 };
+  for (const line of lines) {
+    if (line.role === "client" || (month && !new Date(line.at).toISOString().startsWith(month))) continue;
+    if (line.state === "done") totals.concluded += line.commission ?? 0;
+    else if (line.state === "ongoing") totals.estimated += line.commission ?? 0;
+  }
+  return totals;
 }
 
 // Tri du détail : par date ou par montant.

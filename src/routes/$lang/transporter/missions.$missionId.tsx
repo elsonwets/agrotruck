@@ -82,7 +82,7 @@ function TransporterMission() {
     <div className="mt-6 grid gap-4">
       <MissionFacts mission={mission} />
       {/* Prix convenu − commission AgroTrucks = ce que reçoit le transporteur. */}
-      {mine && mission.status !== "cancelled" && <PayoutLine activity="transport" price={mission.agreedPrice} />}
+      {mine && mission.status !== "cancelled" && <PayoutLine activity="transport" price={mission.agreedPrice} commission={mission.commission} />}
       <ContactCard title={t.transporter.producer} contact={mission.producer} empty={t.transporter.producerHidden} missionId={mine ? mission._id : undefined} />
       {/* Avant le choix : questions sur son offre, dans le fil de l'offre. */}
       {!mine && mission.myOffer && mission.myOffer.status !== "withdrawn" && <ThreadDetails title={t.messages.askOffer} target={{ offerId: mission.myOffer._id }} />}
