@@ -128,6 +128,9 @@ export const en: Dict = {
   missionEvents: { created: "Request created", assigned: "Offer chosen", loaded: "Loaded", delivered: "Delivered", cancelled: "Request cancelled" },
 
   errors: {
+    unavailable: "Service temporarily unavailable. Try again in a moment.",
+    bot_check: "Anti-robot check failed. Reload the page and try again.",
+    invalid_request: "Invalid request. Reload the page and try again.",
     invalid_phone: "Invalid phone number.",
     invalid_pin: "The PIN must have 6 digits.",
     weak_pin: "PIN too simple (like 123456 or 111111): choose another one.",

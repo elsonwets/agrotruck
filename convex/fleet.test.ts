@@ -10,7 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }

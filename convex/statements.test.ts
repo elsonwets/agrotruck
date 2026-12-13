@@ -12,14 +12,14 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
   await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+  const result = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
@@ -45,7 +45,7 @@ async function closedRental(t: T, owner: string, adminToken: string, request: Re
     token: owner, name: "Pelle", category: "pelle", vehicleClass: "machine", listingMode: "rental", capacityTons: 0, zone: "gabu", location: "Gabú",
     serviceZones: ["gabu"], goods: [], availability: "available", description: "", photoIds, condition: "good", priceDay: 100_000,
   });
-  const created = await t.mutation(api.deals.create, { truckId, clientName: "Client", startDate: "2027-01-10", ...request } as never);
+  const created = await t.mutation(internal.deals.create, { truckId, clientName: "Client", startDate: "2027-01-10", ...request } as never);
   expect(created.ok).toBe(true);
   const { items } = await t.query(api.deals.adminList, { token: adminToken });
   const deal = items.find((item) => item.truckId === truckId)!;

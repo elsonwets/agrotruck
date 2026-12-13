@@ -22,14 +22,15 @@ export function contentSecurityPolicy(convexUrl: string | undefined): string {
   const [convexHttp, convexWs] = convexOrigins(convexUrl);
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", "https://va.vercel-scripts.com"],
+    // challenges.cloudflare.com : anti-robot Turnstile (chargé seulement si ses clés sont définies).
+    "script-src": ["'self'", "'unsafe-inline'", "https://va.vercel-scripts.com", "https://challenges.cloudflare.com"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", convexHttp, "https://tile.openstreetmap.org"],
     "font-src": ["'self'"],
     "connect-src": ["'self'", convexHttp, convexWs, "https://va.vercel-scripts.com", "https://vitals.vercel-insights.com"],
     "worker-src": ["'self'"],
     "manifest-src": ["'self'"],
-    "frame-src": ["'none'"],
+    "frame-src": ["https://challenges.cloudflare.com"],
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

@@ -12,13 +12,20 @@ const url = process.env.CONVEX_URL ?? "http://127.0.0.1:3230";
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) throw new Error(`Seed réservé à une base locale (reçu : ${url})`);
 const client = new ConvexHttpClient(url);
 
+// Relais protégé (convex/gateway.ts) : secret lu dans .env.local (base locale uniquement).
+import { readFileSync } from "node:fs";
+const SECRET = process.env.AGROTRUCKS_SERVER_SECRET
+  ?? /^AGROTRUCKS_SERVER_SECRET=(.+)$/m.exec(readFileSync(new URL("../.env.local", import.meta.url), "utf8"))?.[1]?.trim();
+if (!SECRET) throw new Error("AGROTRUCKS_SERVER_SECRET manquant (.env.local)");
+const gateway = { secret: SECRET, ip: "seed-local-script" };
+
 const login = async (phone, pin) => {
-  const result = await client.mutation(api.auth.login, { phone, pin });
+  const result = await client.mutation(api.gateway.login, { ...gateway, phone, pin });
   if (!result.ok) throw new Error(`${phone} : ${result.error}`);
   return result.token;
 };
 const signupOrLogin = async (args) => {
-  const result = await client.mutation(api.auth.signup, { lang: "fr", ...args });
+  const result = await client.mutation(api.gateway.signup, { ...gateway, lang: "fr", ...args });
   if (result.ok) return result.token;
   if (result.error === "phone_taken") return login(args.phone, args.pin);
   throw new Error(JSON.stringify(result));
@@ -107,9 +114,9 @@ for (const { color, ...listing } of listings) {
 // --- Demandes sur les engins : une location avec fourchette (sans compte), un achat d'un client connecté ---
 const clientToken = await login("+245 955 000 002", "111111");
 const requests = await Promise.all([
-  client.mutation(api.deals.create, { truckId: ids["Pelle hydraulique Caterpillar 320D"], clientName: "Ussumane Sanhá", clientPhone: "+245 977 555 666", clientZone: "oio",
+  client.mutation(api.gateway.createDeal, { ...gateway, truckId: ids["Pelle hydraulique Caterpillar 320D"], clientName: "Ussumane Sanhá", clientPhone: "+245 977 555 666", clientZone: "oio",
     startDate: "2027-01-20", endDate: "2027-01-24", message: "Creuser un canal d'irrigation près de Mansôa.", offerMin: 200000, offerMax: 230000 }),
-  client.mutation(api.deals.create, { truckId: ids["Tracteur Massey Ferguson 375 à vendre"], clientName: "Aminata Baldé", clientPhone: "+245 955 000 002", clientZone: "bafata",
+  client.mutation(api.gateway.createDeal, { ...gateway, truckId: ids["Tracteur Massey Ferguson 375 à vendre"], clientName: "Aminata Baldé", clientPhone: "+245 955 000 002", clientZone: "bafata",
     message: "La charrue est-elle comprise dans le prix ?", token: clientToken }),
 ]);
 console.log("seed location / vente ok", { annonces: Object.keys(ids).length, demandes: requests.map((request) => request.ok) });

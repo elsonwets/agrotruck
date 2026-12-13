@@ -10,7 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function transporter(t: T, phone: string) {
-  const result = await t.mutation(api.auth.signup, { role: "transporter", phone, pin: "582914", displayName: `Transporteur ${phone.slice(-3)}`, vehicleCategories: ["camion"], workZones: ["gabu"] });
+  const result = await t.mutation(internal.auth.signup, { role: "transporter", phone, pin: "582914", displayName: `Transporteur ${phone.slice(-3)}`, vehicleCategories: ["camion"], workZones: ["gabu"] });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }

@@ -9,7 +9,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -134,7 +134,7 @@ describe("missions", () => {
   it("gives the admin the matching transporters and lets them assign only an active transporter", async () => {
     const t = convexTest(schema, modules);
     await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000010", pin: "604817", displayName: "Admin" });
-    const admin = await t.mutation(api.auth.login, { phone: "+245900000010", pin: "604817" });
+    const admin = await t.mutation(internal.auth.login, { phone: "+245900000010", pin: "604817" });
     if (!admin.ok) throw new Error("admin login");
     const producer = await signup(t, "producer", "+245955000730");
     const transporter = await signup(t, "transporter", "+245955000731", { vehicleCategories: ["camion"], workZones: ["gabu"] });

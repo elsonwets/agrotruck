@@ -128,6 +128,9 @@ export const fr = {
   missionEvents: { created: "Demande créée", assigned: "Offre retenue", loaded: "Chargé", delivered: "Livré", cancelled: "Demande annulée" },
 
   errors: {
+    unavailable: "Service momentanément indisponible. Réessayez dans un instant.",
+    bot_check: "Vérification anti-robot échouée. Rechargez la page et réessayez.",
+    invalid_request: "Demande invalide. Rechargez la page et réessayez.",
     invalid_phone: "Numéro de téléphone invalide.",
     invalid_pin: "Le PIN doit contenir 6 chiffres.",
     weak_pin: "PIN trop simple (comme 123456 ou 111111) : choisissez-en un autre.",

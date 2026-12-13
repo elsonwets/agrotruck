@@ -13,15 +13,22 @@ import { anyApi as api } from "convex/server";
 const url = process.env.CONVEX_URL ?? "http://127.0.0.1:3230";
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) throw new Error(`Seed réservé à une base locale (reçu : ${url})`);
 const client = new ConvexHttpClient(url);
+
+// Relais protégé (convex/gateway.ts) : secret lu dans .env.local (base locale uniquement).
+import { readFileSync } from "node:fs";
+const SECRET = process.env.AGROTRUCKS_SERVER_SECRET
+  ?? /^AGROTRUCKS_SERVER_SECRET=(.+)$/m.exec(readFileSync(new URL("../.env.local", import.meta.url), "utf8"))?.[1]?.trim();
+if (!SECRET) throw new Error("AGROTRUCKS_SERVER_SECRET manquant (.env.local)");
+const gateway = { secret: SECRET, ip: "seed-local-script" };
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 const login = async (phone, pin) => {
-  const result = await client.mutation(api.auth.login, { phone, pin });
+  const result = await client.mutation(api.gateway.login, { ...gateway, phone, pin });
   if (!result.ok) throw new Error(`${phone} : ${result.error}`);
   return result.token;
 };
 const signupOrLogin = async (args) => {
-  const result = await client.mutation(api.auth.signup, { lang: "fr", ...args });
+  const result = await client.mutation(api.gateway.signup, { ...gateway, lang: "fr", ...args });
   if (result.ok) return result.token;
   if (result.error === "phone_taken") return login(args.phone, args.pin);
   throw new Error(JSON.stringify(result));
@@ -88,7 +95,7 @@ const listing = (name) => braimaListings.find((truck) => truck.name.startsWith(n
 
 async function deal({ truckId, by, phone, name, at, agreed, status = "closed", kind = "rental" }) {
   if (!truckId) return;
-  const created = await client.mutation(api.deals.create, {
+  const created = await client.mutation(api.gateway.createDeal, { ...gateway,
     truckId, clientName: name, clientPhone: phone, ...(by ? { token: by } : {}), ...(kind === "rental" ? { startDate: "2027-01-10", endDate: "2027-01-14" } : {}),
     message: "Demande de démonstration",
   });

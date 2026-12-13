@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { CircleCheck, Send } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -10,6 +10,8 @@ import { useLang, useT } from "~/lib/i18n";
 import { useSession } from "~/lib/session";
 import { dealInputError, priceOfferError, rentalDays, type MarketplaceMode } from "~/shared/marketplace";
 import { zones, type Zone } from "~/shared/zones";
+import { callGateway } from "~/lib/gateway-client";
+import { BotCheck } from "~/components/bot-check";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -21,7 +23,7 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
 }) {
   const t = useT();
   const { session, token } = useSession();
-  const create = useMutation(api.deals.create);
+  const [botToken, setBotToken] = useState<string>();
   const me = useQuery(api.users.me, token && session?.role !== "admin" ? { token } : "skip");
   const [form, setForm] = useState({ clientName: "", clientPhone: "", clientZone: "", startDate: "", endDate: "", message: "", website: "", offerMin: "", offerMax: "" });
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -51,8 +53,8 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
     setBusy(true);
     setError(null);
     try {
-      const result = await create({
-        truckId, clientName: input.clientName, clientPhone: input.clientPhone, startDate: input.startDate, endDate: input.endDate, clientZone: (value("clientZone") || undefined) as Zone | undefined, message: form.message,
+      const result = await callGateway("deals", { // relais serveur : limites par IP, anti-robot
+        botToken, truckId, clientName: input.clientName, clientPhone: input.clientPhone, startDate: input.startDate, endDate: input.endDate, clientZone: (value("clientZone") || undefined) as Zone | undefined, message: form.message,
         offerMin: offer.min, offerMax: offer.max,
         token: token ?? undefined, website: form.website || undefined,
       });
@@ -125,6 +127,7 @@ export function DealRequestForm({ truckId, kind, priceDay, listedPrice, negotiab
       <label htmlFor="deal-website">Website</label>
       <input id="deal-website" tabIndex={-1} autoComplete="off" value={form.website} onChange={set("website")} />
     </div>
+    <BotCheck lang={lang} onToken={setBotToken} />
     {error && <FormMessage>{error}</FormMessage>}
     <Button type="submit" size="lg" disabled={busy}><Send aria-hidden="true" />{busy ? t.market.sending : t.market.send}</Button>
   </form>;

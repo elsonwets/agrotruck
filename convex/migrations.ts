@@ -5,7 +5,7 @@ import { ensureProfiles } from "./lib/profiles";
 import { neutralName } from "./lib/names";
 import { looksLikePhone, maskContacts } from "../src/shared/contacts";
 import type { Doc } from "./_generated/dataModel";
-import { classOfType, listingClass } from "../src/shared/domain";
+import { classOfType, listingClass, normalizePhone } from "../src/shared/domain";
 import { commissionAmount, isMarketplace } from "../src/shared/marketplace";
 
 // Migration douce des comptes vers les profils multiples (à lancer une fois après le déploiement) :
@@ -172,5 +172,60 @@ export const maskExistingTexts = internalMutation({
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.maskExistingTexts, { table, cursor: page.continueCursor });
     else if (next) await ctx.scheduler.runAfter(0, internal.migrations.maskExistingTexts, { table: next, cursor: null });
     return { table, updated, done: page.isDone };
+  },
+});
+
+// Numéros normalisés (audit B1, à lancer une fois après le déploiement) :
+//   npx convex run migrations:normalizePhoneKeys
+// Recalcule la clé des comptes (« 00245… », « +245… », numéro local à 9 chiffres → « 245… ») puis celle des
+// demandes de location / achat. Deux comptes qui tombent sur la même clé ne sont JAMAIS fusionnés : le second garde
+// son ancienne clé et il est listé (journal Convex) ; migrations:findPhoneDuplicates donne la liste à examiner.
+export const normalizePhoneKeys = internalMutation({
+  args: { table: v.optional(v.union(v.literal("users"), v.literal("dealRequests"))), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { table = "users", cursor }) => {
+    let updated = 0;
+    const duplicates: { userId: string; phone: string; key: string }[] = [];
+    let page;
+    if (table === "users") {
+      page = await ctx.db.query("users").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const user of page.page) {
+        const key = normalizePhone(user.phone);
+        if (key === user.phoneKey) continue;
+        const other = await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", key)).first();
+        if (other && other._id !== user._id) {
+          duplicates.push({ userId: user._id, phone: user.phone, key });
+          console.warn(`normalizePhoneKeys : doublon possible ${user._id} (${key}) avec ${other._id}`);
+          continue;
+        }
+        await ctx.db.patch("users", user._id, { phoneKey: key });
+        updated++;
+      }
+    } else {
+      page = await ctx.db.query("dealRequests").paginate({ numItems: 100, cursor: cursor ?? null });
+      for (const deal of page.page) {
+        const key = normalizePhone(deal.clientPhone);
+        if (key === deal.clientPhoneKey) continue;
+        await ctx.db.patch("dealRequests", deal._id, { clientPhoneKey: key });
+        updated++;
+      }
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.normalizePhoneKeys, { table, cursor: page.continueCursor });
+    else if (table === "users") await ctx.scheduler.runAfter(0, internal.migrations.normalizePhoneKeys, { table: "dealRequests", cursor: null });
+    return { table, updated, duplicates, done: page.isDone };
+  },
+});
+
+// Lecture seule : comptes dont les numéros désignent le même téléphone (ex. « 00245 955… » et « +245 955… »).
+// À examiner à la main (garder un compte, changer le numéro de l'autre par users.adminSetPhone).
+export const findPhoneDuplicates = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const users = await ctx.db.query("users").take(5000);
+    const groups = new Map<string, { userId: string; phone: string; displayName: string; createdAt: number }[]>();
+    for (const user of users) {
+      const key = normalizePhone(user.phone);
+      groups.set(key, [...(groups.get(key) ?? []), { userId: user._id, phone: user.phone, displayName: user.displayName, createdAt: user._creationTime }]);
+    }
+    return [...groups.entries()].filter(([, accounts]) => accounts.length > 1).map(([key, accounts]) => ({ key, accounts }));
   },
 });

@@ -10,7 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -20,18 +20,18 @@ describe("auth", () => {
     const t = convexTest(schema, modules);
     const token = await signup(t, "producer", "+245955000300");
     expect(await t.query(api.auth.session, { token })).toMatchObject({ role: "producer" });
-    expect(await t.mutation(api.auth.signup, { role: "transporter", phone: "+245 955 000 300", pin: "582914", displayName: "Autre" })).toEqual({ ok: false, error: "phone_taken" });
-    expect(await t.mutation(api.auth.signup, { role: "producer", phone: "+245955000301", pin: "12" })).toEqual({ ok: false, error: "invalid_pin" });
+    expect(await t.mutation(internal.auth.signup, { role: "transporter", phone: "+245 955 000 300", pin: "582914", displayName: "Autre" })).toEqual({ ok: false, error: "phone_taken" });
+    expect(await t.mutation(internal.auth.signup, { role: "producer", phone: "+245955000301", pin: "12" })).toEqual({ ok: false, error: "invalid_pin" });
   });
 
   it("logs in with the PIN and locks the number after 5 failures", async () => {
     const t = convexTest(schema, modules);
     await signup(t, "producer", "+245955000302");
-    expect(await t.mutation(api.auth.login, { phone: "+245955000302", pin: "582914" })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000302", pin: "582914" })).toMatchObject({ ok: true });
     for (let attempt = 0; attempt < 5; attempt++) {
-      expect(await t.mutation(api.auth.login, { phone: "+245955000302", pin: "0000" })).toEqual({ ok: false, error: "invalid_credentials" });
+      expect(await t.mutation(internal.auth.login, { phone: "+245955000302", pin: "0000" })).toEqual({ ok: false, error: "invalid_credentials" });
     }
-    expect(await t.mutation(api.auth.login, { phone: "+245955000302", pin: "582914" })).toEqual({ ok: false, error: "locked" });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000302", pin: "582914" })).toEqual({ ok: false, error: "locked" });
   });
 
   it("logs out and ignores unknown tokens", async () => {
@@ -47,10 +47,10 @@ describe("audit H1 : le numéro ne sert jamais de nom", () => {
   it("requires a name without a phone number at signup and in the profile", async () => {
     const t = convexTest(schema, modules);
     const base = { role: "transporter" as const, phone: "+245955000310", pin: "582914" };
-    expect(await t.mutation(api.auth.signup, base)).toEqual({ ok: false, error: "invalid_name" });
-    expect(await t.mutation(api.auth.signup, { ...base, displayName: "+245 955 000 310" })).toEqual({ ok: false, error: "name_has_phone" });
-    expect(await t.mutation(api.auth.signup, { ...base, displayName: "Braima", companyName: "Transportes 955000310" })).toEqual({ ok: false, error: "name_has_phone" });
-    const result = await t.mutation(api.auth.signup, { ...base, displayName: "Braima" });
+    expect(await t.mutation(internal.auth.signup, base)).toEqual({ ok: false, error: "invalid_name" });
+    expect(await t.mutation(internal.auth.signup, { ...base, displayName: "+245 955 000 310" })).toEqual({ ok: false, error: "name_has_phone" });
+    expect(await t.mutation(internal.auth.signup, { ...base, displayName: "Braima", companyName: "Transportes 955000310" })).toEqual({ ok: false, error: "name_has_phone" });
+    const result = await t.mutation(internal.auth.signup, { ...base, displayName: "Braima" });
     if (!result.ok) throw new Error(result.error);
     await expect(t.mutation(api.users.updateProfile, { token: result.token, displayName: "Braima 95 500 03 10" })).rejects.toThrow(/name_has_phone/);
     await expect(t.mutation(api.users.updateProfile, { token: result.token, displayName: "  " })).rejects.toThrow(/invalid_name/);
@@ -82,9 +82,9 @@ describe("audit H2 : PIN et blocage", () => {
   it("refuses short or trivial PINs for new accounts and resets", async () => {
     const t = convexTest(schema, modules);
     const base = { role: "producer" as const, phone: "+245955000330", displayName: "Awa" };
-    expect(await t.mutation(api.auth.signup, { ...base, pin: "4821" })).toEqual({ ok: false, error: "invalid_pin" });
-    expect(await t.mutation(api.auth.signup, { ...base, pin: "123456" })).toEqual({ ok: false, error: "weak_pin" });
-    expect(await t.mutation(api.auth.signup, { ...base, pin: "582914" })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.auth.signup, { ...base, pin: "4821" })).toEqual({ ok: false, error: "invalid_pin" });
+    expect(await t.mutation(internal.auth.signup, { ...base, pin: "123456" })).toEqual({ ok: false, error: "weak_pin" });
+    expect(await t.mutation(internal.auth.signup, { ...base, pin: "582914" })).toMatchObject({ ok: true });
     await expect(t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000009", pin: "111111", displayName: "Admin" })).rejects.toThrow(/weak_pin/);
   });
 
@@ -93,10 +93,10 @@ describe("audit H2 : PIN et blocage", () => {
     await t.run(async (ctx) => {
       await ctx.db.insert("users", { phone: "+245955000340", phoneKey: "245955000340", passwordHash: await hashPassword("4821"), role: "producer", profiles: ["producer"], displayName: "Ancien" });
     });
-    const login = await t.mutation(api.auth.login, { phone: "+245955000340", pin: "4821" });
+    const login = await t.mutation(internal.auth.login, { phone: "+245955000340", pin: "4821" });
     if (!login.ok) throw new Error(login.error);
     expect(login.pinUpgrade).toBe(true);
-    const other = await t.mutation(api.auth.login, { phone: "+245955000340", pin: "4821" });
+    const other = await t.mutation(internal.auth.login, { phone: "+245955000340", pin: "4821" });
     if (!other.ok) throw new Error(other.error);
     expect(await t.mutation(api.users.changePin, { token: login.token, currentPin: "0000", newPin: "730291" })).toEqual({ ok: false, error: "invalid_credentials" });
     expect(await t.mutation(api.users.changePin, { token: login.token, currentPin: "4821", newPin: "222222" })).toEqual({ ok: false, error: "weak_pin" });
@@ -104,20 +104,20 @@ describe("audit H2 : PIN et blocage", () => {
     // Cet appareil reste connecté, les autres sont déconnectés.
     expect(await t.query(api.auth.session, { token: login.token })).not.toBeNull();
     expect(await t.query(api.auth.session, { token: other.token })).toBeNull();
-    expect(await t.mutation(api.auth.login, { phone: "+245955000340", pin: "4821" })).toEqual({ ok: false, error: "invalid_credentials" });
-    expect(await t.mutation(api.auth.login, { phone: "+245955000340", pin: "730291" })).toMatchObject({ ok: true, pinUpgrade: false });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000340", pin: "4821" })).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000340", pin: "730291" })).toMatchObject({ ok: true, pinUpgrade: false });
   });
 
   it("locks longer after each new series of failures, and answers the same for unknown numbers", async () => {
     const t = convexTest(schema, modules);
     await signup(t, "producer", "+245955000350");
-    const fail = async () => { for (let index = 0; index < 5; index++) await t.mutation(api.auth.login, { phone: "+245955000350", pin: "000001" }); };
+    const fail = async () => { for (let index = 0; index < 5; index++) await t.mutation(internal.auth.login, { phone: "+245955000350", pin: "000001" }); };
     const lockMinutes = () => t.run(async (ctx) => {
-      const record = (await ctx.db.query("attempts").withIndex("by_key", (q) => q.eq("key", "login:245955000350")).unique())!;
+      const record = (await ctx.db.query("attempts").withIndex("by_key", (q) => q.eq("key", "login:245955000350:direct")).unique())!;
       return Math.round((record.lockedUntil! - Date.now()) / 60_000);
     });
     const expireLock = () => t.run(async (ctx) => {
-      const record = (await ctx.db.query("attempts").withIndex("by_key", (q) => q.eq("key", "login:245955000350")).unique())!;
+      const record = (await ctx.db.query("attempts").withIndex("by_key", (q) => q.eq("key", "login:245955000350:direct")).unique())!;
       await ctx.db.patch("attempts", record._id, { lockedUntil: Date.now() - 1, since: Date.now() - 20 * 60_000 });
     });
     await fail();
@@ -131,7 +131,7 @@ describe("audit H2 : PIN et blocage", () => {
     await expireLock();
     await fail();
     expect(await lockMinutes()).toBe(240); // plafond
-    expect(await t.mutation(api.auth.login, { phone: "+245955999999", pin: "582914" })).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955999999", pin: "582914" })).toEqual({ ok: false, error: "invalid_credentials" });
   });
 });
 
@@ -139,15 +139,15 @@ describe("audit H3 : sessions", () => {
   it("closes every session when the admin resets the PIN, and on « log out everywhere »", async () => {
     const t = convexTest(schema, modules);
     await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Admin" });
-    const admin = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+    const admin = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
     if (!admin.ok) throw new Error(admin.error);
     const first = await signup(t, "producer", "+245955000360");
     const userId = (await t.query(api.auth.session, { token: first }))!.userId;
     await t.mutation(api.users.resetPin, { token: admin.token, userId, pin: "730291" });
     expect(await t.query(api.auth.session, { token: first })).toBeNull();
 
-    const a = await t.mutation(api.auth.login, { phone: "+245955000360", pin: "730291" });
-    const b = await t.mutation(api.auth.login, { phone: "+245955000360", pin: "730291" });
+    const a = await t.mutation(internal.auth.login, { phone: "+245955000360", pin: "730291" });
+    const b = await t.mutation(internal.auth.login, { phone: "+245955000360", pin: "730291" });
     if (!a.ok || !b.ok) throw new Error("login");
     await t.mutation(api.auth.logoutAll, { token: a.token });
     expect(await t.query(api.auth.session, { token: a.token })).toBeNull();
@@ -157,7 +157,7 @@ describe("audit H3 : sessions", () => {
   it("gives the admin a 12-hour session and refuses an expired session in mutations", async () => {
     const t = convexTest(schema, modules);
     await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Admin" });
-    const admin = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+    const admin = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
     if (!admin.ok) throw new Error(admin.error);
     const hours = await t.run(async (ctx) => Math.round(((await ctx.db.query("sessions").first())!.expiresAt - Date.now()) / 3_600_000));
     expect(hours).toBe(12);
@@ -176,13 +176,13 @@ describe("admin", () => {
     const t = convexTest(schema, modules);
     await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Admin" });
     await expect(t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000002", pin: "604817", displayName: "Other" })).rejects.toThrow();
-    const admin = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+    const admin = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
     if (!admin.ok) throw new Error("admin login");
     const token = await signup(t, "transporter", "+245955000400");
     const session = await t.query(api.auth.session, { token });
     await t.mutation(api.users.setDisabled, { token: admin.token, userId: session!.userId, disabled: true });
     expect(await t.query(api.auth.session, { token })).toBeNull();
-    expect(await t.mutation(api.auth.login, { phone: "+245955000400", pin: "582914" })).toEqual({ ok: false, error: "disabled" });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000400", pin: "582914" })).toEqual({ ok: false, error: "disabled" });
     await expect(t.query(api.users.list, { token })).rejects.toThrow();
   });
 });
@@ -259,14 +259,14 @@ describe("audit M10 : empreintes des PIN", () => {
     });
     vi.stubEnv("PIN_PEPPER", "poivre-de-test");
     try {
-      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
+      expect(await t.mutation(internal.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
       expect(await stored()).toMatch(/^pbkdf2p\$310000\$/);
-      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
-      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582915" })).toEqual({ ok: false, error: "invalid_credentials" });
+      expect(await t.mutation(internal.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
+      expect(await t.mutation(internal.auth.login, { phone: "+245955000380", pin: "582915" })).toEqual({ ok: false, error: "invalid_credentials" });
     } finally {
       vi.unstubAllEnvs();
     }
     // Sans le poivre, une empreinte poivrée ne peut plus être vérifiée : il ne faut jamais perdre PIN_PEPPER.
-    expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toEqual({ ok: false, error: "invalid_credentials" });
+    expect(await t.mutation(internal.auth.login, { phone: "+245955000380", pin: "582914" })).toEqual({ ok: false, error: "invalid_credentials" });
   });
 });

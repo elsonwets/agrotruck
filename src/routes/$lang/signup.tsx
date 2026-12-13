@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useMutation } from "convex/react";
 import { ArrowLeft } from "lucide-react";
-import { api } from "../../../convex/_generated/api";
 import { answersFor, emptyAnswers, ProfileCards, ProfileQuestions, StepHeader, type ProfileAnswers } from "~/components/profiles/onboarding";
 import { GuestOnly } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
@@ -15,6 +13,8 @@ import { newPinError } from "~/shared/pin";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
 import { isProfile, PROFILES, type Lang, type Profile } from "~/shared/domain";
+import { callGateway } from "~/lib/gateway-client";
+import { BotCheck } from "~/components/bot-check";
 
 export const Route = createFileRoute("/$lang/signup")({
   // ?profile=producer|transporter|owner pré-sélectionne le profil (boutons de l'accueil) ; ?role= reste accepté.
@@ -35,7 +35,7 @@ function SignupPage() {
   const lang = useLang();
   const t = useT();
   const { signIn, setSpace } = useSession();
-  const signup = useMutation(api.auth.signup);
+  const [botToken, setBotToken] = useState<string>();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [profile, setProfile] = useState<Profile | undefined>(Route.useSearch().profile);
   const [form, setForm] = useState({ displayName: "", companyName: "", phone: "", pin: "", pinConfirm: "" });
@@ -63,8 +63,8 @@ function SignupPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await signup({
-        role: profile, lang, phone: form.phone, pin: form.pin,
+      const result = await callGateway("auth/signup", { // relais serveur : limites par IP, anti-robot
+        botToken, role: profile, lang, phone: form.phone, pin: form.pin,
         displayName: form.displayName, companyName: form.companyName || undefined, ...answersFor(profile, answers),
       });
       if (result.ok) {
@@ -109,6 +109,7 @@ function SignupPage() {
       {step === 3 && profile && <form onSubmit={finish} className="grid gap-5">
         <StepHeader step={3} total={3} title={t.profiles.questionsTitle[profile]} intro={t.profiles.questionsIntro[profile]} />
         <ProfileQuestions profile={profile} answers={answers} onChange={setAnswers} />
+        <BotCheck lang={lang} onToken={setBotToken} />
         {error && <FormMessage>{error}</FormMessage>}
         <div className="flex flex-wrap justify-between gap-2">{back}<Button type="submit" size="lg" disabled={busy}>{busy ? t.auth.signingUp : t.auth.submitSignup}</Button></div>
       </form>}

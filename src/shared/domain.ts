@@ -65,4 +65,19 @@ export const MISSION_EVENT_TYPES = ["created", "assigned", "loaded", "delivered"
 export type MissionEventType = (typeof MISSION_EVENT_TYPES)[number];
 
 export const PIN_PATTERN = /^\d{4,6}$/;
-export const normalizePhone = (phone: string) => phone.replace(/\D/g, "");
+// Clé d'un numéro (unicité, recherche), audit B1 : chiffres seuls, préfixe international « 00 » retiré, indicatif
+// 245 ajouté à un numéro local de Guinée-Bissau (9 chiffres sans « + »). « 00245 955 000 002 », « +245955000002 »
+// et « 955 000 002 » donnent tous « 245955000002 ».
+export const GB_COUNTRY_CODE = "245";
+export function normalizePhone(phone: string): string {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.length === 9 && !phone.trim().startsWith("+")) digits = GB_COUNTRY_CODE + digits;
+  return digits;
+}
+
+// Clés à essayer pour retrouver un compte : la clé normalisée, puis l'ancienne (chiffres seuls) tant que la
+// migration migrations:normalizePhoneKeys n'est pas passée.
+export function phoneKeys(phone: string): string[] {
+  return [...new Set([normalizePhone(phone), phone.replace(/\D/g, "")])].filter(Boolean);
+}

@@ -1,11 +1,11 @@
-import { ConvexError, v } from "convex/values";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import { ConvexError, v, type ObjectType } from "convex/values";
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { listingClass, normalizePhone } from "../src/shared/domain";
 import {
   canMoveDeal, commissionActivity, commissionAmount, dealClass, dealInputError, DEAL_STATUSES, DEAL_TEXT_LIMITS, isMarketplace, isOpenDeal, listedPrice, meterUnit, priceOfferError, rentalDays, type DealStatus,
 } from "../src/shared/marketplace";
-import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
+import { DEAL_IP_LIMIT, isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
 import { newSessionToken, sha256 } from "./lib/security";
 import { addMember, dealEvent, findThread } from "./lib/threads";
@@ -31,107 +31,115 @@ type CreateResult = { ok: true; guestToken?: string } | {
 
 const clip = (value: string | undefined, max: number) => value?.trim().slice(0, max) ?? "";
 
-export const create = mutation({
-  args: {
-    truckId: v.id("trucks"),
-    clientName: v.string(),
-    clientPhone: v.string(),
-    clientZone: v.optional(vZone),
-    startDate: v.optional(v.string()),
-    endDate: v.optional(v.string()),
-    message: v.optional(v.string()),
-    // Fourchette proposée (annonce « prix négociable ») : par jour pour la location, totale pour la vente
-    offerMin: v.optional(v.number()),
-    offerMax: v.optional(v.number()),
-    token: v.optional(v.string()), // facultatif : relie la demande au compte connecté (profil Client)
-    website: v.optional(v.string()), // piège à robots : champ caché, toujours vide pour un humain
-  },
-  handler: async (ctx, args): Promise<CreateResult> => {
-    // Robot : on fait comme si tout allait bien, sans rien enregistrer.
-    if (args.website) return { ok: true };
-    const now = Date.now();
-    const phoneKey = normalizePhone(args.clientPhone);
-    if (phoneKey && (await isLocked(ctx, `deal:${phoneKey}`, now))) return { ok: false, error: "rate_limited" };
-    if (await isLocked(ctx, `deal-truck:${args.truckId}`, now)) return { ok: false, error: "rate_limited" };
+export const createArgs = {
+  truckId: v.id("trucks"),
+  clientName: v.string(),
+  clientPhone: v.string(),
+  clientZone: v.optional(vZone),
+  startDate: v.optional(v.string()),
+  endDate: v.optional(v.string()),
+  message: v.optional(v.string()),
+  // Fourchette proposée (annonce « prix négociable ») : par jour pour la location, totale pour la vente
+  offerMin: v.optional(v.number()),
+  offerMax: v.optional(v.number()),
+  token: v.optional(v.string()), // facultatif : relie la demande au compte connecté (profil Client)
+  website: v.optional(v.string()), // piège à robots : champ caché, toujours vide pour un humain
+};
 
-    const truck = await ctx.db.get("trucks", args.truckId);
-    if (!truck || truck.hidden || !isMarketplace(truck.listingMode) || !(await visibleOwner(ctx, truck))) return { ok: false, error: "not_found" };
-    const kind = truck.listingMode;
-    const input = {
-      kind,
-      clientName: clip(args.clientName, DEAL_TEXT_LIMITS.name),
-      clientPhone: clip(args.clientPhone, DEAL_TEXT_LIMITS.phone),
-      startDate: kind === "rental" ? args.startDate || undefined : undefined,
-      endDate: kind === "rental" ? args.endDate || undefined : undefined,
-    };
-    const error = dealInputError(input);
-    if (error) return { ok: false, error };
-    const offer = { min: args.offerMin, max: args.offerMax };
-    const offerError = priceOfferError(offer, { negotiable: truck.negotiable ?? false, listedPrice: listedPrice(kind, truck) });
-    if (offerError) return { ok: false, error: offerError };
-    const client = await getSessionUser(ctx, args.token);
-    if (client && client._id === truck.ownerId) return { ok: false, error: "own_listing" };
+// `ip` : empreinte de l'adresse IP, donnée par le relais serveur (convex/gateway.ts) ; absente en appel interne.
+export async function createHandler(ctx: MutationCtx, args: ObjectType<typeof createArgs>, ip?: string): Promise<CreateResult> {
+  // Robot : on fait comme si tout allait bien, sans rien enregistrer.
+  if (args.website) return { ok: true };
+  const now = Date.now();
+  const phoneKey = normalizePhone(args.clientPhone);
+  // Par adresse IP (relais serveur) : un robot qui change de numéro ne remplit plus la boîte de l'admin.
+  if (ip) {
+    if (await isLocked(ctx, `deal-ip:${ip}`, now)) return { ok: false, error: "rate_limited" };
+    await recordAttempt(ctx, `deal-ip:${ip}`, DEAL_IP_LIMIT, now);
+  }
+  if (phoneKey && (await isLocked(ctx, `deal:${phoneKey}`, now))) return { ok: false, error: "rate_limited" };
+  if (await isLocked(ctx, `deal-truck:${args.truckId}`, now)) return { ok: false, error: "rate_limited" };
 
-    // Les demandes valides comptent : 5 par numéro et 30 par annonce, par heure.
-    await recordAttempt(ctx, `deal-truck:${truck._id}`, DEAL_TRUCK_LIMIT, now);
-    await recordAttempt(ctx, `deal:${phoneKey}`, DEAL_PHONE_LIMIT, now);
+  const truck = await ctx.db.get("trucks", args.truckId);
+  if (!truck || truck.hidden || !isMarketplace(truck.listingMode) || !(await visibleOwner(ctx, truck))) return { ok: false, error: "not_found" };
+  const kind = truck.listingMode;
+  const input = {
+    kind,
+    clientName: clip(args.clientName, DEAL_TEXT_LIMITS.name),
+    clientPhone: clip(args.clientPhone, DEAL_TEXT_LIMITS.phone),
+    startDate: kind === "rental" ? args.startDate || undefined : undefined,
+    endDate: kind === "rental" ? args.endDate || undefined : undefined,
+  };
+  const error = dealInputError(input);
+  if (error) return { ok: false, error };
+  const offer = { min: args.offerMin, max: args.offerMax };
+  const offerError = priceOfferError(offer, { negotiable: truck.negotiable ?? false, listedPrice: listedPrice(kind, truck) });
+  if (offerError) return { ok: false, error: offerError };
+  const client = await getSessionUser(ctx, args.token);
+  if (client && client._id === truck.ownerId) return { ok: false, error: "own_listing" };
 
-    // Compte connecté : la demande est rattachée à son profil Client (ajouté s'il ne l'avait pas encore).
-    if (client && client.role !== "admin" && !hasProfile(client, "producer")) {
-      await ctx.db.patch("users", client._id, { profiles: [...(await ensureProfiles(ctx, client)), "producer"] });
+  // Les demandes valides comptent : 5 par numéro et 30 par annonce, par heure.
+  await recordAttempt(ctx, `deal-truck:${truck._id}`, DEAL_TRUCK_LIMIT, now);
+  await recordAttempt(ctx, `deal:${phoneKey}`, DEAL_PHONE_LIMIT, now);
+
+  // Compte connecté : la demande est rattachée à son profil Client (ajouté s'il ne l'avait pas encore).
+  if (client && client.role !== "admin" && !hasProfile(client, "producer")) {
+    await ctx.db.patch("users", client._id, { profiles: [...(await ensureProfiles(ctx, client)), "producer"] });
+  }
+  const hasOffer = offer.min !== undefined && offer.max !== undefined;
+  // Lien de suivi secret (sans compte) : seule son empreinte est gardée ; un nouveau lien remplace l'ancien.
+  const guestToken = newSessionToken();
+  const fields = {
+    ...input,
+    clientPhoneKey: phoneKey,
+    clientZone: args.clientZone,
+    clientUserId: client?._id,
+    message: clip(args.message, DEAL_TEXT_LIMITS.message),
+    offerMin: hasOffer ? Math.round(offer.min!) : undefined,
+    offerMax: hasOffer ? Math.round(offer.max!) : undefined,
+    offerStatus: hasOffer ? "pending" as const : undefined,
+    offerAnsweredAt: undefined,
+    guestTokenHash: await sha256(guestToken),
+    guestExpiresAt: now + GUEST_LINK_DAYS * 86_400_000,
+    updatedAt: now,
+  };
+  const announce = async (id: Id<"dealRequests">) => {
+    const deal = (await ctx.db.get("dealRequests", id))!;
+    // Fil client : la demande complète ; fil propriétaire : dates et proposition seulement, jamais le client.
+    await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null, message: deal.message }, ["client"]);
+    await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null }, ["owner"]);
+    if (hasOffer) await dealEvent(ctx, deal, "offer_made", { kind, min: deal.offerMin, max: deal.offerMax });
+  };
+  // Même véhicule, demande encore ouverte du MÊME compte connecté : mise à jour au lieu d'un doublon. Jamais sur la
+  // seule foi du numéro : n'importe qui peut taper le numéro d'un autre (audit C2). Le lien secret et le compte
+  // rattachés à une demande ne sont jamais remplacés ; sans preuve, une nouvelle demande est créée.
+  if (client) {
+    const mine = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", client._id)).order("desc").take(200);
+    const previous = mine.find((deal) => deal.truckId === truck._id && (deal.status === "new" || deal.status === "contacted"));
+    if (previous) {
+      const { guestTokenHash: _hash, guestExpiresAt: _expires, clientUserId: _user, ...update } = fields;
+      await ctx.db.patch("dealRequests", previous._id, update);
+      await announce(previous._id);
+      return { ok: true };
     }
-    const hasOffer = offer.min !== undefined && offer.max !== undefined;
-    // Lien de suivi secret (sans compte) : seule son empreinte est gardée ; un nouveau lien remplace l'ancien.
-    const guestToken = newSessionToken();
-    const fields = {
-      ...input,
-      clientPhoneKey: phoneKey,
-      clientZone: args.clientZone,
-      clientUserId: client?._id,
-      message: clip(args.message, DEAL_TEXT_LIMITS.message),
-      offerMin: hasOffer ? Math.round(offer.min!) : undefined,
-      offerMax: hasOffer ? Math.round(offer.max!) : undefined,
-      offerStatus: hasOffer ? "pending" as const : undefined,
-      offerAnsweredAt: undefined,
-      guestTokenHash: await sha256(guestToken),
-      guestExpiresAt: now + GUEST_LINK_DAYS * 86_400_000,
-      updatedAt: now,
-    };
-    const announce = async (id: Id<"dealRequests">) => {
-      const deal = (await ctx.db.get("dealRequests", id))!;
-      // Fil client : la demande complète ; fil propriétaire : dates et proposition seulement, jamais le client.
-      await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null, message: deal.message }, ["client"]);
-      await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null }, ["owner"]);
-      if (hasOffer) await dealEvent(ctx, deal, "offer_made", { kind, min: deal.offerMin, max: deal.offerMax });
-    };
-    // Même véhicule, demande encore ouverte du MÊME compte connecté : mise à jour au lieu d'un doublon. Jamais sur la
-    // seule foi du numéro : n'importe qui peut taper le numéro d'un autre (audit C2). Le lien secret et le compte
-    // rattachés à une demande ne sont jamais remplacés ; sans preuve, une nouvelle demande est créée.
-    if (client) {
-      const mine = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", client._id)).order("desc").take(200);
-      const previous = mine.find((deal) => deal.truckId === truck._id && (deal.status === "new" || deal.status === "contacted"));
-      if (previous) {
-        const { guestTokenHash: _hash, guestExpiresAt: _expires, clientUserId: _user, ...update } = fields;
-        await ctx.db.patch("dealRequests", previous._id, update);
-        await announce(previous._id);
-        return { ok: true };
-      }
-    }
-    const id = await ctx.db.insert("dealRequests", {
-      ...fields,
-      truckId: truck._id,
-      ownerId: truck.ownerId,
-      truckName: truck.name,
-      truckCategory: truck.category,
-      truckClass: listingClass(truck), // la commission suit la catégorie de l'annonce (camion ou engin)
-      status: "new",
-      history: [{ status: "new", at: now }],
-      notes: "",
-    });
-    await announce(id);
-    return { ok: true, guestToken };
-  },
-});
+  }
+  const id = await ctx.db.insert("dealRequests", {
+    ...fields,
+    truckId: truck._id,
+    ownerId: truck.ownerId,
+    truckName: truck.name,
+    truckCategory: truck.category,
+    truckClass: listingClass(truck), // la commission suit la catégorie de l'annonce (camion ou engin)
+    status: "new",
+    history: [{ status: "new", at: now }],
+    notes: "",
+  });
+  await announce(id);
+  return { ok: true, guestToken };
+}
+
+// Interne : le site passe par le relais serveur (limites par IP, anti-robot).
+export const create = internalMutation({ args: createArgs, handler: (ctx, args) => createHandler(ctx, args) });
 
 // Suivi d'une demande par son lien secret (client sans compte) : statut, véhicule, proposition. Jamais le
 // propriétaire. Le fil avec AgroTrucks se lit par messages.byTarget avec le même jeton.

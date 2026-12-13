@@ -10,7 +10,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -82,7 +82,7 @@ describe("profils", () => {
     const t = convexTest(schema, modules);
     const owner = await signup(t, "owner", "+245955000903", { companyName: "Locações Secretas" });
     const truckId = await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3, owner)) });
-    const sent = await t.mutation(api.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
+    const sent = await t.mutation(internal.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
     const client = await signup(t, "producer", "+245955000904");
     // Le numéro seul ne suffit pas (il n'est pas vérifié) : la demande est rattachée avec son lien secret.
     expect(await t.query(api.deals.mine, { token: client })).toHaveLength(0);
@@ -133,7 +133,7 @@ describe("migration des anciens comptes", () => {
       });
     });
     expect((await t.query(api.auth.session, { token }))?.profiles).toEqual(["transporter"]);
-    const login = await t.mutation(api.auth.login, { phone: "+245955000905", pin: "582914" });
+    const login = await t.mutation(internal.auth.login, { phone: "+245955000905", pin: "582914" });
     expect(login).toMatchObject({ ok: true, profiles: ["transporter", "owner"] });
   });
 });

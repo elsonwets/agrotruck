@@ -14,6 +14,7 @@ import type * as deals from "../deals.js";
 import type * as devSeed from "../devSeed.js";
 import type * as drivers from "../drivers.js";
 import type * as fleet from "../fleet.js";
+import type * as gateway from "../gateway.js";
 import type * as lib_attempts from "../lib/attempts.js";
 import type * as lib_fleet from "../lib/fleet.js";
 import type * as lib_missionView from "../lib/missionView.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   devSeed: typeof devSeed;
   drivers: typeof drivers;
   fleet: typeof fleet;
+  gateway: typeof gateway;
   "lib/attempts": typeof lib_attempts;
   "lib/fleet": typeof lib_fleet;
   "lib/missionView": typeof lib_missionView;

@@ -15,14 +15,14 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}` });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}` });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
   await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+  const result = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
@@ -101,8 +101,8 @@ describe("commission selon la catégorie", () => {
     const machineId = await t.mutation(api.trucks.create, { token: owner, ...base, photoIds: await photos(t, owner), vehicleClass: "machine", category: "chargeuse", name: "Chargeuse" });
     const truckId = await t.mutation(api.trucks.create, { token: owner, ...base, photoIds: await photos(t, owner), vehicleClass: "truck", name: "Camion" });
     const ask = { clientName: "Awa", startDate: "2027-02-01", endDate: "2027-02-02", offerMin: 40_000, offerMax: 50_000 };
-    await t.mutation(api.deals.create, { ...ask, truckId: machineId, clientPhone: "+245 966 000 001" });
-    await t.mutation(api.deals.create, { ...ask, truckId, clientPhone: "+245 966 000 002" });
+    await t.mutation(internal.deals.create, { ...ask, truckId: machineId, clientPhone: "+245 966 000 001" });
+    await t.mutation(internal.deals.create, { ...ask, truckId, clientPhone: "+245 966 000 002" });
 
     const requests = await t.query(api.deals.ownerSummary, { token: owner });
     expect(requests.map((request) => request.truckClass).sort()).toEqual(["machine", "truck"]);

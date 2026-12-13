@@ -4,7 +4,8 @@ import { normalizePhone } from "../src/shared/domain";
 import { newPinError } from "../src/shared/pin";
 import { ensureProfiles } from "./lib/profiles";
 import { hashPassword, sha256, verifyPassword } from "./lib/security";
-import { isLocked, LOGIN_LIMIT, recordAttempt } from "./lib/attempts";
+import { clearLoginLocks, isLocked, LOGIN_LIMIT, recordAttempt } from "./lib/attempts";
+import { findUserByPhone } from "./auth";
 import { cleanCompany, cleanName } from "./lib/names";
 import { hasProfile, profilesOf, publicUser, requireUser, revokeSessions } from "./lib/session";
 import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
@@ -38,7 +39,7 @@ export const updateProfile = mutation({
     if (input.displayName !== undefined) patch.displayName = cleanName(input.displayName);
     // Le numéro sert d'identifiant et n'est pas vérifié : un compte ne peut pas le changer lui-même (sinon il prendrait
     // celui d'un autre, audit C3). Le champ reste accepté pour les anciennes versions de l'application, s'il est inchangé.
-    if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) throw new ConvexError({ code: "phone_change_admin" });
+    if (input.phone !== undefined && normalizePhone(input.phone) !== normalizePhone(user.phone)) throw new ConvexError({ code: "phone_change_admin" });
     if (input.companyName !== undefined) patch.companyName = cleanCompany(input.companyName);
     if (input.lang !== undefined) patch.lang = input.lang;
     if (hasProfile(user, "transporter")) {
@@ -94,7 +95,7 @@ export const changePin = mutation({
   handler: async (ctx, { token, currentPin, newPin }): Promise<{ ok: true } | { ok: false; error: "invalid_credentials" | "locked" | "invalid_pin" | "weak_pin" }> => {
     const user = await requireUser(ctx, token);
     const now = Date.now();
-    const key = `login:${user.phoneKey}`;
+    const key = `login:${normalizePhone(user.phone)}:pin-change`; // compté avec les autres blocages du numéro
     if (await isLocked(ctx, key, now)) return { ok: false, error: "locked" };
     if (!(await verifyPassword(currentPin, user.passwordHash))) {
       await recordAttempt(ctx, key, LOGIN_LIMIT, now); // résultat, pas une erreur : l'essai raté reste compté
@@ -142,8 +143,10 @@ export const resetPin = mutation({
     await requireUser(ctx, token, ["admin"]);
     const pinError = newPinError(pin);
     if (pinError) throw new ConvexError({ code: pinError });
-    if (!(await ctx.db.get("users", userId))) throw new ConvexError({ code: "not_found" });
+    const target = await ctx.db.get("users", userId);
+    if (!target) throw new ConvexError({ code: "not_found" });
     await ctx.db.patch("users", userId, { passwordHash: await hashPassword(pin), updatedAt: Date.now() });
+    await clearLoginLocks(ctx, normalizePhone(target.phone)); // le titulaire peut se reconnecter tout de suite
     // PIN réinitialisé (compte repris, téléphone perdu) : toutes les sessions ouvertes sont fermées (audit H3).
     await revokeSessions(ctx, userId);
     return null;
@@ -160,7 +163,7 @@ export const adminSetPhone = mutation({
     if (!/^\+?[\d\s-]{7,20}$/.test(phone.trim())) throw new ConvexError({ code: "invalid_phone" });
     const phoneKey = normalizePhone(phone);
     if (phoneKey === user.phoneKey) return null;
-    if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", phoneKey)).unique()) throw new ConvexError({ code: "phone_taken" });
+    if (await findUserByPhone(ctx, phone)) throw new ConvexError({ code: "phone_taken" });
     await ctx.db.patch("users", userId, { phone: phone.trim(), phoneKey, updatedAt: Date.now() });
     await revokeSessions(ctx, userId);
     return null;
@@ -175,7 +178,7 @@ export const bootstrapAdmin = internalMutation({
     if (await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "admin")).first()) throw new ConvexError({ code: "admin_exists" });
     const pinError = newPinError(pin);
     if (pinError) throw new ConvexError({ code: pinError });
-    if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", normalizePhone(phone))).unique()) {
+    if (await findUserByPhone(ctx, phone)) {
       throw new ConvexError({ code: "phone_taken" });
     }
     return ctx.db.insert("users", {

@@ -14,14 +14,14 @@ const OWNER_WHATSAPP = "+245966123456";
 const OWNER_NAME = "Djaló Locações";
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
   await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+  const result = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
@@ -99,15 +99,15 @@ describe("location / vente : demandes", () => {
   it("creates a request without an account, and refuses transport listings", async () => {
     const t = convexTest(schema, modules);
     const { truckId, owner } = await setup(t);
-    expect(await t.mutation(api.deals.create, { truckId, ...request })).toMatchObject({ ok: true });
-    expect(await t.mutation(api.deals.create, { truckId, ...request, startDate: undefined })).toEqual({ ok: false, error: "invalid_date" });
-    expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: "12" })).toEqual({ ok: false, error: "invalid_phone" });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, startDate: undefined })).toEqual({ ok: false, error: "invalid_date" });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, clientPhone: "12" })).toEqual({ ok: false, error: "invalid_phone" });
     await t.mutation(api.users.addProfile, { token: owner, profile: "transporter" });
     const transportId = await t.mutation(api.trucks.create, {
       token: owner, name: "Camion", category: "camion", listingMode: "transport", capacityTons: 10, zone: "gabu", location: "Gabú",
       serviceZones: [], goods: [], availability: "available", description: "", photoIds: [],
     });
-    expect(await t.mutation(api.deals.create, { truckId: transportId, ...request })).toEqual({ ok: false, error: "not_found" });
+    expect(await t.mutation(internal.deals.create, { truckId: transportId, ...request })).toEqual({ ok: false, error: "not_found" });
 
     const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
     expect(stored).toHaveLength(1);
@@ -117,14 +117,14 @@ describe("location / vente : demandes", () => {
   it("ignores bots, never merges anonymous requests and limits each phone number", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
-    expect(await t.mutation(api.deals.create, { truckId, ...request, website: "http://spam" })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, website: "http://spam" })).toMatchObject({ ok: true });
     expect(await t.run((ctx) => ctx.db.query("dealRequests").collect())).toHaveLength(0);
     for (let index = 0; index < 5; index++) {
-      expect(await t.mutation(api.deals.create, { truckId, ...request, message: `essai ${index}` })).toMatchObject({ ok: true });
+      expect(await t.mutation(internal.deals.create, { truckId, ...request, message: `essai ${index}` })).toMatchObject({ ok: true });
     }
     // Sans compte, rien ne prouve que c'est la même personne : chaque envoi est une demande à part (audit C2).
     expect(await t.run((ctx) => ctx.db.query("dealRequests").collect())).toHaveLength(5);
-    expect(await t.mutation(api.deals.create, { truckId, ...request })).toEqual({ ok: false, error: "rate_limited" });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request })).toEqual({ ok: false, error: "rate_limited" });
   });
 
   it("audit M1: a flood of requests never blocks the whole site, only the abused listing or number", async () => {
@@ -132,20 +132,20 @@ describe("location / vente : demandes", () => {
     const { truckId, owner } = await setup(t);
     const otherTruck = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3, owner)), name: "Autre tracteur" });
     for (let index = 0; index < 30; index++) {
-      expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: `+245 700 000 ${String(index).padStart(3, "0")}` })).toMatchObject({ ok: true });
+      expect(await t.mutation(internal.deals.create, { truckId, ...request, clientPhone: `+245 700 000 ${String(index).padStart(3, "0")}` })).toMatchObject({ ok: true });
     }
-    expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: "+245 700 000 999" })).toEqual({ ok: false, error: "rate_limited" });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, clientPhone: "+245 700 000 999" })).toEqual({ ok: false, error: "rate_limited" });
     // Les autres annonces et les autres clients ne sont pas touchés.
-    expect(await t.mutation(api.deals.create, { truckId: otherTruck, ...request, clientPhone: "+245 955 333 444" })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.deals.create, { truckId: otherTruck, ...request, clientPhone: "+245 955 333 444" })).toMatchObject({ ok: true });
   });
 
   it("merges the repeat of a logged-in client into their own open request, keeping its secret link", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
     const client = await signup(t, "producer", "+245955111444");
-    const first = await t.mutation(api.deals.create, { truckId, ...request, token: client });
+    const first = await t.mutation(internal.deals.create, { truckId, ...request, token: client });
     if (!first.ok || !first.guestToken) throw new Error("no guest token");
-    expect(await t.mutation(api.deals.create, { truckId, ...request, token: client, message: "Précision" })).toEqual({ ok: true });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, token: client, message: "Précision" })).toEqual({ ok: true });
     const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
     expect(stored).toHaveLength(1);
     expect(stored[0].message).toBe("Précision");
@@ -156,12 +156,12 @@ describe("location / vente : demandes", () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
     const adminToken = await admin(t);
-    const victim = await t.mutation(api.deals.create, { truckId, ...request, message: "Mon adresse privée" });
+    const victim = await t.mutation(internal.deals.create, { truckId, ...request, message: "Mon adresse privée" });
     if (!victim.ok || !victim.guestToken) throw new Error("no guest token");
     const dealId = (await t.query(api.deals.guest, { guestToken: victim.guestToken }))!._id;
     await t.mutation(api.messages.send, { token: adminToken, target: { dealId, side: "client" }, body: "Prix confidentiel" });
 
-    const attacker = await t.mutation(api.deals.create, { truckId, ...request, clientName: "Attaquant", message: "écrasé" });
+    const attacker = await t.mutation(internal.deals.create, { truckId, ...request, clientName: "Attaquant", message: "écrasé" });
     if (!attacker.ok || !attacker.guestToken) throw new Error("no guest token");
     // Le lien de la victime marche toujours ; celui de l'attaquant ne donne pas accès à son fil.
     expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ _id: dealId, clientName: "Fatumata Embaló" });
@@ -170,7 +170,7 @@ describe("location / vente : demandes", () => {
     expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: dealId })).toMatchObject({ clientName: "Fatumata Embaló", message: "Mon adresse privée" });
     // Un compte connecté avec le même numéro ne récupère pas non plus la demande.
     const logged = await signup(t, "producer", "+245955111666");
-    expect(await t.mutation(api.deals.create, { truckId, ...request, token: logged })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, token: logged })).toMatchObject({ ok: true });
     expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ clientName: "Fatumata Embaló", linked: false });
   });
 
@@ -178,7 +178,7 @@ describe("location / vente : demandes", () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
     const adminToken = await admin(t);
-    await t.mutation(api.deals.create, { truckId, ...request });
+    await t.mutation(internal.deals.create, { truckId, ...request });
     const list = await t.query(api.deals.adminList, { token: adminToken });
     expect(list.counts.new).toBe(1);
     const [item] = list.items;
@@ -201,7 +201,7 @@ describe("location / vente : demandes", () => {
     const t = convexTest(schema, modules);
     const { truckId, owner } = await setup(t);
     await admin(t);
-    await t.mutation(api.deals.create, { truckId, ...request });
+    await t.mutation(internal.deals.create, { truckId, ...request });
     const producer = await signup(t, "producer", "+245955000801");
     const requestId = (await t.run((ctx) => ctx.db.query("dealRequests").first()))!._id;
     for (const token of [owner, producer, "not-a-token"]) {
@@ -229,14 +229,14 @@ describe("location / vente : proposition de prix", () => {
   it("refuses a price range when the price is not negotiable, and checks min and max", async () => {
     const t = convexTest(schema, modules);
     const fixed = await negotiableSetup(t, false);
-    expect(await t.mutation(api.deals.create, { truckId: fixed.truckId, ...request, offerMin: 30_000, offerMax: 40_000 })).toEqual({ ok: false, error: "not_negotiable" });
+    expect(await t.mutation(internal.deals.create, { truckId: fixed.truckId, ...request, offerMin: 30_000, offerMax: 40_000 })).toEqual({ ok: false, error: "not_negotiable" });
 
     const t2 = convexTest(schema, modules);
     const { truckId } = await negotiableSetup(t2, true);
     for (const [offerMin, offerMax] of [[40_000, 30_000], [0, 30_000], [30_000, 50_000], [30_000, undefined]] as const) {
-      expect(await t2.mutation(api.deals.create, { truckId, ...request, offerMin, offerMax })).toEqual({ ok: false, error: "invalid_offer" });
+      expect(await t2.mutation(internal.deals.create, { truckId, ...request, offerMin, offerMax })).toEqual({ ok: false, error: "invalid_offer" });
     }
-    expect(await t2.mutation(api.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000 })).toMatchObject({ ok: true });
+    expect(await t2.mutation(internal.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000 })).toMatchObject({ ok: true });
   });
 
   it("lets only the listing's owner accept, pre-fills the agreed price and never shows the client to the owner", async () => {
@@ -245,7 +245,7 @@ describe("location / vente : proposition de prix", () => {
     const adminToken = await admin(t);
     const otherOwner = await signup(t, "owner", "+245955000810");
     const client = await signup(t, "producer", "+245 955 111 222");
-    await t.mutation(api.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000, token: client });
+    await t.mutation(internal.deals.create, { truckId, ...request, offerMin: 35_000, offerMax: 40_000, token: client });
 
     const [summary] = await t.query(api.deals.ownerSummary, { token: owner });
     expect(summary.offer).toEqual({ min: 35_000, max: 40_000, status: "pending", answeredAt: null });
@@ -265,6 +265,6 @@ describe("location / vente : proposition de prix", () => {
   it("refuses a request on one's own listing", async () => {
     const t = convexTest(schema, modules);
     const { owner, truckId } = await negotiableSetup(t, true);
-    expect(await t.mutation(api.deals.create, { truckId, ...request, token: owner })).toEqual({ ok: false, error: "own_listing" });
+    expect(await t.mutation(internal.deals.create, { truckId, ...request, token: owner })).toEqual({ ok: false, error: "own_listing" });
   });
 });

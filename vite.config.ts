@@ -14,6 +14,11 @@ import { securityHeaders, SECRET_LINK_PATHS } from "./security-headers";
 // - ailleurs (serveur Node : `pnpm build && pnpm start`), par les `routeRules` de Nitro.
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
+  // Variables du serveur (relais /api : AGROTRUCKS_SERVER_SECRET, TURNSTILE_SECRET_KEY) lues depuis .env.local en
+  // développement ; sur Vercel, elles viennent des variables d'environnement du projet (jamais exposées au navigateur).
+  for (const [key, value] of Object.entries(loadEnv(mode, process.cwd(), ""))) {
+    if (!key.startsWith("VITE_") && process.env[key] === undefined && /^(AGROTRUCKS_|TURNSTILE_)/.test(key)) process.env[key] = value;
+  }
   const headers = securityHeaders(env.VITE_CONVEX_URL);
   // Liens secrets (suivi d'une demande, lien conducteur) : jamais envoyés à un autre site.
   const secretHeaders = { ...headers, "referrer-policy": "no-referrer" };

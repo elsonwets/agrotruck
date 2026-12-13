@@ -11,14 +11,14 @@ type T = ReturnType<typeof convexTest>;
 const PIN = "582914";
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: PIN, displayName: `${role} ${phone.slice(-3)}`, ...extra });
+  const result = await t.mutation(internal.auth.signup, { role, phone, pin: PIN, displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
   await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
+  const result = await t.mutation(internal.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
@@ -42,7 +42,7 @@ describe("messagerie : location / vente", () => {
     const { owner, truckId } = await listing(t);
     const adminToken = await admin(t);
     const client = await signup(t, "producer", "+245955001001");
-    await t.mutation(api.deals.create, { truckId, ...guestRequest, clientPhone: "+245955001001", token: client });
+    await t.mutation(internal.deals.create, { truckId, ...guestRequest, clientPhone: "+245955001001", token: client });
     const dealId = (await t.query(api.deals.mine, { token: client }))[0]._id;
 
     const clientThread = await t.query(api.messages.byTarget, { token: client, target: { dealId, side: "client" } });
@@ -72,7 +72,7 @@ describe("messagerie : location / vente", () => {
     const t = convexTest(schema, modules);
     const { owner, truckId } = await listing(t);
     const adminToken = await admin(t);
-    const created = await t.mutation(api.deals.create, { truckId, ...guestRequest });
+    const created = await t.mutation(internal.deals.create, { truckId, ...guestRequest });
     if (!created.ok || !created.guestToken) throw new Error("no guest token");
     const { guestToken } = created;
 
@@ -112,7 +112,7 @@ describe("messagerie : location / vente", () => {
     const t = convexTest(schema, modules);
     const { truckId } = await listing(t);
     const adminToken = await admin(t);
-    const created = await t.mutation(api.deals.create, { truckId, ...guestRequest });
+    const created = await t.mutation(internal.deals.create, { truckId, ...guestRequest });
     if (!created.ok || !created.guestToken) throw new Error("no guest token");
     const dealId = (await t.query(api.deals.guest, { guestToken: created.guestToken }))!._id;
     await t.mutation(api.messages.send, { token: adminToken, target: { dealId, side: "client" }, body: "Réponse privée" });
@@ -126,7 +126,7 @@ describe("messagerie : location / vente", () => {
 
     // Même un compte créé avec le vrai numéro du client ne voit rien sans le lien.
     const squatter = await signup(t, "producer", guestRequest.clientPhone);
-    const relogin = await t.mutation(api.auth.login, { phone: guestRequest.clientPhone, pin: PIN });
+    const relogin = await t.mutation(internal.auth.login, { phone: guestRequest.clientPhone, pin: PIN });
     if (!relogin.ok) throw new Error("login");
     for (const token of [squatter, relogin.token]) {
       expect(await t.query(api.deals.mine, { token })).toHaveLength(0);
@@ -140,14 +140,14 @@ describe("messagerie : location / vente", () => {
     await expect(t.mutation(api.users.adminSetPhone, { token: adminToken, userId, phone: guestRequest.clientPhone })).rejects.toThrow(/phone_taken/);
     await t.mutation(api.users.adminSetPhone, { token: adminToken, userId, phone: "+245966000778" });
     expect(await t.query(api.auth.session, { token: attacker })).toBeNull();
-    expect(await t.mutation(api.auth.login, { phone: "+245966000778", pin: PIN })).toMatchObject({ ok: true });
+    expect(await t.mutation(internal.auth.login, { phone: "+245966000778", pin: PIN })).toMatchObject({ ok: true });
   });
 
   it("does not double a message replayed after being offline, and limits spam", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await listing(t);
     const client = await signup(t, "producer", "+245955001002");
-    await t.mutation(api.deals.create, { truckId, ...guestRequest, clientPhone: "+245955001002", token: client });
+    await t.mutation(internal.deals.create, { truckId, ...guestRequest, clientPhone: "+245955001002", token: client });
     const dealId = (await t.query(api.deals.mine, { token: client }))[0]._id;
     const target = { dealId, side: "client" as const };
     const first = await t.mutation(api.messages.send, { token: client, target, body: "Bonjour", clientId: "abc" });

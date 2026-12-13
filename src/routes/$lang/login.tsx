@@ -1,7 +1,5 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useMutation } from "convex/react";
-import { api } from "../../../convex/_generated/api";
 import { GuestOnly } from "~/components/session-gate";
 import { ChangePinForm } from "~/components/profiles/change-pin";
 import { ShieldCheck } from "lucide-react";
@@ -13,6 +11,8 @@ import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
 import type { Lang } from "~/shared/domain";
+import { callGateway } from "~/lib/gateway-client";
+import { BotCheck } from "~/components/bot-check";
 
 export const Route = createFileRoute("/$lang/login")({
   head: ({ params }) => {
@@ -27,7 +27,7 @@ function LoginPage() {
   const lang = useLang();
   const t = useT();
   const { signIn } = useSession();
-  const login = useMutation(api.auth.login);
+  const [botToken, setBotToken] = useState<string>();
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await login({ phone, pin });
+      const result = await callGateway("auth/login", { phone, pin, botToken }); // relais serveur : limites par IP
       if (result.ok && result.pinUpgrade) setUpgrade({ token: result.token, pin });
       else if (result.ok) signIn(result.token); // GuestOnly redirige alors vers l'espace du compte
       else setError(t.errors[result.error] ?? t.common.genericError);
@@ -73,6 +73,7 @@ function LoginPage() {
         <Field id="login-pin" label={t.auth.pin}>
           <PinInput id="login-pin" autoComplete="current-password" value={pin} onChange={(event) => setPin(event.target.value)} required />
         </Field>
+        <BotCheck lang={lang} onToken={setBotToken} />
         {error && <FormMessage>{error}</FormMessage>}
         <Button type="submit" size="lg" disabled={busy}>{busy ? t.auth.loggingIn : t.auth.submitLogin}</Button>
       </form>

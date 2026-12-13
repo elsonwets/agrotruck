@@ -24,6 +24,7 @@ import { Route as LangPricingRouteImport } from './routes/$lang/pricing'
 import { Route as LangProfileRouteImport } from './routes/$lang/profile'
 import { Route as LangSignupRouteImport } from './routes/$lang/signup'
 import { Route as LangStatementRouteImport } from './routes/$lang/statement'
+import { Route as ApiDealsRouteImport } from './routes/api.deals'
 import { Route as LangAdminIndexRouteImport } from './routes/$lang/admin/index'
 import { Route as LangAdminMissionsRouteImport } from './routes/$lang/admin/missions'
 import { Route as LangAdminTrucksRouteImport } from './routes/$lang/admin/trucks'
@@ -47,6 +48,8 @@ import { Route as LangTransporterIndexRouteImport } from './routes/$lang/transpo
 import { Route as LangTransporterDriversRouteImport } from './routes/$lang/transporter/drivers'
 import { Route as LangTransporterFleetRouteImport } from './routes/$lang/transporter/fleet'
 import { Route as LangTrucksSlugRouteImport } from './routes/$lang/trucks.$slug'
+import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
+import { Route as ApiAuthSignupRouteImport } from './routes/api.auth.signup'
 import { Route as LangAdminDealsIndexRouteImport } from './routes/$lang/admin/deals.index'
 import { Route as LangAdminStatementsIndexRouteImport } from './routes/$lang/admin/statements.index'
 import { Route as LangAdminStatementsUserIdRouteImport } from './routes/$lang/admin/statements.$userId'
@@ -136,6 +139,11 @@ const LangStatementRoute = LangStatementRouteImport.update({
   id: '/statement',
   path: '/statement',
   getParentRoute: () => LangRoute,
+} as any)
+const ApiDealsRoute = ApiDealsRouteImport.update({
+  id: '/api/deals',
+  path: '/api/deals',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const LangAdminIndexRoute = LangAdminIndexRouteImport.update({
   id: '/admin/',
@@ -252,6 +260,16 @@ const LangTrucksSlugRoute = LangTrucksSlugRouteImport.update({
   path: '/trucks/$slug',
   getParentRoute: () => LangRoute,
 } as any)
+const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
+  id: '/api/auth/login',
+  path: '/api/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSignupRoute = ApiAuthSignupRouteImport.update({
+  id: '/api/auth/signup',
+  path: '/api/auth/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LangAdminDealsIndexRoute = LangAdminDealsIndexRouteImport.update({
   id: '/admin/deals/',
   path: '/admin/deals/',
@@ -349,6 +367,7 @@ export interface FileRoutesByFullPath {
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
   '/$lang/statement': typeof LangStatementRoute
+  '/api/deals': typeof ApiDealsRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -366,6 +385,8 @@ export interface FileRoutesByFullPath {
   '/$lang/transporter/drivers': typeof LangTransporterDriversRoute
   '/$lang/transporter/fleet': typeof LangTransporterFleetRoute
   '/$lang/trucks/$slug': typeof LangTrucksSlugRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/signup': typeof ApiAuthSignupRoute
   '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/messages/': typeof LangMessagesIndexRoute
   '/$lang/owner/': typeof LangOwnerIndexRoute
@@ -402,6 +423,7 @@ export interface FileRoutesByTo {
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
   '/$lang/statement': typeof LangStatementRoute
+  '/api/deals': typeof ApiDealsRoute
   '/$lang': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -419,6 +441,8 @@ export interface FileRoutesByTo {
   '/$lang/transporter/drivers': typeof LangTransporterDriversRoute
   '/$lang/transporter/fleet': typeof LangTransporterFleetRoute
   '/$lang/trucks/$slug': typeof LangTrucksSlugRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/signup': typeof ApiAuthSignupRoute
   '/$lang/admin': typeof LangAdminIndexRoute
   '/$lang/messages': typeof LangMessagesIndexRoute
   '/$lang/owner': typeof LangOwnerIndexRoute
@@ -457,6 +481,7 @@ export interface FileRoutesById {
   '/$lang/profile': typeof LangProfileRoute
   '/$lang/signup': typeof LangSignupRoute
   '/$lang/statement': typeof LangStatementRoute
+  '/api/deals': typeof ApiDealsRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/admin/missions': typeof LangAdminMissionsRoute
   '/$lang/admin/trucks': typeof LangAdminTrucksRoute
@@ -474,6 +499,8 @@ export interface FileRoutesById {
   '/$lang/transporter/drivers': typeof LangTransporterDriversRoute
   '/$lang/transporter/fleet': typeof LangTransporterFleetRoute
   '/$lang/trucks/$slug': typeof LangTrucksSlugRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/auth/signup': typeof ApiAuthSignupRoute
   '/$lang/admin/': typeof LangAdminIndexRoute
   '/$lang/messages/': typeof LangMessagesIndexRoute
   '/$lang/owner/': typeof LangOwnerIndexRoute
@@ -513,6 +540,7 @@ export interface FileRouteTypes {
     | '/$lang/profile'
     | '/$lang/signup'
     | '/$lang/statement'
+    | '/api/deals'
     | '/$lang/'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -530,6 +558,8 @@ export interface FileRouteTypes {
     | '/$lang/transporter/drivers'
     | '/$lang/transporter/fleet'
     | '/$lang/trucks/$slug'
+    | '/api/auth/login'
+    | '/api/auth/signup'
     | '/$lang/admin/'
     | '/$lang/messages/'
     | '/$lang/owner/'
@@ -566,6 +596,7 @@ export interface FileRouteTypes {
     | '/$lang/profile'
     | '/$lang/signup'
     | '/$lang/statement'
+    | '/api/deals'
     | '/$lang'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -583,6 +614,8 @@ export interface FileRouteTypes {
     | '/$lang/transporter/drivers'
     | '/$lang/transporter/fleet'
     | '/$lang/trucks/$slug'
+    | '/api/auth/login'
+    | '/api/auth/signup'
     | '/$lang/admin'
     | '/$lang/messages'
     | '/$lang/owner'
@@ -620,6 +653,7 @@ export interface FileRouteTypes {
     | '/$lang/profile'
     | '/$lang/signup'
     | '/$lang/statement'
+    | '/api/deals'
     | '/$lang/'
     | '/$lang/admin/missions'
     | '/$lang/admin/trucks'
@@ -637,6 +671,8 @@ export interface FileRouteTypes {
     | '/$lang/transporter/drivers'
     | '/$lang/transporter/fleet'
     | '/$lang/trucks/$slug'
+    | '/api/auth/login'
+    | '/api/auth/signup'
     | '/$lang/admin/'
     | '/$lang/messages/'
     | '/$lang/owner/'
@@ -665,6 +701,9 @@ export interface RootRouteChildren {
   LangRoute: typeof LangRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiDealsRoute: typeof ApiDealsRoute
+  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiAuthSignupRoute: typeof ApiAuthSignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -773,6 +812,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang/statement'
       preLoaderRoute: typeof LangStatementRouteImport
       parentRoute: typeof LangRoute
+    }
+    '/api/deals': {
+      id: '/api/deals'
+      path: '/api/deals'
+      fullPath: '/api/deals'
+      preLoaderRoute: typeof ApiDealsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/$lang/admin/': {
       id: '/$lang/admin/'
@@ -934,6 +980,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang/trucks/$slug'
       preLoaderRoute: typeof LangTrucksSlugRouteImport
       parentRoute: typeof LangRoute
+    }
+    '/api/auth/login': {
+      id: '/api/auth/login'
+      path: '/api/auth/login'
+      fullPath: '/api/auth/login'
+      preLoaderRoute: typeof ApiAuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/signup': {
+      id: '/api/auth/signup'
+      path: '/api/auth/signup'
+      fullPath: '/api/auth/signup'
+      preLoaderRoute: typeof ApiAuthSignupRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/$lang/admin/deals/': {
       id: '/$lang/admin/deals/'
@@ -1145,6 +1205,9 @@ const rootRouteChildren: RootRouteChildren = {
   LangRoute: LangRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiDealsRoute: ApiDealsRoute,
+  ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiAuthSignupRoute: ApiAuthSignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
