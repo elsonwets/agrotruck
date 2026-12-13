@@ -2,11 +2,12 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { normalizePhone, PIN_PATTERN, type Profile } from "../src/shared/domain";
+import { normalizePhone, type Profile } from "../src/shared/domain";
+import { needsPinUpgrade, newPinError } from "../src/shared/pin";
 import { looksLikePhone } from "../src/shared/contacts";
 import { ensureProfiles } from "./lib/profiles";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
-import { hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
+import { DUMMY_HASH, hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
 import { getSessionUser, profilesOf, SESSION_DAYS } from "./lib/session";
 import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
@@ -14,8 +15,9 @@ import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 // une erreur annulerait la transaction et la tentative ratée ne serait pas comptée.
 
 type AuthResult =
-  | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string }
-  | { ok: false; error: "invalid_phone" | "invalid_pin" | "invalid_name" | "name_has_phone" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
+  // pinUpgrade : PIN accepté mais à remplacer (ancien format ou trivial) ; l'interface propose d'en choisir un nouveau.
+  | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string; pinUpgrade?: boolean }
+  | { ok: false; error: "invalid_phone" | "invalid_pin" | "weak_pin" | "invalid_name" | "name_has_phone" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
 
 const DAY = 24 * 60 * 60 * 1000;
 const validPhone = (phone: string) => /^\+?[\d\s-]{7,20}$/.test(phone.trim());
@@ -48,7 +50,8 @@ export const signup = mutation({
     const now = Date.now();
     if (await isLocked(ctx, "signup", now)) return { ok: false, error: "rate_limited" };
     if (!validPhone(args.phone)) return { ok: false, error: "invalid_phone" };
-    if (!PIN_PATTERN.test(args.pin)) return { ok: false, error: "invalid_pin" };
+    const pinError = newPinError(args.pin); // 6 chiffres, pas de PIN trivial (audit H2)
+    if (pinError) return { ok: false, error: pinError };
     // Nom obligatoire et jamais un numéro : il est montré aux autres utilisateurs (audit H1).
     const displayName = args.displayName?.trim().slice(0, 80) ?? "";
     const companyName = args.companyName?.trim().slice(0, 80) || undefined;
@@ -84,7 +87,9 @@ export const login = mutation({
     const key = `login:${normalizePhone(args.phone)}`;
     if (await isLocked(ctx, key, now)) return { ok: false, error: "locked" };
     const user = await phoneTaken(ctx, args.phone);
-    if (!user || !(await verifyPassword(args.pin, user.passwordHash))) {
+    // Numéro sans compte : même calcul qu'une vraie vérification, la durée ne trahit pas l'existence du compte.
+    const valid = await verifyPassword(args.pin, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !valid) {
       await recordAttempt(ctx, key, LOGIN_LIMIT, now);
       return { ok: false, error: "invalid_credentials" };
     }
@@ -92,7 +97,7 @@ export const login = mutation({
     if (user.disabled) return { ok: false, error: "disabled" };
     await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
     const profiles = profilesOf((await ctx.db.get("users", user._id))!);
-    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName };
+    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName, pinUpgrade: needsPinUpgrade(args.pin) };
   },
 });
 

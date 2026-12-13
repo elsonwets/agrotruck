@@ -35,6 +35,10 @@ export async function verifyPassword(secret: string, stored: string): Promise<bo
   return difference === 0;
 }
 
+// Empreinte d'un secret inconnu : la connexion d'un numéro sans compte fait le même calcul qu'une vraie vérification,
+// le temps de réponse ne révèle pas si le compte existe (audit H2).
+export const DUMMY_HASH = "pbkdf2$100000$74a6d40a3602cf57c7c25085a6286886$2d11b11670f3107a554e182f269db962ac3fce74eeb8df778058ca99d972bb4b";
+
 export function newSessionToken(): string {
   return randomHex(32);
 }

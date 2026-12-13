@@ -4,9 +4,12 @@ import type { MutationCtx } from "../_generated/server";
 // contourné par des requêtes simultanées. Les appelants ne lèvent pas d'erreur après un échec, sinon la
 // transaction serait annulée et la tentative ne serait pas comptée.
 
-export interface AttemptLimit { max: number; windowMinutes: number; lockMinutes: number }
+// maxLockMinutes : blocage progressif (audit H2). Chaque nouveau blocage dans les 24 h quadruple la durée du précédent,
+// jusqu'à ce plafond : 15 min, 1 h, puis 4 h. Le compteur repart de zéro après une connexion réussie, ou après un jour
+// sans blocage (purge du cron). Un PIN de 4 chiffres demande alors des mois au lieu de jours.
+export interface AttemptLimit { max: number; windowMinutes: number; lockMinutes: number; maxLockMinutes?: number }
 
-export const LOGIN_LIMIT: AttemptLimit = { max: 5, windowMinutes: 15, lockMinutes: 15 };
+export const LOGIN_LIMIT: AttemptLimit = { max: 5, windowMinutes: 15, lockMinutes: 15, maxLockMinutes: 240 };
 export const SIGNUP_LIMIT: AttemptLimit = { max: 60, windowMinutes: 10, lockMinutes: 10 }; // protection globale anti-robot
 
 const MINUTE = 60_000;
@@ -24,9 +27,11 @@ export async function recordAttempt(ctx: MutationCtx, key: string, limit: Attemp
   const record = await find(ctx, key);
   const fresh = !record || now - record.since > limit.windowMinutes * MINUTE;
   const count = (fresh ? 0 : record.count) + 1;
+  const strikes = record?.strikes ?? 0;
+  const lockMinutes = Math.min(limit.lockMinutes * 4 ** strikes, limit.maxLockMinutes ?? limit.lockMinutes);
   const next = count >= limit.max
-    ? { key, count: 0, since: now, lockedUntil: now + limit.lockMinutes * MINUTE }
-    : { key, count, since: fresh ? now : record.since };
+    ? { key, count: 0, since: now, lockedUntil: now + lockMinutes * MINUTE, strikes: limit.maxLockMinutes ? strikes + 1 : undefined }
+    : { key, count, since: fresh ? now : record.since, lockedUntil: record?.lockedUntil, strikes: record?.strikes };
   if (record) await ctx.db.replace("attempts", record._id, next);
   else await ctx.db.insert("attempts", next);
 }

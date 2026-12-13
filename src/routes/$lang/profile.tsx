@@ -8,6 +8,7 @@ import { buttonClass } from "~/components/ui/button";
 import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
 import { Badge, Card, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
+import { ChangePinForm } from "~/components/profiles/change-pin";
 import { dictFor } from "~/i18n";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
@@ -122,6 +123,12 @@ function ProfileForm({ me }: { me: Me }) {
         <FormActions busy={busy} saveLabel={t.common.save} onBack={back} />
         <LeavePrompt blocker={blocker} />
       </form>
+    </Card>
+    {/* PIN de 6 chiffres, autres appareils déconnectés (audit H2 / H3). */}
+    <Card className="mt-6 p-5 sm:p-7">
+      <h2 className="text-lg font-semibold">{t.auth.changePinTitle}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted">{t.auth.changePinIntro}</p>
+      <ChangePinForm token={token} />
     </Card>
   </div>;
 }

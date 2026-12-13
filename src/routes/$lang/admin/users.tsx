@@ -91,7 +91,7 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
             event.preventDefault();
             if (await run(() => resetPin({ token, userId: user._id as Id<"users">, pin }), t.admin.pinSaved(user.displayName))) setPin(null);
           }}>
-            <Input aria-label={t.admin.newPin} placeholder={t.admin.newPin} inputMode="numeric" pattern="\d{4,6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value)} className="min-h-10 w-36" required />
+            <Input aria-label={t.admin.newPin} placeholder={t.admin.newPin} inputMode="numeric" pattern="\d{6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value)} className="min-h-10 w-36" required />
             <Button size="sm" type="submit">{t.common.save}</Button>
             <Button size="sm" variant="ghost" onClick={() => setPin(null)}>{t.common.cancel}</Button>
           </form>}

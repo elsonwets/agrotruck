@@ -1,8 +1,10 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { normalizePhone, PIN_PATTERN } from "../src/shared/domain";
+import { normalizePhone } from "../src/shared/domain";
+import { newPinError } from "../src/shared/pin";
 import { ensureProfiles } from "./lib/profiles";
-import { hashPassword } from "./lib/security";
+import { hashPassword, sha256, verifyPassword } from "./lib/security";
+import { isLocked, LOGIN_LIMIT, recordAttempt } from "./lib/attempts";
 import { cleanCompany, cleanName } from "./lib/names";
 import { hasProfile, profilesOf, publicUser, requireUser } from "./lib/session";
 import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
@@ -85,6 +87,29 @@ export const addProfile = mutation({
   },
 });
 
+// Changer son PIN : l'ancien est exigé (essais comptés comme à la connexion), le nouveau suit les règles (6 chiffres,
+// pas trivial). Les autres appareils sont déconnectés (audit H2 et H3).
+export const changePin = mutation({
+  args: { token: v.string(), currentPin: v.string(), newPin: v.string() },
+  handler: async (ctx, { token, currentPin, newPin }): Promise<{ ok: true } | { ok: false; error: "invalid_credentials" | "locked" | "invalid_pin" | "weak_pin" }> => {
+    const user = await requireUser(ctx, token);
+    const now = Date.now();
+    const key = `login:${user.phoneKey}`;
+    if (await isLocked(ctx, key, now)) return { ok: false, error: "locked" };
+    if (!(await verifyPassword(currentPin, user.passwordHash))) {
+      await recordAttempt(ctx, key, LOGIN_LIMIT, now); // résultat, pas une erreur : l'essai raté reste compté
+      return { ok: false, error: "invalid_credentials" };
+    }
+    const pinError = newPinError(newPin);
+    if (pinError) return { ok: false, error: pinError };
+    await ctx.db.patch("users", user._id, { passwordHash: await hashPassword(newPin), updatedAt: now });
+    const current = await sha256(token);
+    const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", user._id)).take(100);
+    for (const session of sessions) if (session.tokenHash !== current) await ctx.db.delete("sessions", session._id);
+    return { ok: true };
+  },
+});
+
 // --- Administration ---
 
 export const list = query({
@@ -118,7 +143,8 @@ export const resetPin = mutation({
   args: { token: v.string(), userId: v.id("users"), pin: v.string() },
   handler: async (ctx, { token, userId, pin }) => {
     await requireUser(ctx, token, ["admin"]);
-    if (!PIN_PATTERN.test(pin)) throw new ConvexError({ code: "invalid_pin" });
+    const pinError = newPinError(pin);
+    if (pinError) throw new ConvexError({ code: pinError });
     if (!(await ctx.db.get("users", userId))) throw new ConvexError({ code: "not_found" });
     await ctx.db.patch("users", userId, { passwordHash: await hashPassword(pin), updatedAt: Date.now() });
     return null;
@@ -149,7 +175,8 @@ export const bootstrapAdmin = internalMutation({
   args: { phone: v.string(), pin: v.string(), displayName: v.string() },
   handler: async (ctx, { phone, pin, displayName }) => {
     if (await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "admin")).first()) throw new ConvexError({ code: "admin_exists" });
-    if (!PIN_PATTERN.test(pin)) throw new ConvexError({ code: "invalid_pin" });
+    const pinError = newPinError(pin);
+    if (pinError) throw new ConvexError({ code: pinError });
     if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", normalizePhone(phone))).unique()) {
       throw new ConvexError({ code: "phone_taken" });
     }

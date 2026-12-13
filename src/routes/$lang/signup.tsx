@@ -11,9 +11,10 @@ import { Field, FormMessage, Input } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { looksLikePhone } from "~/shared/contacts";
+import { newPinError } from "~/shared/pin";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
-import { isProfile, PIN_PATTERN, PROFILES, type Lang, type Profile } from "~/shared/domain";
+import { isProfile, PROFILES, type Lang, type Profile } from "~/shared/domain";
 
 export const Route = createFileRoute("/$lang/signup")({
   // ?profile=producer|transporter|owner pré-sélectionne le profil (boutons de l'accueil) ; ?role= reste accepté.
@@ -46,7 +47,8 @@ function SignupPage() {
   const account = (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^\+?[\d\s-]{7,20}$/.test(form.phone.trim())) { setError(t.errors.invalid_phone ?? null); return; }
-    if (!PIN_PATTERN.test(form.pin)) { setError(t.errors.invalid_pin ?? null); return; }
+    const pinError = newPinError(form.pin); // 6 chiffres, pas de PIN trivial (audit H2)
+    if (pinError) { setError(t.errors[pinError] ?? null); return; }
     if (form.pin !== form.pinConfirm) { setError(t.auth.pinMismatch); return; }
     // Nom obligatoire, jamais un numéro : il est montré aux autres utilisateurs (audit H1).
     if (!form.displayName.trim()) { setError(t.errors.invalid_name ?? null); return; }
@@ -70,7 +72,7 @@ function SignupPage() {
         signIn(result.token);
       } else {
         setError(t.errors[result.error] ?? t.common.genericError);
-        if (["invalid_phone", "invalid_pin", "phone_taken", "invalid_name", "name_has_phone"].includes(result.error)) setStep(1);
+        if (["invalid_phone", "invalid_pin", "weak_pin", "phone_taken", "invalid_name", "name_has_phone"].includes(result.error)) setStep(1);
       }
     } catch {
       setError(t.common.offlineAction);

@@ -47,6 +47,7 @@ export default defineSchema({
     count: v.number(),
     since: v.number(),
     lockedUntil: v.optional(v.number()),
+    strikes: v.optional(v.number()), // blocages successifs (blocage progressif)
   }).index("by_key", ["key"]),
 
   trucks: defineTable({
