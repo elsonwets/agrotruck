@@ -56,7 +56,7 @@ async function present(ctx: QueryCtx, thread: Doc<"threads">, isAdmin: boolean) 
       at: message._creationTime,
       author: message.author,
       mine: false,
-      userId: message.userId ?? null,
+      userId: message.author === "member" ? message.userId ?? null : null, // jamais l'identifiant d'un membre de l'équipe (audit B4)
       name: message.author === "member" && author ? safeName(author) : null,
       body: message.body,
       event: message.event ?? null,
