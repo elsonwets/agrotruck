@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ensureProfiles } from "./lib/profiles";
 import { classOfType, listingClass } from "../src/shared/domain";
@@ -81,5 +81,26 @@ export const backfillMissionCommission = internalMutation({
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillMissionCommission, { cursor: page.continueCursor });
     return { updated, done: page.isDone };
+  },
+});
+
+// Contrôle après le correctif C3 de l'audit (lecture seule, à lancer en prod) :
+//   npx convex run migrations:auditDealLinks
+// Liste les demandes rattachées à un compte dont le numéro n'est pas celui donné dans la demande. Avant le correctif,
+// un compte pouvait prendre le numéro d'un client sans compte et récupérer ses demandes : ces lignes sont à vérifier
+// à la main (et `clientUserId` à retirer dans le tableau de bord si le rattachement est abusif).
+export const auditDealLinks = internalQuery({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("dealRequests").paginate({ numItems: 200, cursor: cursor ?? null });
+    const suspicious = [];
+    for (const deal of page.page) {
+      if (!deal.clientUserId) continue;
+      const user = await ctx.db.get("users", deal.clientUserId);
+      if (!user || user.phoneKey !== deal.clientPhoneKey) {
+        suspicious.push({ dealId: deal._id, clientName: deal.clientName, clientPhone: deal.clientPhone, userId: deal.clientUserId, userPhone: user?.phone ?? null, userName: user?.displayName ?? null });
+      }
+    }
+    return { suspicious, isDone: page.isDone, continueCursor: page.continueCursor };
   },
 });

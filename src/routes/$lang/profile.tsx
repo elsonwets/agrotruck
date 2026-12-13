@@ -39,7 +39,7 @@ function ProfileForm({ me }: { me: Me }) {
   const has = (profile: (typeof PROFILES)[number]) => me.profiles.includes(profile);
   const [ownerZones, setOwnerZones] = useState<Zone[]>(me.ownerZones);
   const [form, setForm] = useState({
-    displayName: me.displayName, phone: me.phone, companyName: me.companyName ?? "", lang: me.lang ?? "",
+    displayName: me.displayName, companyName: me.companyName ?? "", lang: me.lang ?? "",
     capacityTons: me.capacityTons?.toString() ?? "", mainZone: me.mainZone ?? "", mainLocation: me.mainLocation ?? "",
   });
   const [categories, setCategories] = useState<VehicleCategory[]>(me.vehicleCategories);
@@ -62,7 +62,7 @@ function ProfileForm({ me }: { me: Me }) {
     setMessage(null);
     try {
       await update({
-        token, displayName: form.displayName, phone: form.phone, companyName: form.companyName,
+        token, displayName: form.displayName, companyName: form.companyName,
         ...(form.lang ? { lang: form.lang as Lang } : {}),
         ...(has("owner") ? { ownerZones } : {}),
         ...(has("transporter") ? { vehicleCategories: categories, workZones, ...(form.capacityTons ? { capacityTons: Number(form.capacityTons) } : {}) } : {}),
@@ -87,7 +87,8 @@ function ProfileForm({ me }: { me: Me }) {
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="profile-name" label={t.auth.name}><Input id="profile-name" value={form.displayName} onChange={set("displayName")} required /></Field>
-          <Field id="profile-phone" label={t.auth.phone}><Input id="profile-phone" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} required /></Field>
+          {/* Numéro = identifiant de connexion, non vérifié : changé par l'admin seulement (audit C3). */}
+          <Field id="profile-phone" label={t.auth.phone} hint={t.profile.phoneHint}><Input id="profile-phone" type="tel" value={me.phone} readOnly disabled /></Field>
         </div>
         <Field id="profile-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="profile-company" value={form.companyName} onChange={set("companyName")} /></Field>
 

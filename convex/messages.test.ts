@@ -8,8 +8,10 @@ const modules = import.meta.glob("./**/*.ts");
 
 type T = ReturnType<typeof convexTest>;
 
+const PIN = "1234";
+
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: PIN, displayName: `${role} ${phone}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -84,18 +86,60 @@ describe("messagerie : location / vente", () => {
     await t.mutation(api.deals.answerOffer, { token: owner, requestId: dealId, accept: true });
     expect((await t.query(api.messages.byTarget, { guestToken, target: { dealId, side: "client" } }))?.messages.at(-1)?.event).toBe("offer_accepted");
 
-    // Le lien expire.
-    await t.run(async (ctx) => ctx.db.patch("dealRequests", dealId, { guestExpiresAt: Date.now() - 1 }));
-    expect(await t.query(api.deals.guest, { guestToken })).toBeNull();
-    expect(await t.query(api.messages.byTarget, { guestToken, target: { dealId, side: "client" } })).toBeNull();
-
-    // Compte créé avec le même numéro (profil Transporteur) : la demande et le fil rejoignent son espace Client.
+    // Compte créé avec le même numéro (profil Transporteur) : rien n'est rattaché sans le lien secret (audit C3).
     const token = await signup(t, "transporter", "+245966222333");
+    expect((await t.query(api.auth.session, { token }))?.profiles).toEqual(["transporter"]);
+    // Avec le lien : la demande et le fil rejoignent son espace Client.
+    expect(await t.mutation(api.deals.claim, { token, guestToken })).toBe(dealId);
     expect((await t.query(api.auth.session, { token }))?.profiles).toEqual(["transporter", "producer"]);
     expect(await t.query(api.deals.mine, { token })).toHaveLength(1);
     const inbox = await t.query(api.messages.inbox, { token, space: "producer" });
     expect(inbox).toHaveLength(1);
     expect(inbox[0].unread).toBeGreaterThan(0);
+    // Une fois rattachée, personne d'autre ne peut la prendre, même avec le lien.
+    const other = await signup(t, "producer", "+245966222999");
+    await expect(t.mutation(api.deals.claim, { token: other, guestToken })).rejects.toThrow(/forbidden/);
+
+    // Le lien expire.
+    await t.run(async (ctx) => ctx.db.patch("dealRequests", dealId, { guestExpiresAt: Date.now() - 1 }));
+    expect(await t.query(api.deals.guest, { guestToken })).toBeNull();
+    expect(await t.query(api.messages.byTarget, { guestToken, target: { dealId, side: "client" } })).toBeNull();
+    await expect(t.mutation(api.deals.claim, { token: other, guestToken })).rejects.toThrow(/link_invalid/);
+  });
+
+  it("audit C3: an account cannot take a guest client's number to read their requests and threads", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId } = await listing(t);
+    const adminToken = await admin(t);
+    const created = await t.mutation(api.deals.create, { truckId, ...guestRequest });
+    if (!created.ok || !created.guestToken) throw new Error("no guest token");
+    const dealId = (await t.query(api.deals.guest, { guestToken: created.guestToken }))!._id;
+    await t.mutation(api.messages.send, { token: adminToken, target: { dealId, side: "client" }, body: "Réponse privée" });
+
+    const attacker = await signup(t, "producer", "+245966000777");
+    await expect(t.mutation(api.users.updateProfile, { token: attacker, phone: guestRequest.clientPhone })).rejects.toThrow(/phone_change_admin/);
+    // Un numéro inchangé reste accepté (anciennes versions de l'application).
+    await t.mutation(api.users.updateProfile, { token: attacker, phone: "+245 966 000 777", displayName: "Nouveau nom" });
+    expect(await t.query(api.deals.mine, { token: attacker })).toHaveLength(0);
+    expect(await t.query(api.statements.mine, { token: attacker })).toMatchObject({ lines: [] });
+
+    // Même un compte créé avec le vrai numéro du client ne voit rien sans le lien.
+    const squatter = await signup(t, "producer", guestRequest.clientPhone);
+    const relogin = await t.mutation(api.auth.login, { phone: guestRequest.clientPhone, pin: PIN });
+    if (!relogin.ok) throw new Error("login");
+    for (const token of [squatter, relogin.token]) {
+      expect(await t.query(api.deals.mine, { token })).toHaveLength(0);
+      expect(await t.query(api.messages.inbox, { token, space: "producer" })).toHaveLength(0);
+      expect(await t.query(api.messages.byTarget, { token, target: { dealId, side: "client" } })).toBeNull();
+    }
+
+    // Seul l'admin change un numéro ; les sessions du compte sont fermées.
+    const userId = (await t.query(api.auth.session, { token: attacker }))!.userId;
+    await expect(t.mutation(api.users.adminSetPhone, { token: attacker, userId, phone: "+245966000778" })).rejects.toThrow(/forbidden/);
+    await expect(t.mutation(api.users.adminSetPhone, { token: adminToken, userId, phone: guestRequest.clientPhone })).rejects.toThrow(/phone_taken/);
+    await t.mutation(api.users.adminSetPhone, { token: adminToken, userId, phone: "+245966000778" });
+    expect(await t.query(api.auth.session, { token: attacker })).toBeNull();
+    expect(await t.mutation(api.auth.login, { phone: "+245966000778", pin: PIN })).toMatchObject({ ok: true });
   });
 
   it("does not double a message replayed after being offline, and limits spam", async () => {

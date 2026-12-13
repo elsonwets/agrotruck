@@ -36,13 +36,9 @@ export const updateProfile = mutation({
       if (!name) throw new ConvexError({ code: "invalid_name" });
       patch.displayName = name;
     }
-    if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) {
-      if (!/^\+?[\d\s-]{7,20}$/.test(input.phone.trim())) throw new ConvexError({ code: "invalid_phone" });
-      const taken = await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", normalizePhone(input.phone!))).unique();
-      if (taken) throw new ConvexError({ code: "phone_taken" });
-      patch.phone = input.phone.trim();
-      patch.phoneKey = normalizePhone(input.phone);
-    }
+    // Le numéro sert d'identifiant et n'est pas vérifié : un compte ne peut pas le changer lui-même (sinon il prendrait
+    // celui d'un autre, audit C3). Le champ reste accepté pour les anciennes versions de l'application, s'il est inchangé.
+    if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) throw new ConvexError({ code: "phone_change_admin" });
     if (input.companyName !== undefined) patch.companyName = text(input.companyName, 80) || undefined;
     if (input.lang !== undefined) patch.lang = input.lang;
     if (hasProfile(user, "transporter")) {
@@ -127,6 +123,24 @@ export const resetPin = mutation({
     if (!PIN_PATTERN.test(pin)) throw new ConvexError({ code: "invalid_pin" });
     if (!(await ctx.db.get("users", userId))) throw new ConvexError({ code: "not_found" });
     await ctx.db.patch("users", userId, { passwordHash: await hashPassword(pin), updatedAt: Date.now() });
+    return null;
+  },
+});
+
+// Changement de numéro (le client appelle AgroTrucks, qui vérifie son identité). Les sessions ouvertes sont fermées.
+export const adminSetPhone = mutation({
+  args: { token: v.string(), userId: v.id("users"), phone: v.string() },
+  handler: async (ctx, { token, userId, phone }) => {
+    await requireUser(ctx, token, ["admin"]);
+    const user = await ctx.db.get("users", userId);
+    if (!user) throw new ConvexError({ code: "not_found" });
+    if (!/^\+?[\d\s-]{7,20}$/.test(phone.trim())) throw new ConvexError({ code: "invalid_phone" });
+    const phoneKey = normalizePhone(phone);
+    if (phoneKey === user.phoneKey) return null;
+    if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", phoneKey)).unique()) throw new ConvexError({ code: "phone_taken" });
+    await ctx.db.patch("users", userId, { phone: phone.trim(), phoneKey, updatedAt: Date.now() });
+    const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", userId)).take(100);
+    for (const session of sessions) await ctx.db.delete("sessions", session._id);
     return null;
   },
 });

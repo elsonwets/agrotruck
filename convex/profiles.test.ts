@@ -74,12 +74,16 @@ describe("profils", () => {
     await expect(t.mutation(api.trucks.update, { token, truckId, ...listing(await photos(t, 3)) })).rejects.toThrow(/forbidden/);
   });
 
-  it("shows a client their rental requests, also those sent before logging in, without the owner", async () => {
+  it("shows a client their rental requests, also those sent before logging in and claimed with their link, without the owner", async () => {
     const t = convexTest(schema, modules);
     const owner = await signup(t, "owner", "+245955000903", { companyName: "Locações Secretas" });
     const truckId = await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3)) });
-    await t.mutation(api.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
+    const sent = await t.mutation(api.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
     const client = await signup(t, "producer", "+245955000904");
+    // Le numéro seul ne suffit pas (il n'est pas vérifié) : la demande est rattachée avec son lien secret.
+    expect(await t.query(api.deals.mine, { token: client })).toHaveLength(0);
+    if (!sent.ok || !sent.guestToken) throw new Error("no guest token");
+    await t.mutation(api.deals.claim, { token: client, guestToken: sent.guestToken });
     const requests = await t.query(api.deals.mine, { token: client });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ status: "new", kind: "rental", truckName: "Toyota Hilux", startDate: "2027-02-01" });

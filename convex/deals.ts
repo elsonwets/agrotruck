@@ -8,7 +8,7 @@ import {
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
 import { newSessionToken, sha256 } from "./lib/security";
-import { dealEvent } from "./lib/threads";
+import { addMember, dealEvent, findThread } from "./lib/threads";
 import { GUEST_LINK_DAYS } from "../src/shared/messages";
 import { guestDeal } from "./messages";
 import { getSessionUser, hasProfile, requireUser } from "./lib/session";
@@ -299,11 +299,9 @@ export const mine = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await requireUser(ctx, token, ["producer"]);
-    // Demandes faites connecté, et celles envoyées avec son numéro avant de se connecter.
-    const linked = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", user._id)).take(200);
-    const byPhone = await ctx.db.query("dealRequests").withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", user.phoneKey)).take(200);
-    const requests = [...new Map([...linked, ...byPhone].map((request) => [request._id, request])).values()]
-      .sort((a, b) => b._creationTime - a._creationTime);
+    // Demandes rattachées au compte (faites connecté, ou rattachées avec leur lien secret). Jamais par le seul numéro,
+    // qui n'est pas vérifié (audit C3).
+    const requests = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", user._id)).order("desc").take(200);
     return Promise.all(requests.map(async (request) => {
       const truck = await ctx.db.get("trucks", request.truckId);
       const visible = truck && !truck.hidden && isMarketplace(truck.listingMode);
@@ -327,6 +325,27 @@ export const mine = query({
         updatedAt: request.updatedAt,
       };
     }));
+  },
+});
+
+// Rattacher à son compte une demande faite sans compte : la preuve est le lien secret reçu à l'envoi (pas le numéro).
+export const claim = mutation({
+  args: { token: v.string(), guestToken: v.string() },
+  handler: async (ctx, { token, guestToken }) => {
+    const user = await requireUser(ctx, token);
+    if (user.role === "admin") throw new ConvexError({ code: "forbidden" });
+    const deal = await guestDeal(ctx, guestToken);
+    if (!deal) throw new ConvexError({ code: "link_invalid" });
+    if (deal.ownerId === user._id) throw new ConvexError({ code: "own_listing" });
+    if (deal.clientUserId && deal.clientUserId !== user._id) throw new ConvexError({ code: "forbidden" });
+    if (!deal.clientUserId) {
+      await ctx.db.patch("dealRequests", deal._id, { clientUserId: user._id, updatedAt: Date.now() });
+      const thread = await findThread(ctx, "deal_client", { dealId: deal._id });
+      // Les messages d'AgroTrucks non lus par le lien restent non lus dans son espace.
+      if (thread) await addMember(ctx, thread, user._id, "producer", thread.guestUnread ?? 0);
+      if (!hasProfile(user, "producer")) await ctx.db.patch("users", user._id, { profiles: [...(await ensureProfiles(ctx, user)), "producer"] });
+    }
+    return deal._id;
   },
 });
 

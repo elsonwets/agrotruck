@@ -24,10 +24,10 @@ async function linesOf(ctx: QueryCtx, user: Doc<"users">): Promise<ContractLine[
   const asTransporter = await ctx.db.query("missions").withIndex("by_transporterId", (q) => q.eq("transporterId", id)).take(LIMIT);
   const asOwner = await ctx.db.query("dealRequests").withIndex("by_ownerId", (q) => q.eq("ownerId", id)).take(LIMIT);
   const linked = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", id)).take(LIMIT);
-  const byPhone = await ctx.db.query("dealRequests").withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", user.phoneKey)).take(LIMIT);
   const missions = new Map([...asProducer, ...asTransporter].map((mission) => [mission._id, mission]));
-  const asClient = new Set([...linked, ...byPhone].map((deal) => deal._id));
-  const deals = new Map([...asOwner, ...linked, ...byPhone].map((deal) => [deal._id, deal]));
+  // Demandes du client : celles rattachées à son compte, jamais par le seul numéro (non vérifié, audit C3).
+  const asClient = new Set(linked.map((deal) => deal._id));
+  const deals = new Map([...asOwner, ...linked].map((deal) => [deal._id, deal]));
   const lines = [
     ...[...missions.values()].flatMap((mission) => missionLines(mission)),
     ...[...deals.values()].flatMap((deal) => dealLines(deal, asClient.has(deal._id) ? id : null)),
@@ -67,12 +67,11 @@ export const adminSummary = query({
     await requireUser(ctx, token, ["admin"]);
     const range = period(args);
     const users = (await ctx.db.query("users").take(LIMIT)).filter((user) => user.role !== "admin");
-    const byPhone = new Map(users.map((user) => [user.phoneKey, user._id as string]));
     const missions = await ctx.db.query("missions").order("desc").take(LIMIT * 2);
     const deals = await ctx.db.query("dealRequests").order("desc").take(LIMIT * 2);
     const lines = [
       ...missions.flatMap((mission) => missionLines(mission)),
-      ...deals.flatMap((deal) => dealLines(deal, deal.clientUserId ?? byPhone.get(deal.clientPhoneKey) ?? null)),
+      ...deals.flatMap((deal) => dealLines(deal, deal.clientUserId ?? null)),
     ];
     const grouped = new Map<string, ContractLine[]>();
     for (const line of lines) grouped.set(line.userId, [...(grouped.get(line.userId) ?? []), line]);
