@@ -30,9 +30,9 @@ const signupOrLogin = async (args) => {
 const admin = await login("+245 955 000 001", "123456");
 const aminata = await login("+245 955 000 002", "111111"); // cliente (coopérative)
 const mamadu = await login("+245 955 000 003", "222222"); // transporteur (flotte)
-const braima = await login("+245 955 000 005", "444444"); // propriétaire
+const braima = await login("+245 955 000 005", "730291"); // propriétaire
 const fatu = await signupOrLogin({
-  role: "transporter", phone: "+245 955 000 006", pin: "555555", displayName: "Fatu Sambú", companyName: "Sambú Transportes e Locações",
+  role: "transporter", phone: "+245 955 000 006", pin: "584027", displayName: "Fatu Sambú", companyName: "Sambú Transportes e Locações",
   vehicleCategories: ["camionnette"], workZones: ["bissau", "biombo", "cacheu"],
 });
 for (const profile of ["producer", "owner"]) await client.mutation(api.users.addProfile, { token: fatu, profile, mainZone: "bissau", ownerZones: ["bissau", "biombo"] });

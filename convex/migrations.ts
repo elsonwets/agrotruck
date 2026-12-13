@@ -1,7 +1,10 @@
 import { v } from "convex/values";
-import { internalMutation } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { ensureProfiles } from "./lib/profiles";
+import { neutralName } from "./lib/names";
+import { looksLikePhone, maskContacts } from "../src/shared/contacts";
+import type { Doc } from "./_generated/dataModel";
 import { classOfType, listingClass } from "../src/shared/domain";
 import { commissionAmount, isMarketplace } from "../src/shared/marketplace";
 
@@ -81,5 +84,93 @@ export const backfillMissionCommission = internalMutation({
     }
     if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.backfillMissionCommission, { cursor: page.continueCursor });
     return { updated, done: page.isDone };
+  },
+});
+
+// Contrôle après le correctif C3 de l'audit (lecture seule, à lancer en prod) :
+//   npx convex run migrations:auditDealLinks
+// Liste les demandes rattachées à un compte dont le numéro n'est pas celui donné dans la demande. Avant le correctif,
+// un compte pouvait prendre le numéro d'un client sans compte et récupérer ses demandes : ces lignes sont à vérifier
+// à la main (et `clientUserId` à retirer dans le tableau de bord si le rattachement est abusif).
+export const auditDealLinks = internalQuery({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("dealRequests").paginate({ numItems: 200, cursor: cursor ?? null });
+    const suspicious = [];
+    for (const deal of page.page) {
+      if (!deal.clientUserId) continue;
+      const user = await ctx.db.get("users", deal.clientUserId);
+      if (!user || user.phoneKey !== deal.clientPhoneKey) {
+        suspicious.push({ dealId: deal._id, clientName: deal.clientName, clientPhone: deal.clientPhone, userId: deal.clientUserId, userPhone: user?.phone ?? null, userName: user?.displayName ?? null });
+      }
+    }
+    return { suspicious, isDone: page.isDone, continueCursor: page.continueCursor };
+  },
+});
+
+// Noms égaux à un numéro (audit H1, à lancer une fois en prod) :
+//   npx convex run migrations:renamePhoneNames
+// Avant le correctif, un compte inscrit sans nom prenait son numéro comme nom, montré dans le catalogue public et aux
+// autres utilisateurs. Ces noms deviennent « Membro #4F2A » (dans la langue du compte), l'entreprise égale à un numéro
+// est retirée. Le titulaire peut ensuite mettre son vrai nom dans son profil. Sans danger si relancée.
+export const renamePhoneNames = internalMutation({
+  args: { cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query("users").paginate({ numItems: 100, cursor: cursor ?? null });
+    let updated = 0;
+    for (const user of page.page) {
+      const patch: { displayName?: string; companyName?: undefined } = {};
+      if (looksLikePhone(user.displayName)) patch.displayName = neutralName(user);
+      if (looksLikePhone(user.companyName)) patch.companyName = undefined;
+      if (Object.keys(patch).length) {
+        await ctx.db.patch("users", user._id, { ...patch, updatedAt: Date.now() });
+        updated++;
+      }
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.renamePhoneNames, { cursor: page.continueCursor });
+    return { updated, done: page.isDone };
+  },
+});
+
+// Coordonnées dans les textes déjà publiés (audit M7, à lancer une fois en prod) :
+//   npx convex run migrations:maskExistingTexts
+// Masque numéros, liens et e-mails dans les annonces, missions, offres puis messages existants (les nouveaux textes
+// sont masqués à l'enregistrement). Le texte d'origine d'un message est gardé pour l'admin. Sans danger si relancée.
+const TEXT_TABLES = ["trucks", "missions", "offers", "messages"] as const;
+const masked = (value: string | undefined) => (value === undefined ? undefined : maskContacts(value).text);
+
+export const maskExistingTexts = internalMutation({
+  args: { table: v.optional(v.union(...TEXT_TABLES.map((table) => v.literal(table)))), cursor: v.optional(v.union(v.string(), v.null())) },
+  handler: async (ctx, { table = "trucks", cursor }) => {
+    let updated = 0;
+    const changed = (before: Record<string, unknown>, after: Record<string, unknown>) => Object.keys(after).some((key) => before[key] !== after[key]);
+    const page = await ctx.db.query(table).paginate({ numItems: 100, cursor: cursor ?? null });
+    for (const doc of page.page) {
+      if (table === "trucks") {
+        const truck = doc as Doc<"trucks">;
+        const next = {
+          name: masked(truck.name)!, description: masked(truck.description)!, location: masked(truck.location)!, brand: masked(truck.brand),
+          model: masked(truck.model), conditionNotes: masked(truck.conditionNotes), goods: truck.goods.map((good) => masked(good)!),
+        };
+        if (changed(truck, next) || next.goods.join() !== truck.goods.join()) { await ctx.db.patch("trucks", truck._id, next); updated++; }
+      } else if (table === "missions") {
+        const mission = doc as Doc<"missions">;
+        const next = { pickupLocation: masked(mission.pickupLocation)!, dropoffLocation: masked(mission.dropoffLocation)!, comment: masked(mission.comment)! };
+        if (changed(mission, next)) { await ctx.db.patch("missions", mission._id, next); updated++; }
+      } else if (table === "offers") {
+        const offer = doc as Doc<"offers">;
+        const next = { message: masked(offer.message)! };
+        if (changed(offer, next)) { await ctx.db.patch("offers", offer._id, next); updated++; }
+      } else {
+        const message = doc as Doc<"messages">;
+        if (message.author === "admin" || message.author === "system" || message.original) continue;
+        const result = maskContacts(message.body);
+        if (result.masked) { await ctx.db.patch("messages", message._id, { body: result.text, original: message.body }); updated++; }
+      }
+    }
+    const next = TEXT_TABLES[TEXT_TABLES.indexOf(table) + 1];
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.migrations.maskExistingTexts, { table, cursor: page.continueCursor });
+    else if (next) await ctx.scheduler.runAfter(0, internal.migrations.maskExistingTexts, { table: next, cursor: null });
+    return { table, updated, done: page.isDone };
   },
 });

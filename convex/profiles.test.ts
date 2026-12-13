@@ -10,13 +10,17 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
-const photos = (t: T, count: number) =>
-  t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([`photo ${index}`], { type: "image/jpeg" })))));
+// Vraies images (signature JPEG) inscrites par uploads.register, comme dans l'application (audit H4).
+const photos = async (t: T, count: number, token: string) => {
+  const ids = await t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, index])], { type: "image/jpeg" })))));
+  for (const storageId of ids) await t.action(api.uploads.register, { token, storageId });
+  return ids;
+};
 
 const listing = (photoIds: Id<"_storage">[], listingMode: "transport" | "rental" = "rental") => ({
   name: "Toyota Hilux", category: "camionnette" as const, listingMode, capacityTons: 1, zone: "bissau" as const, location: "Bissau",
@@ -35,7 +39,7 @@ describe("profils", () => {
     const owner = await signup(t, "owner", "+245955000900", { ownerZones: ["bissau", "biombo"] });
     expect(await t.query(api.auth.session, { token: owner })).toMatchObject({ role: "owner", profiles: ["owner"] });
     expect((await t.query(api.users.me, { token: owner })).ownerZones).toEqual(["bissau", "biombo"]);
-    await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3)) });
+    await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3, owner)) });
     await expect(t.mutation(api.trucks.create, { token: owner, ...listing([], "transport") })).rejects.toThrow(/forbidden/);
     expect(await t.query(api.trucks.mine, { token: owner, scope: "marketplace" })).toHaveLength(1);
     await expect(t.query(api.trucks.mine, { token: owner })).rejects.toThrow(/forbidden/);
@@ -47,7 +51,7 @@ describe("profils", () => {
   it("adds an activity to an account: a transporter becomes owner and client too", async () => {
     const t = convexTest(schema, modules);
     const token = await signup(t, "transporter", "+245955000901", { vehicleCategories: ["camionnette"], workZones: ["bissau"] });
-    const ids = await photos(t, 3);
+    const ids = await photos(t, 3, token);
     await expect(t.mutation(api.trucks.create, { token, ...listing(ids) })).rejects.toThrow(/forbidden/);
     await expect(t.query(api.deals.mine, { token })).rejects.toThrow(/forbidden/);
 
@@ -71,15 +75,19 @@ describe("profils", () => {
     const t = convexTest(schema, modules);
     const token = await signup(t, "transporter", "+245955000902");
     const truckId = await t.mutation(api.trucks.create, { token, ...listing([], "transport") });
-    await expect(t.mutation(api.trucks.update, { token, truckId, ...listing(await photos(t, 3)) })).rejects.toThrow(/forbidden/);
+    await expect(t.mutation(api.trucks.update, { token, truckId, ...listing(await photos(t, 3, token)) })).rejects.toThrow(/forbidden/);
   });
 
-  it("shows a client their rental requests, also those sent before logging in, without the owner", async () => {
+  it("shows a client their rental requests, also those sent before logging in and claimed with their link, without the owner", async () => {
     const t = convexTest(schema, modules);
     const owner = await signup(t, "owner", "+245955000903", { companyName: "Locações Secretas" });
-    const truckId = await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3)) });
-    await t.mutation(api.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
+    const truckId = await t.mutation(api.trucks.create, { token: owner, ...listing(await photos(t, 3, owner)) });
+    const sent = await t.mutation(api.deals.create, { truckId, clientName: "Awa", clientPhone: "+245 955 000 904", startDate: "2027-02-01" });
     const client = await signup(t, "producer", "+245955000904");
+    // Le numéro seul ne suffit pas (il n'est pas vérifié) : la demande est rattachée avec son lien secret.
+    expect(await t.query(api.deals.mine, { token: client })).toHaveLength(0);
+    if (!sent.ok || !sent.guestToken) throw new Error("no guest token");
+    await t.mutation(api.deals.claim, { token: client, guestToken: sent.guestToken });
     const requests = await t.query(api.deals.mine, { token: client });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ status: "new", kind: "rental", truckName: "Toyota Hilux", startDate: "2027-02-01" });
@@ -125,7 +133,7 @@ describe("migration des anciens comptes", () => {
       });
     });
     expect((await t.query(api.auth.session, { token }))?.profiles).toEqual(["transporter"]);
-    const login = await t.mutation(api.auth.login, { phone: "+245955000905", pin: "1234" });
+    const login = await t.mutation(api.auth.login, { phone: "+245955000905", pin: "582914" });
     expect(login).toMatchObject({ ok: true, profiles: ["transporter", "owner"] });
   });
 });

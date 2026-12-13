@@ -12,14 +12,14 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
-  await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "9999", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "9999" });
+  await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
+  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
@@ -39,7 +39,8 @@ async function deliveredMission(t: T, client: string, carrier: string, price: nu
 }
 
 async function closedRental(t: T, owner: string, adminToken: string, request: Record<string, unknown>, agreedPrice: number) {
-  const photoIds = await t.run((ctx) => Promise.all([1, 2, 3].map((index) => ctx.storage.store(new Blob([`p${index}`], { type: "image/jpeg" })))));
+  const photoIds = await t.run((ctx) => Promise.all([1, 2, 3].map((index) => ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, index])], { type: "image/jpeg" })))));
+  for (const storageId of photoIds) await t.action(api.uploads.register, { token: owner, storageId });
   const truckId = await t.mutation(api.trucks.create, {
     token: owner, name: "Pelle", category: "pelle", vehicleClass: "machine", listingMode: "rental", capacityTons: 0, zone: "gabu", location: "Gabú",
     serviceZones: ["gabu"], goods: [], availability: "available", description: "", photoIds, condition: "good", priceDay: 100_000,

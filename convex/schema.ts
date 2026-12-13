@@ -47,6 +47,7 @@ export default defineSchema({
     count: v.number(),
     since: v.number(),
     lockedUntil: v.optional(v.number()),
+    strikes: v.optional(v.number()), // blocages successifs (blocage progressif)
   }).index("by_key", ["key"]),
 
   trucks: defineTable({
@@ -251,9 +252,20 @@ export default defineSchema({
     body: v.string(),
     event: v.optional(vMessageEvent),
     clientId: v.optional(v.string()), // choisi par le téléphone : un message rejoué hors ligne n'est pas doublé
+    // Coordonnées masquées dans `body` (audit M7) : texte d'origine, montré à l'admin seulement.
+    original: v.optional(v.string()),
   })
     .index("by_threadId", ["threadId"])
     .index("by_threadId_and_clientId", ["threadId", "clientId"]),
+
+  // Photos envoyées (audit H4) : vérifiées par uploads.register, au nom de leur auteur, rattachées à une annonce.
+  uploads: defineTable({
+    storageId: v.id("_storage"),
+    userId: v.id("users"),
+    truckId: v.optional(v.id("trucks")), // absent tant que la photo n'est pas publiée (supprimée après 24 h)
+  })
+    .index("by_storageId", ["storageId"])
+    .index("by_truckId", ["truckId"]),
 
   // Dernière position connue de chaque camion : une ligne par camion, remplacée à chaque envoi (pas d'historique).
   positions: defineTable({

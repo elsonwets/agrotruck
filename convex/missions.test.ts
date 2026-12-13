@@ -9,7 +9,7 @@ const modules = import.meta.glob("./**/*.ts");
 type T = ReturnType<typeof convexTest>;
 
 async function signup(t: T, role: "producer" | "transporter", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
@@ -42,7 +42,7 @@ describe("offers", () => {
     await t.mutation(api.offers.send, { token: good, missionId, price: 160_000 }); // mise à jour de sa propre offre
 
     const [offered] = await t.query(api.missions.available, { token: good });
-    expect(offered.producer).toEqual({ name: "producer +245955000700" });
+    expect(offered.producer).toEqual({ name: "producer 700" });
     expect(offered.myOffer).toMatchObject({ price: 160_000, status: "pending" });
 
     const offers = await t.query(api.offers.forMission, { token: producer, missionId });
@@ -64,11 +64,16 @@ describe("offers", () => {
     expect(chosen.transporter).toEqual({ name: "Transportes A" });
 
     const seenByWinner = await t.query(api.missions.get, { token: good, missionId });
-    expect(seenByWinner?.producer).toEqual({ name: "producer +245955000700" }); // nom seulement, jamais le numéro
+    expect(seenByWinner?.producer).toEqual({ name: "producer 700" }); // nom seulement, jamais le numéro
     expect(seenByWinner?.myOffer?.status).toBe("accepted");
     const seenByLoser = await t.query(api.missions.get, { token: other, missionId });
     expect(seenByLoser?.myOffer?.status).toBe("declined");
-    expect(seenByLoser?.producer).toEqual({ name: "producer +245955000700" });
+    expect(seenByLoser?.producer).toEqual({ name: "producer 700" });
+    // Audit M5 : le perdant ne voit ni le prix retenu, ni le gagnant, ni qui a fait quoi.
+    expect(seenByLoser).toMatchObject({ status: "assigned", transporter: null, truck: null });
+    for (const hidden of ["agreedPrice", "transporterId", "commission", "acceptedOfferId", "clientRequestId"]) expect(Object.keys(seenByLoser!)).not.toContain(hidden);
+    expect(seenByLoser?.events.every((event) => event.userId === undefined)).toBe(true);
+    expect(seenByWinner).toMatchObject({ agreedPrice: 160_000, commission: 16_000 });
     expect(await t.query(api.missions.available, { token: other })).toHaveLength(0);
 
     await expect(t.mutation(api.offers.send, { token: other, missionId, price: 100_000 })).rejects.toThrow(/already_taken/);
@@ -128,8 +133,8 @@ describe("missions", () => {
 
   it("gives the admin the matching transporters and lets them assign only an active transporter", async () => {
     const t = convexTest(schema, modules);
-    await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000010", pin: "9999", displayName: "Admin" });
-    const admin = await t.mutation(api.auth.login, { phone: "+245900000010", pin: "9999" });
+    await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000010", pin: "604817", displayName: "Admin" });
+    const admin = await t.mutation(api.auth.login, { phone: "+245900000010", pin: "604817" });
     if (!admin.ok) throw new Error("admin login");
     const producer = await signup(t, "producer", "+245955000730");
     const transporter = await signup(t, "transporter", "+245955000731", { vehicleCategories: ["camion"], workZones: ["gabu"] });

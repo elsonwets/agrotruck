@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createOutbox, memoryStorage, OutboxRejected, type Sender } from "./outbox";
+import { authorize, createOutbox, memoryStorage, OutboxRejected, withoutToken, type Sender } from "./outbox";
 
 const action = { kind: "loaded" as const, label: "Chargé", args: { missionId: "m1", at: 1790000000000 } };
 const offline: Sender = async () => { throw new Error("WebSocket closed"); };
@@ -80,5 +80,38 @@ describe("outbox", () => {
     const { calls, send } = recorder([]);
     expect((await createOutbox(storage, send, () => false).flush()).remaining).toBe(1);
     expect(calls).toHaveLength(0);
+  });
+});
+
+describe("audit M9 : file hors ligne sur un téléphone partagé", () => {
+  const alice = { token: "jeton-alice", userId: "alice" };
+  const bob = { token: "jeton-bob", userId: "bob" };
+  const input = { kind: "loaded" as const, label: "x", args: { token: "jeton-alice", missionId: "m1", action: "loaded" } };
+
+  it("never keeps the session token in the queue", () => {
+    const stored = withoutToken(input, alice);
+    expect(stored.args).toEqual({ missionId: "m1", action: "loaded" });
+    expect(stored.userId).toBe("alice");
+  });
+
+  it("adds the current token when sending, for the same account only", () => {
+    const stored = withoutToken(input, alice);
+    expect(authorize(stored, alice).args).toEqual({ missionId: "m1", action: "loaded", token: "jeton-alice" });
+    expect(() => authorize(stored, bob)).toThrow(OutboxRejected);
+    expect(() => authorize(stored, null)).toThrow(OutboxRejected);
+  });
+
+  it("drops another account's actions from the queue instead of replaying them", async () => {
+    const storage = memoryStorage();
+    let current: typeof alice | null = alice;
+    const sent: unknown[] = [];
+    const outbox = createOutbox(storage, async (item) => { sent.push(authorize(item as Parameters<typeof authorize>[0], current).args); }, () => false);
+    await outbox.submit(withoutToken(input, alice)); // hors ligne : gardée
+    current = bob;
+    const online = createOutbox(storage, async (item) => { sent.push(authorize(item as Parameters<typeof authorize>[0], current).args); }, () => true);
+    const report = await online.flush();
+    expect(sent).toEqual([]);
+    expect(report.rejected.map((entry) => entry.code)).toEqual(["unauthenticated"]);
+    expect(await storage.all()).toEqual([]);
   });
 });

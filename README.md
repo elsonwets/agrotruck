@@ -34,10 +34,17 @@ Pour relier votre compte plus tard : `npx convex login` puis `npx convex dev`.
 Producteurs et transporteurs s'inscrivent eux-mêmes sur `/{langue}/signup`. L'administrateur se crée une seule fois :
 
 ```bash
-npx convex run users:bootstrapAdmin '{"phone":"+245…","pin":"123456","displayName":"Administrateur"}'
+npx convex run users:bootstrapAdmin '{"phone":"+245…","pin":"<6 chiffres>","displayName":"Administrateur"}'
 ```
 
-(Refusé dès qu'un administrateur existe.)
+(Refusé dès qu'un administrateur existe. PIN de 6 chiffres, ni suite ni répétition : 123456 ou 111111 sont refusés.)
+
+En production, définir aussi le poivre des PIN **avant** le premier déploiement de cette version, puis ne plus jamais le
+changer ni le perdre (un gestionnaire de mots de passe) :
+
+```bash
+npx convex env set PIN_PEPPER "$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")" --prod
+```
 
 ## Vérifications
 

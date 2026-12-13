@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CirclePlus } from "lucide-react";
+import { CirclePlus, LogOut, ShieldCheck } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { buttonClass } from "~/components/ui/button";
+import { Button, buttonClass } from "~/components/ui/button";
 import { FormActions, LeavePrompt, useLeaveGuard } from "~/components/ui/form-actions";
 import { Badge, Card, CardsSkeleton, PageTitle } from "~/components/ui/card";
 import { Chips, Field, FormMessage, Input, Select } from "~/components/ui/form";
+import { ChangePinForm } from "~/components/profiles/change-pin";
 import { dictFor } from "~/i18n";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
@@ -36,10 +37,12 @@ function ProfileForm({ me }: { me: Me }) {
   const lang = useLang();
   const token = useToken();
   const update = useMutation(api.users.updateProfile);
+  const logoutAll = useMutation(api.auth.logoutAll);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const has = (profile: (typeof PROFILES)[number]) => me.profiles.includes(profile);
   const [ownerZones, setOwnerZones] = useState<Zone[]>(me.ownerZones);
   const [form, setForm] = useState({
-    displayName: me.displayName, phone: me.phone, companyName: me.companyName ?? "", lang: me.lang ?? "",
+    displayName: me.displayName, companyName: me.companyName ?? "", lang: me.lang ?? "",
     capacityTons: me.capacityTons?.toString() ?? "", mainZone: me.mainZone ?? "", mainLocation: me.mainLocation ?? "",
   });
   const [categories, setCategories] = useState<VehicleCategory[]>(me.vehicleCategories);
@@ -47,7 +50,7 @@ function ProfileForm({ me }: { me: Me }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
-  const { session, space } = useSession();
+  const { session, space, signOut } = useSession();
   // Modifications non enregistrées : quitter la page (Retour, en-tête) demande confirmation.
   const snapshot = JSON.stringify({ form, categories, workZones, ownerZones });
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
@@ -62,7 +65,7 @@ function ProfileForm({ me }: { me: Me }) {
     setMessage(null);
     try {
       await update({
-        token, displayName: form.displayName, phone: form.phone, companyName: form.companyName,
+        token, displayName: form.displayName, companyName: form.companyName,
         ...(form.lang ? { lang: form.lang as Lang } : {}),
         ...(has("owner") ? { ownerZones } : {}),
         ...(has("transporter") ? { vehicleCategories: categories, workZones, ...(form.capacityTons ? { capacityTons: Number(form.capacityTons) } : {}) } : {}),
@@ -87,7 +90,8 @@ function ProfileForm({ me }: { me: Me }) {
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="profile-name" label={t.auth.name}><Input id="profile-name" value={form.displayName} onChange={set("displayName")} required /></Field>
-          <Field id="profile-phone" label={t.auth.phone}><Input id="profile-phone" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} required /></Field>
+          {/* Numéro = identifiant de connexion, non vérifié : changé par l'admin seulement (audit C3). */}
+          <Field id="profile-phone" label={t.auth.phone} hint={t.profile.phoneHint}><Input id="profile-phone" type="tel" value={me.phone} readOnly disabled /></Field>
         </div>
         <Field id="profile-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="profile-company" value={form.companyName} onChange={set("companyName")} /></Field>
 
@@ -121,6 +125,23 @@ function ProfileForm({ me }: { me: Me }) {
         <FormActions busy={busy} saveLabel={t.common.save} onBack={back} />
         <LeavePrompt blocker={blocker} />
       </form>
+    </Card>
+    {/* PIN de 6 chiffres, autres appareils déconnectés (audit H2 / H3). */}
+    <Card className="mt-6 p-5 sm:p-7">
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><ShieldCheck className="size-5 text-brand-700" aria-hidden="true" />{t.auth.changePinTitle}</h2>
+      <p className="mt-1 mb-4 text-sm text-muted">{t.auth.changePinIntro}</p>
+      <ChangePinForm token={token} />
+      {/* Toutes les sessions, y compris celle-ci : confirmation avant (on se retrouve déconnecté). */}
+      <div className="mt-6 border-t border-line pt-5">
+        <p className="font-semibold">{t.auth.logoutAll}</p>
+        <p className="mt-1 text-sm text-muted">{t.auth.logoutAllHint}</p>
+        {confirmLogout
+          ? <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row">
+              <Button variant="ghost" onClick={() => setConfirmLogout(false)}>{t.common.cancel}</Button>
+              <Button variant="danger" onClick={() => void logoutAll({ token }).catch(() => null).then(() => signOut(lang))}><LogOut aria-hidden="true" />{t.auth.logoutAllConfirm}</Button>
+            </div>
+          : <Button variant="secondary" className="mt-3" onClick={() => setConfirmLogout(true)}><LogOut aria-hidden="true" />{t.auth.logoutAll}</Button>}
+      </div>
     </Card>
   </div>;
 }

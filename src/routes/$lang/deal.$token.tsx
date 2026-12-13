@@ -1,11 +1,14 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
-import { ShieldCheck } from "lucide-react";
+import { useMutation, useQuery } from "convex/react";
+import { useState } from "react";
+import { Link2, ShieldCheck } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { ThreadView } from "~/components/messages/thread-view";
 import { dealTone } from "~/components/trucks/market-parts";
-import { buttonClass } from "~/components/ui/button";
+import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, EmptyState } from "~/components/ui/card";
+import { FormMessage } from "~/components/ui/form";
+import { errorMessage } from "~/lib/errors";
 import { VehicleIcon } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
@@ -25,8 +28,10 @@ function GuestDeal() {
   const lang = useLang();
   const t = useT();
   const { token } = Route.useParams();
-  const { session, space } = useSession();
+  const { session, space, token: sessionToken } = useSession();
   const deal = useQuery(api.deals.guest, { guestToken: token });
+  const claim = useMutation(api.deals.claim);
+  const [claimError, setClaimError] = useState<string | null>(null);
 
   if (deal === undefined) return <p className="container-page py-16 text-center text-muted">{t.common.loading}</p>;
   if (deal === null) return <div className="container-page py-16"><EmptyState title={t.messages.guestExpired}
@@ -53,7 +58,17 @@ function GuestDeal() {
       </Card>
       {deal.linked
         ? <p className="rounded-2xl bg-brand-50 p-4 text-sm text-brand-900">{t.messages.linked}{session && space && <> <Link to={homePath[space]} params={{ lang }} className="font-semibold underline">{t.messages.seeInSpace}</Link></>}</p>
-        : !session && <Card className="p-4">
+        : session && sessionToken
+          // Rattachement par le lien secret (preuve), jamais par le numéro (audit C3).
+          ? <Card className="border-brand-200 p-4 sm:p-5">
+              <p className="flex items-start gap-2 text-sm"><Link2 className="mt-0.5 size-5 shrink-0 text-brand-700" aria-hidden="true" />{t.messages.claimHint}</p>
+              <Button className="mt-3 w-full" size="lg" onClick={() => {
+                setClaimError(null);
+                claim({ token: sessionToken, guestToken: token }).catch((error) => setClaimError(errorMessage(error, t)));
+              }}>{t.messages.claim}</Button>
+              {claimError && <FormMessage>{claimError}</FormMessage>}
+            </Card>
+          : <Card className="p-4">
             <p className="text-sm">{t.messages.createAccountHint}</p>
             <Link to="/$lang/signup" params={{ lang }} search={{ profile: "producer" }} className={buttonClass("secondary", "md", "mt-3 w-full")}>{t.messages.createAccount}</Link>
           </Card>}

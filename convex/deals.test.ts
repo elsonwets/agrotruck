@@ -14,20 +14,24 @@ const OWNER_WHATSAPP = "+245966123456";
 const OWNER_NAME = "Djaló Locações";
 
 async function signup(t: T, role: "producer" | "transporter" | "owner", phone: string, extra: Record<string, unknown> = {}) {
-  const result = await t.mutation(api.auth.signup, { role, phone, pin: "1234", displayName: `${role} ${phone}`, ...extra });
+  const result = await t.mutation(api.auth.signup, { role, phone, pin: "582914", displayName: `${role} ${phone.slice(-3)}`, ...extra });
   if (!result.ok) throw new Error(result.error);
   return result.token;
 }
 
 async function admin(t: T) {
-  await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "9999", displayName: "Badora" });
-  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "9999" });
+  await t.mutation(internal.users.bootstrapAdmin, { phone: "+245900000001", pin: "604817", displayName: "Badora" });
+  const result = await t.mutation(api.auth.login, { phone: "+245900000001", pin: "604817" });
   if (!result.ok) throw new Error("admin login");
   return result.token;
 }
 
-const photos = (t: T, count: number) =>
-  t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([`photo ${index}`], { type: "image/jpeg" })))));
+// Vraies images (signature JPEG) inscrites par uploads.register, comme dans l'application (audit H4).
+const photos = async (t: T, count: number, token: string) => {
+  const ids = await t.run(async (ctx) => Promise.all(Array.from({ length: count }, (_, index) => ctx.storage.store(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, index])], { type: "image/jpeg" })))));
+  for (const storageId of ids) await t.action(api.uploads.register, { token, storageId });
+  return ids;
+};
 
 const rentalInput = (photoIds: Id<"_storage">[]) => ({
   name: "Tracteur Massey Ferguson 290", category: "tracteur" as const, vehicleClass: "machine" as const, listingMode: "rental" as const, capacityTons: 5, zone: "biombo" as const,
@@ -37,7 +41,7 @@ const rentalInput = (photoIds: Id<"_storage">[]) => ({
 
 async function setup(t: T) {
   const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
-  const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 4)) });
+  const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 4, owner)) });
   const slug = (await t.query(api.trucks.mine, { token: owner, scope: "marketplace" }))[0].slug;
   return { owner, truckId, slug };
 }
@@ -57,13 +61,13 @@ describe("location / vente : annonce", () => {
     expect(detail?.photoUrls).toHaveLength(4);
     expect(live).toHaveLength(0); // pas sur la page « en direct »
     const published = JSON.stringify([catalogue, detail, live]);
-    for (const secret of [OWNER_NAME, "955000800", "966123456", "owner +245"]) expect(published).not.toContain(secret);
+    for (const secret of [OWNER_NAME, "955000800", "966123456", "owner 800"]) expect(published).not.toContain(secret);
   });
 
   it("requires photos, condition, regions and a price for rental and sale", async () => {
     const t = convexTest(schema, modules);
     const owner = await signup(t, "owner", OWNER_PHONE);
-    const ids = await photos(t, 3);
+    const ids = await photos(t, 3, owner);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids.slice(0, 2)) })).rejects.toThrow(/incomplete_photos/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), condition: undefined })).rejects.toThrow(/incomplete_condition/);
     await expect(t.mutation(api.trucks.create, { token: owner, ...rentalInput(ids), serviceZones: [] })).rejects.toThrow(/incomplete_regions/);
@@ -110,7 +114,7 @@ describe("location / vente : demandes", () => {
     expect(stored[0]).toMatchObject({ kind: "rental", status: "new", clientPhone: "+245 955 111 222", truckName: "Tracteur Massey Ferguson 290", notes: "" });
   });
 
-  it("ignores bots, merges repeats and limits each phone number", async () => {
+  it("ignores bots, never merges anonymous requests and limits each phone number", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
     expect(await t.mutation(api.deals.create, { truckId, ...request, website: "http://spam" })).toMatchObject({ ok: true });
@@ -118,10 +122,56 @@ describe("location / vente : demandes", () => {
     for (let index = 0; index < 5; index++) {
       expect(await t.mutation(api.deals.create, { truckId, ...request, message: `essai ${index}` })).toMatchObject({ ok: true });
     }
-    const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
-    expect(stored).toHaveLength(1); // même numéro, même véhicule : une seule demande ouverte
-    expect(stored[0].message).toBe("essai 4");
+    // Sans compte, rien ne prouve que c'est la même personne : chaque envoi est une demande à part (audit C2).
+    expect(await t.run((ctx) => ctx.db.query("dealRequests").collect())).toHaveLength(5);
     expect(await t.mutation(api.deals.create, { truckId, ...request })).toEqual({ ok: false, error: "rate_limited" });
+  });
+
+  it("audit M1: a flood of requests never blocks the whole site, only the abused listing or number", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId, owner } = await setup(t);
+    const otherTruck = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3, owner)), name: "Autre tracteur" });
+    for (let index = 0; index < 30; index++) {
+      expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: `+245 700 000 ${String(index).padStart(3, "0")}` })).toMatchObject({ ok: true });
+    }
+    expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: "+245 700 000 999" })).toEqual({ ok: false, error: "rate_limited" });
+    // Les autres annonces et les autres clients ne sont pas touchés.
+    expect(await t.mutation(api.deals.create, { truckId: otherTruck, ...request, clientPhone: "+245 955 333 444" })).toMatchObject({ ok: true });
+  });
+
+  it("merges the repeat of a logged-in client into their own open request, keeping its secret link", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId } = await setup(t);
+    const client = await signup(t, "producer", "+245955111444");
+    const first = await t.mutation(api.deals.create, { truckId, ...request, token: client });
+    if (!first.ok || !first.guestToken) throw new Error("no guest token");
+    expect(await t.mutation(api.deals.create, { truckId, ...request, token: client, message: "Précision" })).toEqual({ ok: true });
+    const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
+    expect(stored).toHaveLength(1);
+    expect(stored[0].message).toBe("Précision");
+    expect(await t.query(api.deals.guest, { guestToken: first.guestToken })).not.toBeNull();
+  });
+
+  it("audit C2: someone who knows the client's number and the listing cannot take over the request", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId } = await setup(t);
+    const adminToken = await admin(t);
+    const victim = await t.mutation(api.deals.create, { truckId, ...request, message: "Mon adresse privée" });
+    if (!victim.ok || !victim.guestToken) throw new Error("no guest token");
+    const dealId = (await t.query(api.deals.guest, { guestToken: victim.guestToken }))!._id;
+    await t.mutation(api.messages.send, { token: adminToken, target: { dealId, side: "client" }, body: "Prix confidentiel" });
+
+    const attacker = await t.mutation(api.deals.create, { truckId, ...request, clientName: "Attaquant", message: "écrasé" });
+    if (!attacker.ok || !attacker.guestToken) throw new Error("no guest token");
+    // Le lien de la victime marche toujours ; celui de l'attaquant ne donne pas accès à son fil.
+    expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ _id: dealId, clientName: "Fatumata Embaló" });
+    expect(await t.query(api.messages.byTarget, { guestToken: attacker.guestToken, target: { dealId, side: "client" } })).toBeNull();
+    await expect(t.mutation(api.messages.send, { guestToken: attacker.guestToken, target: { dealId, side: "client" }, body: "Changez le numéro" })).rejects.toThrow(/forbidden/);
+    expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: dealId })).toMatchObject({ clientName: "Fatumata Embaló", message: "Mon adresse privée" });
+    // Un compte connecté avec le même numéro ne récupère pas non plus la demande.
+    const logged = await signup(t, "producer", "+245955111666");
+    expect(await t.mutation(api.deals.create, { truckId, ...request, token: logged })).toMatchObject({ ok: true });
+    expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ clientName: "Fatumata Embaló", linked: false });
   });
 
   it("lets the admin move a request through its statuses with notes, price and commission", async () => {
@@ -132,7 +182,7 @@ describe("location / vente : demandes", () => {
     const list = await t.query(api.deals.adminList, { token: adminToken });
     expect(list.counts.new).toBe(1);
     const [item] = list.items;
-    expect(item.owner).toMatchObject({ name: `owner ${OWNER_PHONE}`, company: OWNER_NAME, phone: OWNER_PHONE });
+    expect(item.owner).toMatchObject({ name: `owner ${OWNER_PHONE.slice(-3)}`, company: OWNER_NAME, phone: OWNER_PHONE });
     expect(item.clientPhone).toBe("+245 955 111 222");
     expect(item.truck).toMatchObject({ condition: "good", priceDay: 45_000, meterUnit: "hours" });
 
@@ -172,7 +222,7 @@ describe("location / vente : demandes", () => {
 describe("location / vente : proposition de prix", () => {
   async function negotiableSetup(t: T, negotiable: boolean) {
     const owner = await signup(t, "owner", OWNER_PHONE, { companyName: OWNER_NAME });
-    const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3)), negotiable });
+    const truckId = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3, owner)), negotiable });
     return { owner, truckId };
   }
 

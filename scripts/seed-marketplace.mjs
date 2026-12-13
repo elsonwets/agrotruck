@@ -67,7 +67,7 @@ const photosFor = (token, { color, category, vehicleClass, meter: value }) => {
 };
 
 // --- Annonces ---
-const owner = await signupOrLogin({ role: "owner", phone: "+245 955 000 005", pin: "444444", displayName: "Braima Djaló", companyName: "Djaló Locações", ownerZones: ["bissau", "biombo", "oio"] });
+const owner = await signupOrLogin({ role: "owner", phone: "+245 955 000 005", pin: "730291", displayName: "Braima Djaló", companyName: "Djaló Locações", ownerZones: ["bissau", "biombo", "oio"] });
 const common = { goods: [], availability: "available", description: "" };
 const listings = [
   // Location d'engins

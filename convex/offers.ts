@@ -5,6 +5,7 @@ import { transition } from "../src/shared/missions";
 import { isValidPrice, sortOffers } from "../src/shared/offers";
 import { contact, declinePendingOffers, isOfferedTo, truckSummary, view } from "./lib/missionView";
 import { requireUser } from "./lib/session";
+import { maskContacts } from "../src/shared/contacts";
 
 // Offres : les transporteurs de la bonne région et du bon type de véhicule proposent un prix ; le producteur
 // en retient une seule. Chaque mutation est une transaction : une mission ne peut être attribuée qu'une fois.
@@ -30,7 +31,8 @@ export const send = mutation({
       const truck = await ctx.db.get("trucks", truckId);
       if (!truck || truck.ownerId !== user._id || truck.hidden || truck.listingMode !== "transport") throw new ConvexError({ code: "invalid_truck" });
     }
-    const fields = { price, truckId, message: message?.trim().slice(0, 300) ?? "", status: "pending" as const, updatedAt: Date.now() };
+    // Message de l'offre lu par le client : numéros et liens masqués (audit M7).
+    const fields = { price, truckId, message: maskContacts(message?.trim().slice(0, 300) ?? "").text, status: "pending" as const, updatedAt: Date.now() };
     const existing = await ctx.db.query("offers").withIndex("by_missionId_and_transporterId", (q) => q.eq("missionId", missionId).eq("transporterId", user._id)).unique();
     if (existing) {
       if (existing.status === "accepted" || existing.status === "declined") throw new ConvexError({ code: "offer_closed" });

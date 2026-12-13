@@ -3,6 +3,8 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { GuestOnly } from "~/components/session-gate";
+import { ChangePinForm } from "~/components/profiles/change-pin";
+import { ShieldCheck } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Field, FormMessage, Input, PinInput } from "~/components/ui/form";
@@ -30,6 +32,8 @@ function LoginPage() {
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Ancien PIN (trop court ou trop simple) : on propose d'en choisir un nouveau avant d'entrer, sans l'imposer.
+  const [upgrade, setUpgrade] = useState<{ token: string; pin: string } | null>(null);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -37,7 +41,8 @@ function LoginPage() {
     setError(null);
     try {
       const result = await login({ phone, pin });
-      if (result.ok) signIn(result.token); // GuestOnly redirige alors vers l'espace du compte
+      if (result.ok && result.pinUpgrade) setUpgrade({ token: result.token, pin });
+      else if (result.ok) signIn(result.token); // GuestOnly redirige alors vers l'espace du compte
       else setError(t.errors[result.error] ?? t.common.genericError);
     } catch {
       setError(t.common.offlineAction);
@@ -45,6 +50,17 @@ function LoginPage() {
       setBusy(false);
     }
   };
+
+  if (upgrade) return <div className="container-page flex justify-center py-12 sm:py-20">
+    <Card className="w-full max-w-md p-6 sm:p-8">
+      <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-harvest-100 text-harvest-700"><ShieldCheck className="size-6" aria-hidden="true" /></span>
+      <h1 className="text-2xl font-bold">{t.auth.pinUpgradeTitle}</h1>
+      <p className="mt-1 text-muted">{t.auth.pinUpgradeIntro}</p>
+      <div className="mt-6">
+        <ChangePinForm token={upgrade.token} currentPin={upgrade.pin} onDone={() => signIn(upgrade.token)} onSkip={() => signIn(upgrade.token)} />
+      </div>
+    </Card>
+  </div>;
 
   return <div className="container-page flex justify-center py-12 sm:py-20">
     <Card className="w-full max-w-md p-6 sm:p-8">

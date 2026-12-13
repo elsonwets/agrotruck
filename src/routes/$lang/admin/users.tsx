@@ -51,7 +51,9 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
   const { session } = useSession();
   const setDisabled = useMutation(api.users.setDisabled);
   const resetPin = useMutation(api.users.resetPin);
+  const setPhone = useMutation(api.users.adminSetPhone);
   const [pin, setPin] = useState<string | null>(null);
+  const [phone, setPhoneDraft] = useState<string | null>(null);
   const isMe = user._id === session?.userId;
   const details = [
     ...(user.profiles.includes("transporter") ? [user.vehicleCategories.map((category) => t.categories[category].label).join(", "), user.workZones.map((zone) => zoneLabels[zone]).join(", ")] : []),
@@ -89,9 +91,20 @@ function UserRow({ user, onDone }: { user: User; onDone: (message: { ok: boolean
             event.preventDefault();
             if (await run(() => resetPin({ token, userId: user._id as Id<"users">, pin }), t.admin.pinSaved(user.displayName))) setPin(null);
           }}>
-            <Input aria-label={t.admin.newPin} placeholder={t.admin.newPin} inputMode="numeric" pattern="\d{4,6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value)} className="min-h-10 w-36" required />
+            <Input aria-label={t.admin.newPin} placeholder={t.admin.newPin} inputMode="numeric" pattern="\d{6}" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value)} className="min-h-11 w-36" required />
             <Button size="sm" type="submit">{t.common.save}</Button>
             <Button size="sm" variant="ghost" onClick={() => setPin(null)}>{t.common.cancel}</Button>
+          </form>}
+      {/* Changement de numéro : seulement par l'admin, après avoir vérifié l'identité de la personne (audit C3). */}
+      {phone === null
+        ? <Button size="sm" variant="ghost" onClick={() => setPhoneDraft(user.phone)}>{t.admin.changePhone}</Button>
+        : <form className="flex flex-wrap items-center gap-2" onSubmit={async (event) => {
+            event.preventDefault();
+            if (await run(() => setPhone({ token, userId: user._id as Id<"users">, phone }), t.admin.phoneSaved(user.displayName))) setPhoneDraft(null);
+          }}>
+            <Input aria-label={t.admin.newPhone} placeholder={t.admin.newPhone} type="tel" inputMode="tel" value={phone} onChange={(event) => setPhoneDraft(event.target.value)} className="min-h-11 w-44" required />
+            <Button size="sm" type="submit">{t.common.save}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setPhoneDraft(null)}>{t.common.cancel}</Button>
           </form>}
     </div>
   </Card>;

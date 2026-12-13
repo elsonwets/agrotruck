@@ -8,7 +8,7 @@ import {
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { ensureProfiles } from "./lib/profiles";
 import { newSessionToken, sha256 } from "./lib/security";
-import { dealEvent } from "./lib/threads";
+import { addMember, dealEvent, findThread } from "./lib/threads";
 import { GUEST_LINK_DAYS } from "../src/shared/messages";
 import { guestDeal } from "./messages";
 import { getSessionUser, hasProfile, requireUser } from "./lib/session";
@@ -18,9 +18,11 @@ import { visibleOwner } from "./trucks";
 // Demandes de location / achat : le client écrit à AgroTrucks (sans compte), AgroTrucks rappelle les deux parties
 // et prépare le contrat. Le client ne voit jamais le propriétaire ; le propriétaire ne voit jamais le client.
 
-// Même logique anti-abus que la connexion et l'inscription : compteur par numéro + compteur global.
+// Anti-abus par numéro et par annonce. Plus de verrou global : 120 envois de robot bloquaient toutes les demandes
+// du site pendant 10 minutes (audit M1). Convex ne voit pas l'adresse IP : la limite par IP demanderait un relais
+// serveur (voir le rapport d'audit).
 export const DEAL_PHONE_LIMIT: AttemptLimit = { max: 5, windowMinutes: 60, lockMinutes: 60 };
-export const DEAL_GLOBAL_LIMIT: AttemptLimit = { max: 120, windowMinutes: 10, lockMinutes: 10 };
+export const DEAL_TRUCK_LIMIT: AttemptLimit = { max: 30, windowMinutes: 60, lockMinutes: 60 };
 
 type CreateResult = { ok: true; guestToken?: string } | {
   ok: false;
@@ -49,8 +51,8 @@ export const create = mutation({
     if (args.website) return { ok: true };
     const now = Date.now();
     const phoneKey = normalizePhone(args.clientPhone);
-    if (await isLocked(ctx, "deal", now)) return { ok: false, error: "rate_limited" };
     if (phoneKey && (await isLocked(ctx, `deal:${phoneKey}`, now))) return { ok: false, error: "rate_limited" };
+    if (await isLocked(ctx, `deal-truck:${args.truckId}`, now)) return { ok: false, error: "rate_limited" };
 
     const truck = await ctx.db.get("trucks", args.truckId);
     if (!truck || truck.hidden || !isMarketplace(truck.listingMode) || !(await visibleOwner(ctx, truck))) return { ok: false, error: "not_found" };
@@ -70,8 +72,8 @@ export const create = mutation({
     const client = await getSessionUser(ctx, args.token);
     if (client && client._id === truck.ownerId) return { ok: false, error: "own_listing" };
 
-    // Les demandes valides comptent : 5 par numéro et par heure, 120 par 10 minutes pour tout le site.
-    await recordAttempt(ctx, "deal", DEAL_GLOBAL_LIMIT, now);
+    // Les demandes valides comptent : 5 par numéro et 30 par annonce, par heure.
+    await recordAttempt(ctx, `deal-truck:${truck._id}`, DEAL_TRUCK_LIMIT, now);
     await recordAttempt(ctx, `deal:${phoneKey}`, DEAL_PHONE_LIMIT, now);
 
     // Compte connecté : la demande est rattachée à son profil Client (ajouté s'il ne l'avait pas encore).
@@ -102,14 +104,18 @@ export const create = mutation({
       await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null }, ["owner"]);
       if (hasOffer) await dealEvent(ctx, deal, "offer_made", { kind, min: deal.offerMin, max: deal.offerMax });
     };
-    // Même numéro, même véhicule, demande encore ouverte : on la met à jour au lieu d'en créer une deuxième.
-    const previous = await ctx.db.query("dealRequests")
-      .withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", phoneKey).eq("truckId", truck._id))
-      .order("desc").first();
-    if (previous && (previous.status === "new" || previous.status === "contacted")) {
-      await ctx.db.patch("dealRequests", previous._id, fields);
-      await announce(previous._id);
-      return { ok: true, guestToken };
+    // Même véhicule, demande encore ouverte du MÊME compte connecté : mise à jour au lieu d'un doublon. Jamais sur la
+    // seule foi du numéro : n'importe qui peut taper le numéro d'un autre (audit C2). Le lien secret et le compte
+    // rattachés à une demande ne sont jamais remplacés ; sans preuve, une nouvelle demande est créée.
+    if (client) {
+      const mine = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", client._id)).order("desc").take(200);
+      const previous = mine.find((deal) => deal.truckId === truck._id && (deal.status === "new" || deal.status === "contacted"));
+      if (previous) {
+        const { guestTokenHash: _hash, guestExpiresAt: _expires, clientUserId: _user, ...update } = fields;
+        await ctx.db.patch("dealRequests", previous._id, update);
+        await announce(previous._id);
+        return { ok: true };
+      }
     }
     const id = await ctx.db.insert("dealRequests", {
       ...fields,
@@ -295,11 +301,9 @@ export const mine = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await requireUser(ctx, token, ["producer"]);
-    // Demandes faites connecté, et celles envoyées avec son numéro avant de se connecter.
-    const linked = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", user._id)).take(200);
-    const byPhone = await ctx.db.query("dealRequests").withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", user.phoneKey)).take(200);
-    const requests = [...new Map([...linked, ...byPhone].map((request) => [request._id, request])).values()]
-      .sort((a, b) => b._creationTime - a._creationTime);
+    // Demandes rattachées au compte (faites connecté, ou rattachées avec leur lien secret). Jamais par le seul numéro,
+    // qui n'est pas vérifié (audit C3).
+    const requests = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", user._id)).order("desc").take(200);
     return Promise.all(requests.map(async (request) => {
       const truck = await ctx.db.get("trucks", request.truckId);
       const visible = truck && !truck.hidden && isMarketplace(truck.listingMode);
@@ -323,6 +327,27 @@ export const mine = query({
         updatedAt: request.updatedAt,
       };
     }));
+  },
+});
+
+// Rattacher à son compte une demande faite sans compte : la preuve est le lien secret reçu à l'envoi (pas le numéro).
+export const claim = mutation({
+  args: { token: v.string(), guestToken: v.string() },
+  handler: async (ctx, { token, guestToken }) => {
+    const user = await requireUser(ctx, token);
+    if (user.role === "admin") throw new ConvexError({ code: "forbidden" });
+    const deal = await guestDeal(ctx, guestToken);
+    if (!deal) throw new ConvexError({ code: "link_invalid" });
+    if (deal.ownerId === user._id) throw new ConvexError({ code: "own_listing" });
+    if (deal.clientUserId && deal.clientUserId !== user._id) throw new ConvexError({ code: "forbidden" });
+    if (!deal.clientUserId) {
+      await ctx.db.patch("dealRequests", deal._id, { clientUserId: user._id, updatedAt: Date.now() });
+      const thread = await findThread(ctx, "deal_client", { dealId: deal._id });
+      // Les messages d'AgroTrucks non lus par le lien restent non lus dans son espace.
+      if (thread) await addMember(ctx, thread, user._id, "producer", thread.guestUnread ?? 0);
+      if (!hasProfile(user, "producer")) await ctx.db.patch("users", user._id, { profiles: [...(await ensureProfiles(ctx, user)), "producer"] });
+    }
+    return deal._id;
   },
 });
 

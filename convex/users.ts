@@ -1,9 +1,12 @@
 import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { normalizePhone, PIN_PATTERN } from "../src/shared/domain";
+import { normalizePhone } from "../src/shared/domain";
+import { newPinError } from "../src/shared/pin";
 import { ensureProfiles } from "./lib/profiles";
-import { hashPassword } from "./lib/security";
-import { hasProfile, profilesOf, publicUser, requireUser } from "./lib/session";
+import { hashPassword, sha256, verifyPassword } from "./lib/security";
+import { isLocked, LOGIN_LIMIT, recordAttempt } from "./lib/attempts";
+import { cleanCompany, cleanName } from "./lib/names";
+import { hasProfile, profilesOf, publicUser, requireUser, revokeSessions } from "./lib/session";
 import { vCategory, vLang, vProfile, vRole, vZone } from "./lib/validators";
 
 const text = (value: string | undefined, max: number) => (value === undefined ? undefined : value.trim().slice(0, max));
@@ -31,19 +34,12 @@ export const updateProfile = mutation({
   handler: async (ctx, { token, ...input }) => {
     const user = await requireUser(ctx, token);
     const patch: Partial<typeof user> = { updatedAt: Date.now() };
-    if (input.displayName !== undefined) {
-      const name = text(input.displayName, 80);
-      if (!name) throw new ConvexError({ code: "invalid_name" });
-      patch.displayName = name;
-    }
-    if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) {
-      if (!/^\+?[\d\s-]{7,20}$/.test(input.phone.trim())) throw new ConvexError({ code: "invalid_phone" });
-      const taken = await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", normalizePhone(input.phone!))).unique();
-      if (taken) throw new ConvexError({ code: "phone_taken" });
-      patch.phone = input.phone.trim();
-      patch.phoneKey = normalizePhone(input.phone);
-    }
-    if (input.companyName !== undefined) patch.companyName = text(input.companyName, 80) || undefined;
+    // Nom et entreprise montrés aux autres : jamais un numéro de téléphone (audit H1).
+    if (input.displayName !== undefined) patch.displayName = cleanName(input.displayName);
+    // Le numéro sert d'identifiant et n'est pas vérifié : un compte ne peut pas le changer lui-même (sinon il prendrait
+    // celui d'un autre, audit C3). Le champ reste accepté pour les anciennes versions de l'application, s'il est inchangé.
+    if (input.phone !== undefined && normalizePhone(input.phone) !== user.phoneKey) throw new ConvexError({ code: "phone_change_admin" });
+    if (input.companyName !== undefined) patch.companyName = cleanCompany(input.companyName);
     if (input.lang !== undefined) patch.lang = input.lang;
     if (hasProfile(user, "transporter")) {
       if (input.vehicleCategories !== undefined) patch.vehicleCategories = [...new Set(input.vehicleCategories)];
@@ -91,6 +87,27 @@ export const addProfile = mutation({
   },
 });
 
+// Changer son PIN : l'ancien est exigé (essais comptés comme à la connexion), le nouveau suit les règles (6 chiffres,
+// pas trivial). Les autres appareils sont déconnectés (audit H2 et H3).
+export const changePin = mutation({
+  args: { token: v.string(), currentPin: v.string(), newPin: v.string() },
+  handler: async (ctx, { token, currentPin, newPin }): Promise<{ ok: true } | { ok: false; error: "invalid_credentials" | "locked" | "invalid_pin" | "weak_pin" }> => {
+    const user = await requireUser(ctx, token);
+    const now = Date.now();
+    const key = `login:${user.phoneKey}`;
+    if (await isLocked(ctx, key, now)) return { ok: false, error: "locked" };
+    if (!(await verifyPassword(currentPin, user.passwordHash))) {
+      await recordAttempt(ctx, key, LOGIN_LIMIT, now); // résultat, pas une erreur : l'essai raté reste compté
+      return { ok: false, error: "invalid_credentials" };
+    }
+    const pinError = newPinError(newPin);
+    if (pinError) return { ok: false, error: pinError };
+    await ctx.db.patch("users", user._id, { passwordHash: await hashPassword(newPin), updatedAt: now });
+    await revokeSessions(ctx, user._id, await sha256(token));
+    return { ok: true };
+  },
+});
+
 // --- Administration ---
 
 export const list = query({
@@ -113,8 +130,7 @@ export const setDisabled = mutation({
     await ctx.db.patch("users", userId, { disabled, updatedAt: Date.now() });
     if (disabled) {
       // Déconnexion immédiate sur tous les appareils.
-      const sessions = await ctx.db.query("sessions").withIndex("by_userId", (q) => q.eq("userId", userId)).take(100);
-      for (const session of sessions) await ctx.db.delete("sessions", session._id);
+      await revokeSessions(ctx, userId);
     }
     return null;
   },
@@ -124,9 +140,29 @@ export const resetPin = mutation({
   args: { token: v.string(), userId: v.id("users"), pin: v.string() },
   handler: async (ctx, { token, userId, pin }) => {
     await requireUser(ctx, token, ["admin"]);
-    if (!PIN_PATTERN.test(pin)) throw new ConvexError({ code: "invalid_pin" });
+    const pinError = newPinError(pin);
+    if (pinError) throw new ConvexError({ code: pinError });
     if (!(await ctx.db.get("users", userId))) throw new ConvexError({ code: "not_found" });
     await ctx.db.patch("users", userId, { passwordHash: await hashPassword(pin), updatedAt: Date.now() });
+    // PIN réinitialisé (compte repris, téléphone perdu) : toutes les sessions ouvertes sont fermées (audit H3).
+    await revokeSessions(ctx, userId);
+    return null;
+  },
+});
+
+// Changement de numéro (le client appelle AgroTrucks, qui vérifie son identité). Les sessions ouvertes sont fermées.
+export const adminSetPhone = mutation({
+  args: { token: v.string(), userId: v.id("users"), phone: v.string() },
+  handler: async (ctx, { token, userId, phone }) => {
+    await requireUser(ctx, token, ["admin"]);
+    const user = await ctx.db.get("users", userId);
+    if (!user) throw new ConvexError({ code: "not_found" });
+    if (!/^\+?[\d\s-]{7,20}$/.test(phone.trim())) throw new ConvexError({ code: "invalid_phone" });
+    const phoneKey = normalizePhone(phone);
+    if (phoneKey === user.phoneKey) return null;
+    if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", phoneKey)).unique()) throw new ConvexError({ code: "phone_taken" });
+    await ctx.db.patch("users", userId, { phone: phone.trim(), phoneKey, updatedAt: Date.now() });
+    await revokeSessions(ctx, userId);
     return null;
   },
 });
@@ -137,12 +173,13 @@ export const bootstrapAdmin = internalMutation({
   args: { phone: v.string(), pin: v.string(), displayName: v.string() },
   handler: async (ctx, { phone, pin, displayName }) => {
     if (await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "admin")).first()) throw new ConvexError({ code: "admin_exists" });
-    if (!PIN_PATTERN.test(pin)) throw new ConvexError({ code: "invalid_pin" });
+    const pinError = newPinError(pin);
+    if (pinError) throw new ConvexError({ code: pinError });
     if (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", normalizePhone(phone))).unique()) {
       throw new ConvexError({ code: "phone_taken" });
     }
     return ctx.db.insert("users", {
-      phone: phone.trim(), phoneKey: normalizePhone(phone), passwordHash: await hashPassword(pin), role: "admin", displayName: displayName.trim(),
+      phone: phone.trim(), phoneKey: normalizePhone(phone), passwordHash: await hashPassword(pin), role: "admin", displayName: cleanName(displayName),
     });
   },
 });

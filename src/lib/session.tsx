@@ -4,7 +4,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { Lang, Profile, Role } from "~/shared/domain";
 import { clearQueryCache } from "./cached-query";
-import { getOutbox } from "./outbox-client";
+import { getOutbox, setOutboxAuth } from "./outbox-client";
 
 const TOKEN_KEY = "agrotrucks.session";
 const USER_KEY = "agrotrucks.session.user"; // dernière session connue : on reste connecté hors ligne
@@ -72,15 +72,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (live === undefined) return;
     if (live === null) {
-      // Jeton refusé par le serveur (expiré, compte bloqué) : on l'oublie.
+      // Jeton refusé par le serveur (expiré, compte bloqué, PIN réinitialisé) : on l'oublie, avec les données gardées
+      // pour le hors-ligne et les actions en attente de ce compte (téléphone partagé, audit M9).
       write(TOKEN_KEY, null);
       write(USER_KEY, null);
+      clearQueryCache();
+      void getOutbox()?.clear().catch(() => null);
     } else {
       write(USER_KEY, JSON.stringify(live));
     }
   }, [live]);
 
   const signIn = useCallback((next: string) => {
+    // Nouveau compte sur ce téléphone : rien de l'ancien ne reste lisible (les actions en attente d'un autre compte
+    // sont refusées à l'envoi, voir outbox-client).
+    clearQueryCache();
     write(TOKEN_KEY, next);
     setToken(next);
     setCached(null);
@@ -112,6 +118,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     : spacesOf(session).includes(session.role) ? session.role : spacesOf(session)[0] ?? session.role;
 
   const activeToken = live === null ? null : token ?? null;
+  // Jeton ajouté par la file hors ligne au moment de l'envoi, pour ce compte seulement.
+  const userId = session?.userId;
+  useEffect(() => { setOutboxAuth(activeToken && userId ? { token: activeToken, userId } : null); }, [activeToken, userId]);
   const value = useMemo(() => ({ status, session, token: activeToken, signIn, signOut, space, setSpace }), [status, session, activeToken, signIn, signOut, space, setSpace]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

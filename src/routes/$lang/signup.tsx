@@ -10,9 +10,11 @@ import { Card } from "~/components/ui/card";
 import { Field, FormMessage, Input, PinInput } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
+import { looksLikePhone } from "~/shared/contacts";
+import { newPinError } from "~/shared/pin";
 import { seo } from "~/lib/seo";
 import { useSession } from "~/lib/session";
-import { isProfile, PIN_PATTERN, PROFILES, type Lang, type Profile } from "~/shared/domain";
+import { isProfile, PROFILES, type Lang, type Profile } from "~/shared/domain";
 
 export const Route = createFileRoute("/$lang/signup")({
   // ?profile=producer|transporter|owner pré-sélectionne le profil (boutons de l'accueil) ; ?role= reste accepté.
@@ -45,8 +47,12 @@ function SignupPage() {
   const account = (event: React.FormEvent) => {
     event.preventDefault();
     if (!/^\+?[\d\s-]{7,20}$/.test(form.phone.trim())) { setError(t.errors.invalid_phone ?? null); return; }
-    if (!PIN_PATTERN.test(form.pin)) { setError(t.errors.invalid_pin ?? null); return; }
+    const pinError = newPinError(form.pin); // 6 chiffres, pas de PIN trivial (audit H2)
+    if (pinError) { setError(t.errors[pinError] ?? null); return; }
     if (form.pin !== form.pinConfirm) { setError(t.auth.pinMismatch); return; }
+    // Nom obligatoire, jamais un numéro : il est montré aux autres utilisateurs (audit H1).
+    if (!form.displayName.trim()) { setError(t.errors.invalid_name ?? null); return; }
+    if (looksLikePhone(form.displayName) || looksLikePhone(form.companyName)) { setError(t.errors.name_has_phone ?? null); return; }
     setError(null);
     setStep(2);
   };
@@ -59,14 +65,14 @@ function SignupPage() {
     try {
       const result = await signup({
         role: profile, lang, phone: form.phone, pin: form.pin,
-        displayName: form.displayName || undefined, companyName: form.companyName || undefined, ...answersFor(profile, answers),
+        displayName: form.displayName, companyName: form.companyName || undefined, ...answersFor(profile, answers),
       });
       if (result.ok) {
         setSpace(profile);
         signIn(result.token);
       } else {
         setError(t.errors[result.error] ?? t.common.genericError);
-        if (result.error === "invalid_phone" || result.error === "invalid_pin" || result.error === "phone_taken") setStep(1);
+        if (["invalid_phone", "invalid_pin", "weak_pin", "phone_taken", "invalid_name", "name_has_phone"].includes(result.error)) setStep(1);
       }
     } catch {
       setError(t.common.offlineAction);
@@ -83,11 +89,11 @@ function SignupPage() {
         <StepHeader step={1} total={3} title={t.auth.signupTitle} intro={t.auth.signupIntro} />
         <Field id="signup-phone" label={t.auth.phone}><Input id="signup-phone" type="tel" inputMode="tel" autoComplete="username" placeholder={t.auth.phonePlaceholder} value={form.phone} onChange={set("phone")} required /></Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field id="signup-pin" label={t.auth.pin}><PinInput id="signup-pin" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
+          <Field id="signup-pin" label={t.auth.pin} hint={t.auth.pinRules}><PinInput id="signup-pin" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
           <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><PinInput id="signup-pin-confirm" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id="signup-name" label={`${t.auth.name} (${t.common.optional})`}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} /></Field>
+          <Field id="signup-name" label={t.auth.name}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} required /></Field>
           <Field id="signup-company" label={`${t.auth.company} (${t.common.optional})`}><Input id="signup-company" autoComplete="organization" value={form.companyName} onChange={set("companyName")} /></Field>
         </div>
         {error && <FormMessage>{error}</FormMessage>}

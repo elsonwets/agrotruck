@@ -3,7 +3,6 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Profile } from "../../src/shared/domain";
 import type { MessageEvent, ThreadKind } from "../../src/shared/messages";
 import { hasProfile } from "./session";
-import { ensureProfiles } from "./profiles";
 
 // Aides de la messagerie : création des fils, droits d'accès, envoi et non-lus.
 
@@ -79,7 +78,7 @@ export async function transportThread(ctx: MutationCtx, kind: "offer" | "mission
 
 // Ajoute un message et met à jour les non-lus de tous les autres participants.
 export async function post(ctx: MutationCtx, thread: Doc<"threads">, message: {
-  author: Doc<"messages">["author"]; userId?: Id<"users">; body: string; event?: MessageEvent; clientId?: string;
+  author: Doc<"messages">["author"]; userId?: Id<"users">; body: string; event?: MessageEvent; clientId?: string; original?: string;
 }) {
   const now = Date.now();
   const id = await ctx.db.insert("messages", { threadId: thread._id, ...message });
@@ -104,25 +103,4 @@ export async function post(ctx: MutationCtx, thread: Doc<"threads">, message: {
 export async function dealEvent(ctx: MutationCtx, deal: Doc<"dealRequests">, event: MessageEvent, data: Record<string, unknown>, sides: ("client" | "owner")[] = ["client", "owner"]) {
   const threads = await dealThreads(ctx, deal);
   for (const side of sides) await post(ctx, threads[side], { author: "system", body: JSON.stringify(data), event });
-}
-
-// Compte créé ou connecté avec le numéro d'une demande faite sans compte : la demande et son fil sont rattachés à
-// son espace Client.
-export async function attachGuestDeals(ctx: MutationCtx, user: Doc<"users">) {
-  if (user.role === "admin") return 0;
-  const deals = await ctx.db.query("dealRequests").withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", user.phoneKey)).take(100);
-  let attached = 0;
-  for (const deal of deals) {
-    if (deal.clientUserId || deal.ownerId === user._id) continue;
-    await ctx.db.patch("dealRequests", deal._id, { clientUserId: user._id });
-    const thread = await findThread(ctx, "deal_client", { dealId: deal._id });
-    // Les messages d'AgroTrucks non lus par le lien de suivi restent non lus dans son espace.
-    if (thread) await addMember(ctx, thread, user._id, "producer", thread.guestUnread ?? 0);
-    attached++;
-  }
-  if (attached && !hasProfile(user, "producer")) {
-    const fresh = (await ctx.db.get("users", user._id))!;
-    await ctx.db.patch("users", user._id, { profiles: [...(await ensureProfiles(ctx, fresh)), "producer"] });
-  }
-  return attached;
 }

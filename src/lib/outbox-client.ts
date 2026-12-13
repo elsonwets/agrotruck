@@ -1,7 +1,7 @@
 import type { ConvexReactClient } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { createOutbox, indexedDbStorage, memoryStorage, OutboxRejected, type OutboxItem } from "~/shared/outbox";
+import { authorize, createOutbox, indexedDbStorage, memoryStorage, OutboxRejected, withoutToken, type OutboxAuth, type OutboxItem } from "~/shared/outbox";
 import { errorCode } from "./errors";
 
 // File d'attente du navigateur, branchée sur le client Convex (créé par le routeur).
@@ -12,6 +12,12 @@ const SEND_TIMEOUT = 10_000; // au-delà, la connexion est jugée perdue et l'ac
 
 let convex: ConvexReactClient | null = null;
 let outbox: ReturnType<typeof createOutbox> | null = null;
+let auth: OutboxAuth | null = null;
+
+// Compte connecté (tenu à jour par SessionProvider) : son jeton est ajouté au moment de l'envoi (audit M9).
+export function setOutboxAuth(next: OutboxAuth | null) {
+  auth = next;
+}
 
 export function setConvexClient(client: ConvexReactClient) {
   convex = client;
@@ -22,8 +28,9 @@ export function isOnline(): boolean {
   return convex?.connectionState().isWebSocketConnected ?? true;
 }
 
-async function send(item: Pick<OutboxItem, "kind" | "args">): Promise<unknown> {
+async function send(queued: Pick<OutboxItem, "kind" | "args" | "userId">): Promise<unknown> {
   if (!convex) throw new Error("Convex client not ready");
+  const item = authorize(queued, auth); // refusé (retiré de la file) si un autre compte est connecté
   // Un message porte son clientId : rejoué après une coupure, il n'est pas doublé (messages.send).
   const call = item.kind === "create" ? convex.mutation(api.missions.create, item.args as never)
     : item.kind === "message" ? convex.mutation(api.messages.send, item.args as never)
@@ -54,7 +61,7 @@ export function getOutbox() {
       ...base,
       // Action gardée sur le téléphone faute de réseau : un message temporaire le dit (OutboxSync).
       submit: async (input) => {
-        const result = await base.submit(input);
+        const result = await base.submit(withoutToken(input, auth));
         if (result.status === "queued") window.dispatchEvent(new Event(OUTBOX_QUEUED_EVENT));
         return result;
       },

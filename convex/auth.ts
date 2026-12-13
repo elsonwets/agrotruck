@@ -2,27 +2,30 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { normalizePhone, PIN_PATTERN, type Profile } from "../src/shared/domain";
+import { normalizePhone, type Profile } from "../src/shared/domain";
+import { needsPinUpgrade, newPinError } from "../src/shared/pin";
+import { looksLikePhone } from "../src/shared/contacts";
 import { ensureProfiles } from "./lib/profiles";
-import { attachGuestDeals } from "./lib/threads";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
-import { hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
-import { getSessionUser, profilesOf, SESSION_DAYS } from "./lib/session";
+import { DUMMY_HASH, hashPassword, needsRehash, newSessionToken, sha256, verifyPassword } from "./lib/security";
+import { ADMIN_SESSION_HOURS, getSessionUser, profilesOf, requireUser, revokeSessions, SESSION_DAYS } from "./lib/session";
 import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
 // Connexion par téléphone + PIN. Les échecs sont renvoyés comme résultats (pas comme erreurs) :
 // une erreur annulerait la transaction et la tentative ratée ne serait pas comptée.
 
 type AuthResult =
-  | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string }
-  | { ok: false; error: "invalid_phone" | "invalid_pin" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
+  // pinUpgrade : PIN accepté mais à remplacer (ancien format ou trivial) ; l'interface propose d'en choisir un nouveau.
+  | { ok: true; token: string; role: "admin" | Profile; profiles: Profile[]; displayName: string; pinUpgrade?: boolean }
+  | { ok: false; error: "invalid_phone" | "invalid_pin" | "weak_pin" | "invalid_name" | "name_has_phone" | "phone_taken" | "invalid_credentials" | "locked" | "disabled" | "rate_limited" };
 
 const DAY = 24 * 60 * 60 * 1000;
 const validPhone = (phone: string) => /^\+?[\d\s-]{7,20}$/.test(phone.trim());
 
-async function openSession(ctx: MutationCtx, userId: Id<"users">, now: number): Promise<string> {
+async function openSession(ctx: MutationCtx, userId: Id<"users">, now: number, admin = false): Promise<string> {
   const token = newSessionToken();
-  await ctx.db.insert("sessions", { userId, tokenHash: await sha256(token), expiresAt: now + SESSION_DAYS * DAY });
+  const lifetime = admin ? ADMIN_SESSION_HOURS * 60 * 60 * 1000 : SESSION_DAYS * DAY;
+  await ctx.db.insert("sessions", { userId, tokenHash: await sha256(token), expiresAt: now + lifetime });
   return token;
 }
 
@@ -48,11 +51,16 @@ export const signup = mutation({
     const now = Date.now();
     if (await isLocked(ctx, "signup", now)) return { ok: false, error: "rate_limited" };
     if (!validPhone(args.phone)) return { ok: false, error: "invalid_phone" };
-    if (!PIN_PATTERN.test(args.pin)) return { ok: false, error: "invalid_pin" };
+    const pinError = newPinError(args.pin); // 6 chiffres, pas de PIN trivial (audit H2)
+    if (pinError) return { ok: false, error: pinError };
+    // Nom obligatoire et jamais un numéro : il est montré aux autres utilisateurs (audit H1).
+    const displayName = args.displayName?.trim().slice(0, 80) ?? "";
+    const companyName = args.companyName?.trim().slice(0, 80) || undefined;
+    if (!displayName) return { ok: false, error: "invalid_name" };
+    if (looksLikePhone(displayName) || looksLikePhone(companyName)) return { ok: false, error: "name_has_phone" };
     if (await phoneTaken(ctx, args.phone)) return { ok: false, error: "phone_taken" };
     await recordAttempt(ctx, "signup", SIGNUP_LIMIT, now);
     const phone = args.phone.trim();
-    const displayName = args.displayName?.trim().slice(0, 80) || phone;
     const userId = await ctx.db.insert("users", {
       phone,
       phoneKey: normalizePhone(phone),
@@ -60,14 +68,14 @@ export const signup = mutation({
       role: args.role,
       profiles: [args.role],
       displayName,
-      companyName: args.companyName?.trim().slice(0, 80) || undefined,
+      companyName,
       lang: args.lang,
       ...(args.role === "producer" ? { mainZone: args.mainZone, mainLocation: args.mainLocation?.trim().slice(0, 120) || undefined } : {}),
       ...(args.role === "transporter" ? { vehicleCategories: [...new Set(args.vehicleCategories ?? [])], workZones: [...new Set(args.workZones ?? [])] } : {}),
       ...(args.role === "owner" ? { ownerZones: [...new Set(args.ownerZones ?? [])] } : {}),
     });
-    // Demandes de location / achat faites sans compte avec ce numéro : rattachées à l'espace Client.
-    await attachGuestDeals(ctx, (await ctx.db.get("users", userId))!);
+    // Les demandes faites sans compte ne sont PAS rattachées par le numéro (non vérifié, audit C3) : le client les
+    // rattache avec leur lien secret (deals.claim).
     const created = (await ctx.db.get("users", userId))!;
     return { ok: true, token: await openSession(ctx, userId, now), role: args.role, profiles: profilesOf(created), displayName };
   },
@@ -80,16 +88,19 @@ export const login = mutation({
     const key = `login:${normalizePhone(args.phone)}`;
     if (await isLocked(ctx, key, now)) return { ok: false, error: "locked" };
     const user = await phoneTaken(ctx, args.phone);
-    if (!user || !(await verifyPassword(args.pin, user.passwordHash))) {
+    // Numéro sans compte : même calcul qu'une vraie vérification, la durée ne trahit pas l'existence du compte.
+    const valid = await verifyPassword(args.pin, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !valid) {
       await recordAttempt(ctx, key, LOGIN_LIMIT, now);
       return { ok: false, error: "invalid_credentials" };
     }
     await clearAttempts(ctx, key);
     if (user.disabled) return { ok: false, error: "disabled" };
+    // Ancienne empreinte (moins d'itérations, sans poivre) : refaite avec les réglages actuels (audit M10).
+    if (needsRehash(user.passwordHash)) await ctx.db.patch("users", user._id, { passwordHash: await hashPassword(args.pin) });
     await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
-    await attachGuestDeals(ctx, (await ctx.db.get("users", user._id))!);
     const profiles = profilesOf((await ctx.db.get("users", user._id))!);
-    return { ok: true, token: await openSession(ctx, user._id, now), role: user.role, profiles, displayName: user.displayName };
+    return { ok: true, token: await openSession(ctx, user._id, now, user.role === "admin"), role: user.role, profiles, displayName: user.displayName, pinUpgrade: needsPinUpgrade(args.pin) };
   },
 });
 
@@ -99,6 +110,16 @@ export const logout = mutation({
     const tokenHash = await sha256(token);
     const session = await ctx.db.query("sessions").withIndex("by_tokenHash", (q) => q.eq("tokenHash", tokenHash)).unique();
     if (session) await ctx.db.delete("sessions", session._id);
+    return null;
+  },
+});
+
+// « Déconnecter tous mes appareils » (téléphone perdu, PIN partagé) : toutes les sessions du compte sont supprimées.
+export const logoutAll = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const user = await requireUser(ctx, token);
+    await revokeSessions(ctx, user._id);
     return null;
   },
 });

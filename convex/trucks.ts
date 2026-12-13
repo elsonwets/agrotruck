@@ -1,7 +1,11 @@
 import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
-import { hasProfile, requireUser } from "./lib/session";
+import { getSessionUser, hasProfile, requireUser } from "./lib/session";
+import { safeName } from "./lib/names";
+import { maskContacts } from "../src/shared/contacts";
+import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
+import { attachPhotos, claimPhotos, deletePhoto } from "./uploads";
 import { latestPosition, linksOfTruck, revokeLinks } from "./lib/fleet";
 import { vAvailability, vCondition, vListingMode, vVehicleClass, vVehicleType, vZone } from "./lib/validators";
 import { isVehicleCategory, listingClass } from "../src/shared/domain";
@@ -51,8 +55,11 @@ function price(value: number | undefined): number | undefined {
   return Math.round(value);
 }
 
+// Textes publics d'une annonce : numéros, liens et e-mails masqués (audit M7 ; aucun contact public).
+const publicText = (value: string) => maskContacts(value).text;
+
 function clean(input: ObjectType<typeof truckFields>) {
-  const name = input.name.trim().slice(0, 80);
+  const name = publicText(input.name.trim().slice(0, 80));
   if (!name) throw new ConvexError({ code: "invalid_name" });
   if (!(input.capacityTons >= 0 && input.capacityTons <= 100)) throw new ConvexError({ code: "invalid_capacity" });
   if (input.photoIds.length > MAX_PHOTOS) throw new ConvexError({ code: "too_many_photos" });
@@ -66,16 +73,16 @@ function clean(input: ObjectType<typeof truckFields>) {
     ...input,
     vehicleClass: marketplace ? input.vehicleClass : undefined,
     name,
-    brand: input.brand?.trim().slice(0, 40) || undefined,
-    model: input.model?.trim().slice(0, 40) || undefined,
-    location: input.location.trim().slice(0, 120),
+    brand: publicText(input.brand?.trim().slice(0, 40) ?? "") || undefined,
+    model: publicText(input.model?.trim().slice(0, 40) ?? "") || undefined,
+    location: publicText(input.location.trim().slice(0, 120)),
     serviceZones: [...new Set(input.serviceZones)],
-    goods: input.goods.map((good) => good.trim().slice(0, 40)).filter(Boolean).slice(0, 12),
-    description: input.description.trim().slice(0, 1500),
+    goods: input.goods.map((good) => publicText(good.trim().slice(0, 40))).filter(Boolean).slice(0, 12),
+    description: publicText(input.description.trim().slice(0, 1500)),
     // Location / vente : aucun contact public, AgroTrucks fait le lien. Le numéro WhatsApp n'est pas gardé.
     whatsapp: marketplace ? undefined : input.whatsapp?.trim().slice(0, 25) || undefined,
     plate: input.plate?.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 15) || undefined,
-    conditionNotes: input.conditionNotes?.trim().slice(0, 1000) || undefined,
+    conditionNotes: publicText(input.conditionNotes?.trim().slice(0, 1000) ?? "") || undefined,
     year,
     meter: input.meter === undefined ? undefined : Math.round(input.meter),
     priceDay: price(input.priceDay),
@@ -140,7 +147,7 @@ export async function card(ctx: QueryCtx, truck: Doc<"trucks">, owner: Doc<"user
     goods: truck.goods,
     availability: truck.availability,
     photoUrl: truck.photoIds[0] ? await ctx.storage.getUrl(truck.photoIds[0]) : null,
-    ownerName: marketplace ? null : owner.companyName || owner.displayName,
+    ownerName: marketplace ? null : safeName(owner), // jamais un numéro (audit H1)
     rating: marketplace ? null : ratingSummary(truck),
     photoCount: truck.photoIds.length,
     ...marketplaceSummary(truck),
@@ -237,10 +244,16 @@ export const mine = query({
   },
 });
 
+// Envois limités par compte (audit H4) : 40 photos par heure. La photo doit ensuite passer par uploads.register.
+export const UPLOAD_LIMIT: AttemptLimit = { max: 40, windowMinutes: 60, lockMinutes: 60 };
+
 export const generateUploadUrl = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireUser(ctx, token, ["transporter", "owner"]);
+    const user = await requireUser(ctx, token, ["transporter", "owner"]);
+    const now = Date.now();
+    if (await isLocked(ctx, `upload:${user._id}`, now)) throw new ConvexError({ code: "rate_limited" });
+    await recordAttempt(ctx, `upload:${user._id}`, UPLOAD_LIMIT, now);
     return ctx.storage.generateUploadUrl();
   },
 });
@@ -261,7 +274,9 @@ export const create = mutation({
   handler: async (ctx, { token, ...input }) => {
     const user = await requireUser(ctx, token, [profileForMode(input.listingMode)]);
     const fields = clean(input);
+    await claimPhotos(ctx, user._id, fields.photoIds, null); // ses propres photos vérifiées seulement (audit H4)
     const id = await ctx.db.insert("trucks", { ...fields, ownerId: user._id, slug: slugify(fields.name), hidden: false, updatedAt: Date.now() });
+    await attachPhotos(ctx, id, fields.photoIds);
     // Véhicule de transport : son type s'ajoute aux types du transporteur, qui verra les missions correspondantes.
     const categories = new Set(user.vehicleCategories ?? []);
     if (fields.listingMode === "transport" && isVehicleCategory(fields.category) && !categories.has(fields.category)) await ctx.db.patch("users", user._id, { vehicleCategories: [...categories, fields.category] });
@@ -274,8 +289,10 @@ export const update = mutation({
   handler: async (ctx, { token, truckId, ...input }) => {
     const truck = await ownedTruck(ctx, token, truckId, input.listingMode);
     const fields = clean(input);
-    for (const photoId of truck.photoIds) if (!fields.photoIds.includes(photoId)) await ctx.storage.delete(photoId);
+    await claimPhotos(ctx, truck.ownerId, fields.photoIds, truck); // jamais la photo d'un autre compte (audit H4)
+    for (const photoId of truck.photoIds) if (!fields.photoIds.includes(photoId)) await deletePhoto(ctx, photoId);
     await ctx.db.patch("trucks", truckId, { ...fields, updatedAt: Date.now() });
+    await attachPhotos(ctx, truckId, fields.photoIds);
     return null;
   },
 });
@@ -293,7 +310,7 @@ export const remove = mutation({
   args: { token: v.string(), truckId: v.id("trucks") },
   handler: async (ctx, { token, truckId }) => {
     const truck = await ownedTruck(ctx, token, truckId);
-    for (const photoId of truck.photoIds) await ctx.storage.delete(photoId);
+    for (const photoId of truck.photoIds) await deletePhoto(ctx, photoId);
     const reviews = await ctx.db.query("reviews").withIndex("by_truckId", (q) => q.eq("truckId", truckId)).take(1000);
     for (const review of reviews) await ctx.db.delete("reviews", review._id);
     // Suivi GPS : la position disparaît, le conducteur est détaché et les liens vers ce camion sont coupés.
@@ -338,6 +355,21 @@ export const setHidden = mutation({
   },
 });
 
+// Un avis n'est possible qu'après une mission livrée avec ce camion, pour ce client (audit M3 : avant, n'importe quel
+// compte client, créé à la volée, notait n'importe quel camion).
+async function hasDeliveredWith(ctx: QueryCtx, userId: Id<"users">, truckId: Id<"trucks">) {
+  const missions = await ctx.db.query("missions").withIndex("by_producerId", (q) => q.eq("producerId", userId)).order("desc").take(500);
+  return missions.some((mission) => mission.truckId === truckId && mission.status === "delivered");
+}
+
+export const canRate = query({
+  args: { token: v.string(), truckId: v.id("trucks") },
+  handler: async (ctx, { token, truckId }) => {
+    const user = await getSessionUser(ctx, token);
+    return Boolean(user && hasProfile(user, "producer") && (await hasDeliveredWith(ctx, user._id, truckId)));
+  },
+});
+
 export const rate = mutation({
   args: {
     token: v.string(),
@@ -351,6 +383,7 @@ export const rate = mutation({
     if (Object.values(scores).some((score) => !Number.isInteger(score) || score < 1 || score > 5)) throw new ConvexError({ code: "invalid_rating" });
     const truck = await ctx.db.get("trucks", truckId);
     if (!truck || truck.hidden) throw new ConvexError({ code: "not_found" });
+    if (!(await hasDeliveredWith(ctx, user._id, truckId))) throw new ConvexError({ code: "rating_not_allowed" });
     const previous = await ctx.db.query("reviews").withIndex("by_truckId_and_userId", (q) => q.eq("truckId", truckId).eq("userId", user._id)).unique();
     const totals = truck.ratings ?? { count: 0, vehicleQuality: 0, professionalism: 0, reliability: 0 };
     const next = {

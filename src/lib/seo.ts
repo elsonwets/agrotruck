@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { LANGS, type Lang } from "~/shared/domain";
 import { dictFor } from "~/i18n";
 
@@ -19,6 +20,9 @@ interface SeoInput {
 
 // Métadonnées complètes d'une page : titre, description, canonique, hreflang (3 langues + x-default),
 // Open Graph, Twitter et données structurées JSON-LD.
+// JSON-LD : toujours par `meta` (« script:ld+json »), que TanStack échappe (<, >, &). Jamais par `scripts` avec
+// `children: JSON.stringify(...)` : ce texte est inséré tel quel, et une annonce contenant « </script> » exécuterait
+// du JavaScript chez chaque visiteur (XSS stocké).
 export function seo({ lang, path, title, description, image = OG_IMAGE, noindex, type = "website", jsonLd = [] }: SeoInput) {
   const dict = dictFor(lang);
   const url = `${SITE_URL}/${lang}${path}`;
@@ -40,13 +44,14 @@ export function seo({ lang, path, title, description, image = OG_IMAGE, noindex,
       { name: "twitter:title", content: fullTitle },
       { name: "twitter:description", content: description },
       { name: "twitter:image", content: image },
+      // Géré (et échappé) par TanStack Router, mais absent du type des balises <meta> de React.
+      ...jsonLd.map((data) => ({ "script:ld+json": data }) as unknown as ComponentProps<"meta">),
     ],
     links: noindex ? [] : [
       { rel: "canonical", href: url },
       ...LANGS.map((other) => ({ rel: "alternate", hrefLang: other, href: `${SITE_URL}/${other}${path}` })),
       { rel: "alternate", hrefLang: "x-default", href: `${SITE_URL}/pt${path}` },
     ],
-    scripts: jsonLd.map((data) => ({ type: "application/ld+json", children: JSON.stringify(data) })),
   };
 }
 

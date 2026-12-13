@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { commissionAmount } from "../src/shared/marketplace";
+import { maskContacts } from "../src/shared/contacts";
 import type { Doc, Id } from "./_generated/dataModel";
 import { matchesTransporter, transition } from "../src/shared/missions";
 import { canSee, declinePendingOffers, profileOf, truckCategories, view } from "./lib/missionView";
@@ -39,8 +40,9 @@ export const create = mutation({
         return existing._id;
       }
     }
-    const pickupLocation = input.pickupLocation.trim().slice(0, 200);
-    const dropoffLocation = input.dropoffLocation.trim().slice(0, 200);
+    // Lieux et commentaire lus par les transporteurs de la région : numéros et liens masqués (audit M7).
+    const pickupLocation = maskContacts(input.pickupLocation.trim().slice(0, 200)).text;
+    const dropoffLocation = maskContacts(input.dropoffLocation.trim().slice(0, 200)).text;
     if (!pickupLocation || !dropoffLocation) throw new ConvexError({ code: "invalid_location" });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.neededFrom)) throw new ConvexError({ code: "invalid_date" });
     const quantitySacks = input.quantitySacks && input.quantitySacks > 0 ? Math.round(input.quantitySacks) : undefined;
@@ -53,7 +55,7 @@ export const create = mutation({
       dropoffLocation,
       quantitySacks,
       quantityKg,
-      comment: input.comment?.trim().slice(0, 500) ?? "",
+      comment: maskContacts(input.comment?.trim().slice(0, 500) ?? "").text,
       clientRequestId,
       producerId: user._id,
       status: "pending",

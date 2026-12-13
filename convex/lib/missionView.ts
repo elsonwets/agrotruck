@@ -3,11 +3,12 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { matchesTransporter } from "../../src/shared/missions";
 import { isVehicleCategory, type VehicleCategory } from "../../src/shared/domain";
 import { hasProfile } from "./session";
+import { safeName } from "./names";
 
 // Aides partagées par missions.ts et offers.ts.
 
 export const contact = (user: Doc<"users"> | null, withPhone: boolean) =>
-  user ? { name: user.companyName || user.displayName, ...(withPhone ? { phone: user.phone } : {}) } : null;
+  user ? { name: safeName(user), ...(withPhone ? { phone: user.phone } : {}) } : null; // nom jamais égal au numéro (audit H1)
 
 export async function truckCategories(ctx: QueryCtx, userId: Id<"users">): Promise<VehicleCategory[]> {
   const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", userId)).take(100);
@@ -66,14 +67,34 @@ export async function view(ctx: QueryCtx, mission: Doc<"missions">, viewer: Doc<
   const pendingOffers = isOwner || isAdmin
     ? (await ctx.db.query("offers").withIndex("by_missionId", (q) => q.eq("missionId", mission._id)).take(100)).filter((offer) => offer.status === "pending").length
     : undefined;
+  // Liste blanche des champs (audit M5) : avant, tout le document partait, et un transporteur dont l'offre avait été
+  // refusée voyait le prix retenu, le gagnant et les identifiants de chaque événement.
+  const party = isOwner || isAssigned || isAdmin;
   return {
-    ...mission,
+    _id: mission._id,
+    _creationTime: mission._creationTime,
+    status: mission.status,
+    vehicleCategory: mission.vehicleCategory,
+    pickupZone: mission.pickupZone,
+    pickupLocation: mission.pickupLocation,
+    dropoffZone: mission.dropoffZone,
+    dropoffLocation: mission.dropoffLocation,
+    productType: mission.productType,
+    quantitySacks: mission.quantitySacks,
+    quantityKg: mission.quantityKg,
+    neededFrom: mission.neededFrom,
+    comment: mission.comment,
+    updatedAt: mission.updatedAt,
+    producerId: mission.producerId,
     createdAt: mission._creationTime,
+    transporterId: party ? mission.transporterId : undefined,
+    agreedPrice: party ? mission.agreedPrice : undefined,
+    events: party ? mission.events : mission.events.map(({ type, at }) => ({ type, at, userId: undefined as string | undefined, comment: undefined as string | undefined })),
     // Commission : entre AgroTrucks et le transporteur retenu, jamais montrée au client.
     commission: isAdmin || isAssigned ? mission.commission : undefined,
     // Numéros masqués : client et transporteur échangent par la messagerie interne ; seul l'admin les voit.
     producer: contact(producer, isAdmin),
-    transporter: contact(transporter, isAdmin),
+    transporter: party ? contact(transporter, isAdmin) : null,
     truck: isOwner || isAssigned || isAdmin ? await truckSummary(ctx, mission.truckId) : null,
     myOffer: myOffer ? { _id: myOffer._id, price: myOffer.price, truckId: myOffer.truckId, message: myOffer.message, status: myOffer.status } : null,
     pendingOffers,

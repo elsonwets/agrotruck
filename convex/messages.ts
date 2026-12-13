@@ -2,9 +2,11 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { cleanMessage } from "../src/shared/messages";
+import { maskContacts } from "../src/shared/contacts";
 import { isLocked, recordAttempt, type AttemptLimit } from "./lib/attempts";
 import { sha256 } from "./lib/security";
 import { getSessionUser, requireUser } from "./lib/session";
+import { safeName } from "./lib/names";
 import { accessTo, dealThreads, findThread, post, transportThread, type Viewer } from "./lib/threads";
 import { vProfile } from "./lib/validators";
 
@@ -45,7 +47,7 @@ async function locate(ctx: QueryCtx, target: Target) {
   return { kind: "mission" as const, ids: { missionId: target.missionId }, thread: await findThread(ctx, "mission", { missionId: target.missionId }) };
 }
 
-async function present(ctx: QueryCtx, thread: Doc<"threads">) {
+async function present(ctx: QueryCtx, thread: Doc<"threads">, isAdmin: boolean) {
   const messages = await ctx.db.query("messages").withIndex("by_threadId", (q) => q.eq("threadId", thread._id)).order("desc").take(200);
   return Promise.all(messages.reverse().map(async (message) => {
     const author = message.userId ? await ctx.db.get("users", message.userId) : null;
@@ -54,11 +56,13 @@ async function present(ctx: QueryCtx, thread: Doc<"threads">) {
       at: message._creationTime,
       author: message.author,
       mine: false,
-      userId: message.userId ?? null,
-      name: message.author === "member" ? author?.companyName || author?.displayName || null : null,
+      userId: message.author === "member" ? message.userId ?? null : null, // jamais l'identifiant d'un membre de l'équipe (audit B4)
+      name: message.author === "member" && author ? safeName(author) : null,
       body: message.body,
       event: message.event ?? null,
       clientId: message.clientId ?? null,
+      masked: Boolean(message.original),
+      original: isAdmin ? message.original ?? null : null,
     };
   }));
 }
@@ -71,7 +75,7 @@ export const byTarget = query({
     const { kind, ids, thread } = await locate(ctx, target);
     const access = await accessTo(ctx, thread ?? { kind, ...ids }, viewer);
     if (!access.read) return null;
-    const messages = thread ? await present(ctx, thread) : [];
+    const messages = thread ? await present(ctx, thread, access.as === "admin") : [];
     return {
       threadId: thread?._id ?? null, kind, title: thread?.title ?? null, canWrite: access.write, as: access.as,
       messages: messages.map((message) => ({ ...message, mine: isMine(message, access.as, viewer) })),
@@ -88,7 +92,7 @@ export const byId = query({
     const access = await accessTo(ctx, thread, viewer);
     if (!access.read) return null;
     const deal = thread.dealId ? await ctx.db.get("dealRequests", thread.dealId) : null;
-    const messages = await present(ctx, thread);
+    const messages = await present(ctx, thread, access.as === "admin");
     return {
       threadId: thread._id, kind: thread.kind, title: thread.title, canWrite: access.write, as: access.as,
       target: thread.dealId ? { dealId: thread.dealId, side: thread.kind === "deal_client" ? "client" as const : "owner" as const }
@@ -119,8 +123,12 @@ export const send = mutation({
     const located = await locate(ctx, target);
     const access = await accessTo(ctx, located.thread ?? { kind: located.kind, ...located.ids }, viewer);
     if (!access.write) throw new ConvexError({ code: viewer.user || viewer.guestDeal ? "forbidden" : "unauthenticated" });
-    const text = cleanMessage(body);
-    if (!text) throw new ConvexError({ code: "empty_message" });
+    const cleaned = cleanMessage(body);
+    if (!cleaned) throw new ConvexError({ code: "empty_message" });
+    // Numéros, liens et e-mails masqués (sauf pour l'équipe AgroTrucks) : les échanges restent sur le site, où la
+    // commission est garantie (audit M7). Le texte d'origine n'est montré qu'à l'admin.
+    const masked = access.as === "admin" ? { text: cleaned, masked: false } : maskContacts(cleaned);
+    const text = masked.text;
 
     if (located.thread && clientId) {
       const duplicate = await ctx.db.query("messages").withIndex("by_threadId_and_clientId", (q) => q.eq("threadId", located.thread!._id).eq("clientId", clientId)).first();
@@ -152,6 +160,7 @@ export const send = mutation({
     }
     return post(ctx, thread, {
       author: access.as, userId: access.as === "guest" ? undefined : viewer.user?._id, body: text, clientId,
+      ...(masked.masked ? { original: cleaned } : {}),
     });
   },
 });

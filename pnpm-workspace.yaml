@@ -19,3 +19,16 @@ minimumReleaseAgeExclude:
   - '@tanstack/start-plugin-core@1.171.48'
   - '@tanstack/start-server-core@1.169.38'
   - '@tanstack/start-storage-context@1.167.35'
+# Correctifs de sécurité de dépendances indirectes (audit M10, pnpm audit) : à retirer quand les paquets
+# qui les tirent (TanStack, convex, eslint, start-plugin-core) les exigent eux-mêmes.
+overrides:
+  seroval: '>=1.6.11 <2'
+  seroval-plugins: '>=1.6.11 <2'
+  ws: '>=8.23.0 <9'
+  cross-spawn: '>=7.1.1 <8'
+  'brace-expansion@<2': '>=1.1.21 <2'
+  'brace-expansion@>=4 <6': '>=5.0.12 <6'
+  'minimatch@>=7 <12': '>=11.0.8 <12'
+  source-map-js: '>=1.2.2 <2'
+  zod: '>=4.6.6 <5'
+  'js-yaml@>=4 <5': '>=4.3.2 <5'
