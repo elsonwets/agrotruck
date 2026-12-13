@@ -66,6 +66,8 @@ export const en: Dict = {
   },
 
   common: {
+    showPin: "Show PIN",
+    hidePin: "Hide PIN",
     loading: "Loading…",
     save: "Save",
     saving: "Saving…",
@@ -379,7 +381,7 @@ export const en: Dict = {
 
   auth: {
     loginTitle: "Log in",
-    loginIntro: "Farmers, cooperatives, transporters.",
+    loginIntro: "Clients, transporters and owners: your phone number and PIN are all you need.",
     phone: "Phone number",
     phonePlaceholder: "+245 95 000 00 00",
     pin: "PIN (4 to 6 digits)",
@@ -406,7 +408,7 @@ export const en: Dict = {
     signingUp: "Creating…",
     haveAccount: "Already have an account?",
     alreadyLoggedIn: "You are already logged in — taking you to your space…",
-    forgotPin: "Forgot your PIN? Ask the administrator to reset it.",
+    forgotPin: "Forgot your PIN? Write to AgroTrucks (contact@agro-truck.com): we will reset it.",
   },
 
   space: {

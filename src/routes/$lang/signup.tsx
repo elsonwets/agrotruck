@@ -7,7 +7,7 @@ import { answersFor, emptyAnswers, ProfileCards, ProfileQuestions, StepHeader, t
 import { GuestOnly } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
-import { Field, FormMessage, Input } from "~/components/ui/form";
+import { Field, FormMessage, Input, PinInput } from "~/components/ui/form";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
@@ -83,8 +83,8 @@ function SignupPage() {
         <StepHeader step={1} total={3} title={t.auth.signupTitle} intro={t.auth.signupIntro} />
         <Field id="signup-phone" label={t.auth.phone}><Input id="signup-phone" type="tel" inputMode="tel" autoComplete="username" placeholder={t.auth.phonePlaceholder} value={form.phone} onChange={set("phone")} required /></Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field id="signup-pin" label={t.auth.pin}><Input id="signup-pin" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
-          <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><Input id="signup-pin-confirm" type="password" inputMode="numeric" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
+          <Field id="signup-pin" label={t.auth.pin}><PinInput id="signup-pin" maxLength={6} autoComplete="new-password" value={form.pin} onChange={set("pin")} required /></Field>
+          <Field id="signup-pin-confirm" label={t.auth.pinConfirm}><PinInput id="signup-pin-confirm" maxLength={6} autoComplete="new-password" value={form.pinConfirm} onChange={set("pinConfirm")} required /></Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="signup-name" label={`${t.auth.name} (${t.common.optional})`}><Input id="signup-name" autoComplete="name" value={form.displayName} onChange={set("displayName")} /></Field>

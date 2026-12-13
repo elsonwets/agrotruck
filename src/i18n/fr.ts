@@ -66,6 +66,8 @@ export const fr = {
   },
 
   common: {
+    showPin: "Afficher le PIN",
+    hidePin: "Masquer le PIN",
     loading: "Chargement…",
     save: "Enregistrer",
     saving: "Enregistrement…",
@@ -380,7 +382,7 @@ export const fr = {
 
   auth: {
     loginTitle: "Connexion",
-    loginIntro: "Producteurs, coopératives, transporteurs.",
+    loginIntro: "Clients, transporteurs et propriétaires : votre numéro de téléphone et votre PIN suffisent.",
     phone: "Numéro de téléphone",
     phonePlaceholder: "+245 95 000 00 00",
     pin: "PIN (4 à 6 chiffres)",
@@ -407,7 +409,7 @@ export const fr = {
     signingUp: "Création…",
     haveAccount: "Déjà un compte ?",
     alreadyLoggedIn: "Vous êtes déjà connecté — redirection vers votre espace…",
-    forgotPin: "PIN oublié ? Contactez l'administrateur pour le réinitialiser.",
+    forgotPin: "PIN oublié ? Écrivez à AgroTrucks (contact@agro-truck.com) : nous le réinitialisons.",
   },
 
   space: {
