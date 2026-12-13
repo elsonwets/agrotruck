@@ -69,6 +69,11 @@ describe("offers", () => {
     const seenByLoser = await t.query(api.missions.get, { token: other, missionId });
     expect(seenByLoser?.myOffer?.status).toBe("declined");
     expect(seenByLoser?.producer).toEqual({ name: "producer 700" });
+    // Audit M5 : le perdant ne voit ni le prix retenu, ni le gagnant, ni qui a fait quoi.
+    expect(seenByLoser).toMatchObject({ status: "assigned", transporter: null, truck: null });
+    for (const hidden of ["agreedPrice", "transporterId", "commission", "acceptedOfferId", "clientRequestId"]) expect(Object.keys(seenByLoser!)).not.toContain(hidden);
+    expect(seenByLoser?.events.every((event) => event.userId === undefined)).toBe(true);
+    expect(seenByWinner).toMatchObject({ agreedPrice: 160_000, commission: 16_000 });
     expect(await t.query(api.missions.available, { token: other })).toHaveLength(0);
 
     await expect(t.mutation(api.offers.send, { token: other, missionId, price: 100_000 })).rejects.toThrow(/already_taken/);
