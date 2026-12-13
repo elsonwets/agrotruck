@@ -102,14 +102,18 @@ export const create = mutation({
       await dealEvent(ctx, deal, "request", { kind, startDate: deal.startDate ?? null, endDate: deal.endDate ?? null }, ["owner"]);
       if (hasOffer) await dealEvent(ctx, deal, "offer_made", { kind, min: deal.offerMin, max: deal.offerMax });
     };
-    // Même numéro, même véhicule, demande encore ouverte : on la met à jour au lieu d'en créer une deuxième.
-    const previous = await ctx.db.query("dealRequests")
-      .withIndex("by_clientPhoneKey_and_truckId", (q) => q.eq("clientPhoneKey", phoneKey).eq("truckId", truck._id))
-      .order("desc").first();
-    if (previous && (previous.status === "new" || previous.status === "contacted")) {
-      await ctx.db.patch("dealRequests", previous._id, fields);
-      await announce(previous._id);
-      return { ok: true, guestToken };
+    // Même véhicule, demande encore ouverte du MÊME compte connecté : mise à jour au lieu d'un doublon. Jamais sur la
+    // seule foi du numéro : n'importe qui peut taper le numéro d'un autre (audit C2). Le lien secret et le compte
+    // rattachés à une demande ne sont jamais remplacés ; sans preuve, une nouvelle demande est créée.
+    if (client) {
+      const mine = await ctx.db.query("dealRequests").withIndex("by_clientUserId", (q) => q.eq("clientUserId", client._id)).order("desc").take(200);
+      const previous = mine.find((deal) => deal.truckId === truck._id && (deal.status === "new" || deal.status === "contacted"));
+      if (previous) {
+        const { guestTokenHash: _hash, guestExpiresAt: _expires, clientUserId: _user, ...update } = fields;
+        await ctx.db.patch("dealRequests", previous._id, update);
+        await announce(previous._id);
+        return { ok: true };
+      }
     }
     const id = await ctx.db.insert("dealRequests", {
       ...fields,

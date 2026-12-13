@@ -110,7 +110,7 @@ describe("location / vente : demandes", () => {
     expect(stored[0]).toMatchObject({ kind: "rental", status: "new", clientPhone: "+245 955 111 222", truckName: "Tracteur Massey Ferguson 290", notes: "" });
   });
 
-  it("ignores bots, merges repeats and limits each phone number", async () => {
+  it("ignores bots, never merges anonymous requests and limits each phone number", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);
     expect(await t.mutation(api.deals.create, { truckId, ...request, website: "http://spam" })).toMatchObject({ ok: true });
@@ -118,10 +118,44 @@ describe("location / vente : demandes", () => {
     for (let index = 0; index < 5; index++) {
       expect(await t.mutation(api.deals.create, { truckId, ...request, message: `essai ${index}` })).toMatchObject({ ok: true });
     }
-    const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
-    expect(stored).toHaveLength(1); // même numéro, même véhicule : une seule demande ouverte
-    expect(stored[0].message).toBe("essai 4");
+    // Sans compte, rien ne prouve que c'est la même personne : chaque envoi est une demande à part (audit C2).
+    expect(await t.run((ctx) => ctx.db.query("dealRequests").collect())).toHaveLength(5);
     expect(await t.mutation(api.deals.create, { truckId, ...request })).toEqual({ ok: false, error: "rate_limited" });
+  });
+
+  it("merges the repeat of a logged-in client into their own open request, keeping its secret link", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId } = await setup(t);
+    const client = await signup(t, "producer", "+245955111444");
+    const first = await t.mutation(api.deals.create, { truckId, ...request, token: client });
+    if (!first.ok || !first.guestToken) throw new Error("no guest token");
+    expect(await t.mutation(api.deals.create, { truckId, ...request, token: client, message: "Précision" })).toEqual({ ok: true });
+    const stored = await t.run((ctx) => ctx.db.query("dealRequests").collect());
+    expect(stored).toHaveLength(1);
+    expect(stored[0].message).toBe("Précision");
+    expect(await t.query(api.deals.guest, { guestToken: first.guestToken })).not.toBeNull();
+  });
+
+  it("audit C2: someone who knows the client's number and the listing cannot take over the request", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId } = await setup(t);
+    const adminToken = await admin(t);
+    const victim = await t.mutation(api.deals.create, { truckId, ...request, message: "Mon adresse privée" });
+    if (!victim.ok || !victim.guestToken) throw new Error("no guest token");
+    const dealId = (await t.query(api.deals.guest, { guestToken: victim.guestToken }))!._id;
+    await t.mutation(api.messages.send, { token: adminToken, target: { dealId, side: "client" }, body: "Prix confidentiel" });
+
+    const attacker = await t.mutation(api.deals.create, { truckId, ...request, clientName: "Attaquant", message: "écrasé" });
+    if (!attacker.ok || !attacker.guestToken) throw new Error("no guest token");
+    // Le lien de la victime marche toujours ; celui de l'attaquant ne donne pas accès à son fil.
+    expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ _id: dealId, clientName: "Fatumata Embaló" });
+    expect(await t.query(api.messages.byTarget, { guestToken: attacker.guestToken, target: { dealId, side: "client" } })).toBeNull();
+    await expect(t.mutation(api.messages.send, { guestToken: attacker.guestToken, target: { dealId, side: "client" }, body: "Changez le numéro" })).rejects.toThrow(/forbidden/);
+    expect(await t.query(api.deals.adminGet, { token: adminToken, requestId: dealId })).toMatchObject({ clientName: "Fatumata Embaló", message: "Mon adresse privée" });
+    // Un compte connecté avec le même numéro ne récupère pas non plus la demande.
+    const logged = await signup(t, "producer", "+245955111666");
+    expect(await t.mutation(api.deals.create, { truckId, ...request, token: logged })).toMatchObject({ ok: true });
+    expect(await t.query(api.deals.guest, { guestToken: victim.guestToken })).toMatchObject({ clientName: "Fatumata Embaló", linked: false });
   });
 
   it("lets the admin move a request through its statuses with notes, price and commission", async () => {
