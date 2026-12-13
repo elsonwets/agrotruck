@@ -102,11 +102,11 @@ function NewRequest() {
       <Card className="grid gap-5 p-5 sm:p-6">
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">{t.producer.pickup}</legend>
-          <Select aria-label={`${t.producer.pickup} — ${t.auth.region}`} value={pickupZone} onChange={set("pickupZone")} required>
+          <Field id="pickup-region" label={t.auth.region}><Select id="pickup-region" aria-label={`${t.producer.pickup} — ${t.auth.region}`} value={pickupZone} onChange={set("pickupZone")} required>
             <option value="">{t.producer.regionPlaceholder}</option>
             {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.label}</option>)}
-          </Select>
-          <Input aria-label={`${t.producer.pickup} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={pickupTown} onChange={set("pickupTown")} required />
+          </Select></Field>
+          <Field id="pickup-town" label={t.producer.town}><Input id="pickup-town" aria-label={`${t.producer.pickup} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={pickupTown} onChange={set("pickupTown")} required /></Field>
           <Field id="pickup-exact" label={t.producer.exactPlace} hint={t.producer.exactPlaceHint} className="sm:col-span-2">
             <Input id="pickup-exact" placeholder={t.producer.pickupPlaceholder} value={pickupLocation} onChange={set("pickupLocation")} />
           </Field>
@@ -116,10 +116,10 @@ function NewRequest() {
         </fieldset>
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">{t.producer.dropoff}</legend>
-          <Select aria-label={`${t.producer.dropoff} — ${t.auth.region}`} value={form.dropoffZone} onChange={set("dropoffZone")} required>
+          <Field id="dropoff-region" label={t.auth.region}><Select id="dropoff-region" aria-label={`${t.producer.dropoff} — ${t.auth.region}`} value={form.dropoffZone} onChange={set("dropoffZone")} required>
             {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.label}</option>)}
-          </Select>
-          <Input aria-label={`${t.producer.dropoff} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={form.dropoffTown} onChange={set("dropoffTown")} required />
+          </Select></Field>
+          <Field id="dropoff-town" label={t.producer.town}><Input id="dropoff-town" aria-label={`${t.producer.dropoff} — ${t.producer.town}`} placeholder={t.producer.townPlaceholder} value={form.dropoffTown} onChange={set("dropoffTown")} required /></Field>
           <Field id="dropoff-exact" label={t.producer.exactPlace} hint={t.producer.exactPlaceHint} className="sm:col-span-2">
             <Input id="dropoff-exact" placeholder={t.producer.dropoffPlaceholder} value={form.dropoffLocation} onChange={set("dropoffLocation")} />
           </Field>
