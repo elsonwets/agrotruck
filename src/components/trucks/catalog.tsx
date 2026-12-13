@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
@@ -43,7 +44,8 @@ export const catalogQuery = (search: CatalogSearch, lock: CatalogLock = {}) => {
   });
 };
 
-export function Catalog({ search, lock = {} }: { search: CatalogSearch; lock?: CatalogLock }) {
+// `pageSize` : nombre d'annonces affichées d'abord (page légère sur réseau faible), puis « Voir plus ».
+export function Catalog({ search, lock = {}, pageSize = 12 }: { search: CatalogSearch; lock?: CatalogLock; pageSize?: number }) {
   const t = useT();
   const lang = useLang();
   const navigate = useNavigate();
@@ -51,6 +53,7 @@ export function Catalog({ search, lock = {} }: { search: CatalogSearch; lock?: C
   const update = (patch: Partial<CatalogSearch>) =>
     void navigate({ to: ".", search: (current: CatalogSearch) => ({ ...current, ...patch }), replace: true, resetScroll: false });
   const { vehicleClass } = lock;
+  const [shown, setShown] = useState(pageSize);
   const marketMode = lock.mode === "rental" || lock.mode === "sale" ? lock.mode : undefined;
 
   return <div className="grid gap-10">
@@ -100,7 +103,12 @@ export function Catalog({ search, lock = {} }: { search: CatalogSearch; lock?: C
 
       <div className="mt-6">
         {trucks.length
-          ? <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{trucks.map((truck) => <TruckCard key={truck._id} truck={truck} />)}</div>
+          ? <>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{trucks.slice(0, shown).map((truck) => <TruckCard key={truck._id} truck={truck} />)}</div>
+              {trucks.length > shown && <div className="mt-6 text-center">
+                <button type="button" onClick={() => setShown(shown + pageSize)} className={buttonClass("secondary", "lg")}>{t.catalog.showMore(trucks.length - shown)}</button>
+              </div>}
+            </>
           : marketMode
           ? <EmptyState title={t.catalog.emptyTitle} text={t.catalog.emptyText}
               action={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "owner" }} className={buttonClass("secondary")}>{t.catalog.ownerCtaButton}</Link>} />

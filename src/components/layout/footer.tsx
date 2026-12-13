@@ -9,7 +9,7 @@ import { InstallAppButton } from "./install-app-button";
 export function Footer() {
   const lang = useLang();
   const t = useT();
-  const link = "text-white/75 hover:text-white";
+  const link = "inline-flex min-h-11 items-center text-white/80 hover:text-white sm:min-h-9";
   return <footer className="mt-auto bg-brand-900 text-white">
     <div className="brand-stripe" />
     <div className="container-page grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
@@ -20,7 +20,7 @@ export function Footer() {
       </div>
       <nav aria-label={t.footer.explore}>
         <p className="text-sm font-semibold">{t.footer.explore}</p>
-        <ul className="mt-4 space-y-2.5 text-sm">
+        <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-1">
           <li><Link to="/$lang" params={{ lang }} className={link}>{t.nav.transport}</Link></li>
           {(["rental", "sale"] as const).flatMap((mode) => VEHICLE_CLASSES.map((vehicleClass) => (
             <li key={`${mode}-${vehicleClass}`}><Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className={link}>{t.nav.sections[mode][vehicleClass]}</Link></li>

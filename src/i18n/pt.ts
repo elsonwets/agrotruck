@@ -209,6 +209,7 @@ export const pt: Dict = {
   },
 
   catalog: {
+    showMore: (count: number) => `Ver mais viaturas (${count})`,
     rentalTitle: "Alugue a viatura certa para a sua viagem",
     rentalText: "Avalie o estado pelas fotografias e envie o seu pedido: a AgroTrucks trata com o proprietário e prepara um contrato.",
     saleTitle: "Viaturas à venda",
@@ -661,7 +662,7 @@ export const pt: Dict = {
     publicTitle: "Camiões em direto",
     publicIntro: "O estado dos camiões AgroTrucks em tempo real: disponíveis, a carregar ou em rota.",
     publicEmpty: "Nenhum camião corresponde.",
-    privacyNote: "Para a segurança dos motoristas e das cargas, a posição exata só é visível para o produtor da missão.",
+    privacyNote: "Para a segurança dos motoristas e das cargas, a posição exata só é visível para o cliente da missão.",
   },
 
   offline: {

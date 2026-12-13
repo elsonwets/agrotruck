@@ -11,7 +11,7 @@ import { VEHICLE_CLASSES, type Lang } from "~/shared/domain";
 export const Route = createFileRoute("/$lang/")({
   validateSearch: validateCatalogSearch,
   loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) => context.queryClient.ensureQueryData(catalogQuery(deps)),
+  loader: ({ context, deps }) => context.queryClient.ensureQueryData(catalogQuery(deps, { mode: deps.mode ?? "transport" })),
   head: ({ params }) => {
     const lang = params.lang as Lang;
     const t = dictFor(lang);
@@ -58,7 +58,8 @@ function HomePage() {
     </section>
 
     <div className="container-page py-12 sm:py-14">
-      <Catalog search={search} />
+      {/* Accueil = transport ; la location et la vente ont leurs rubriques (blocs ci-dessous et menu). */}
+      <Catalog search={search} lock={{ mode: search.mode ?? "transport" }} pageSize={9} />
     </div>
 
     {/* Location et vente : quatre rubriques séparées, camions et engins. */}

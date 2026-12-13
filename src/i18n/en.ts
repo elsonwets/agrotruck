@@ -209,6 +209,7 @@ export const en: Dict = {
   },
 
   catalog: {
+    showMore: (count: number) => `Show more vehicles (${count})`,
     rentalTitle: "Rent the right vehicle for your trip",
     rentalText: "Judge the condition from the photos and send your request: AgroTrucks deals with the owner and prepares a contract.",
     saleTitle: "Vehicles for sale",
@@ -661,7 +662,7 @@ export const en: Dict = {
     publicTitle: "Live trucks",
     publicIntro: "The real-time status of AgroTrucks trucks: available, loading or on route.",
     publicEmpty: "No truck matches.",
-    privacyNote: "For the safety of drivers and cargo, the exact position is only visible to the farmer of the mission.",
+    privacyNote: "For the safety of drivers and cargo, the exact position is only visible to the client of the mission.",
   },
 
   offline: {

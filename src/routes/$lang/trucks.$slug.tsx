@@ -175,7 +175,7 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
     ...(truck.meter !== null ? [{ icon: <Gauge />, label: t.market.meter[unit], value: t.market.meterValue[unit](truck.meter) }] : []),
   ];
 
-  return <div className="container-page py-8 sm:py-12">
+  return <div className="container-page pb-28 pt-8 sm:pt-12 lg:pb-12">
     <Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:text-brand-900">
       <ArrowLeft className="size-4" aria-hidden="true" />{t.nav.sections[mode][vehicleClass]}
     </Link>
@@ -219,7 +219,7 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
       </div>
 
       <aside>
-        <Card className="sticky top-24 grid gap-5 p-6">
+        <Card id="request" className="sticky top-24 grid scroll-mt-20 gap-5 p-6">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t.market.priceTitle}</p>
             <p className="mt-1 text-2xl font-bold text-brand-900">{price ?? t.market.priceOnRequest}</p>
@@ -237,6 +237,11 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
           </div>
         </Card>
       </aside>
+    </div>
+    {/* Mobile : prix et action toujours visibles ; le bouton mène au formulaire de demande. */}
+    <div data-print-hidden className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-white px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-float)] lg:hidden">
+      <p className="tabular min-w-0 flex-1 truncate font-bold text-brand-900">{price ?? t.market.priceOnRequest}</p>
+      <a href="#request" className={buttonClass("primary", "md", "shrink-0")}>{t.market.cta[mode]}</a>
     </div>
   </div>;
 }

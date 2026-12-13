@@ -209,6 +209,7 @@ export const fr = {
   },
 
   catalog: {
+    showMore: (count: number) => `Voir plus de véhicules (${count})`,
     rentalTitle: "Louez le véhicule adapté à votre trajet",
     rentalText: "Jugez l'état sur photos, envoyez votre demande : AgroTrucks s'occupe du propriétaire et prépare un contrat.",
     saleTitle: "Véhicules à vendre",
@@ -662,7 +663,7 @@ export const fr = {
     publicTitle: "Camions en direct",
     publicIntro: "Le statut des camions AgroTrucks en temps réel : disponibles, en chargement ou en route.",
     publicEmpty: "Aucun camion ne correspond.",
-    privacyNote: "Pour la sécurité des conducteurs et des cargaisons, la position exacte n'est visible que par le producteur de la mission.",
+    privacyNote: "Pour la sécurité des conducteurs et des cargaisons, la position exacte n'est visible que par le client de la mission.",
   },
 
   offline: {
