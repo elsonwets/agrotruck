@@ -9,7 +9,7 @@ describe("seo : JSON-LD", () => {
 
   it("never sends JSON-LD through raw route scripts", () => {
     expect("scripts" in head).toBe(false);
-    expect(head.meta).toContainEqual({ "script:ld+json": { "@type": "Vehicle", description: payload } });
+    expect(head.meta as unknown[]).toContainEqual({ "script:ld+json": { "@type": "Vehicle", description: payload } });
   });
 
   it("relies on TanStack's escaping, which neutralises </script>", () => {

@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { LANGS, type Lang } from "~/shared/domain";
 import { dictFor } from "~/i18n";
 
@@ -43,7 +44,8 @@ export function seo({ lang, path, title, description, image = OG_IMAGE, noindex,
       { name: "twitter:title", content: fullTitle },
       { name: "twitter:description", content: description },
       { name: "twitter:image", content: image },
-      ...jsonLd.map((data) => ({ "script:ld+json": data as Record<string, unknown> })),
+      // Géré (et échappé) par TanStack Router, mais absent du type des balises <meta> de React.
+      ...jsonLd.map((data) => ({ "script:ld+json": data }) as unknown as ComponentProps<"meta">),
     ],
     links: noindex ? [] : [
       { rel: "canonical", href: url },
