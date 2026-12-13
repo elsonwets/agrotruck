@@ -1,12 +1,14 @@
 // Données de démonstration « location / vente » pour une base Convex LOCALE jetable : camions et engins, en
-// location et en vente, avec photos (dessins SVG : extérieur, cabine, pneus ou chenilles, compteur).
+// location et en vente, avec photos (extérieur, cabine, pneus, compteur).
 // Relançable : une annonce qui existe déjà (même nom) n'est pas recréée.
 //
+// Photos : PNG simples (scripts/png.mjs), inscrites comme dans l'application (contrôle des fichiers).
 // Usage (Convex local lancé, comptes de test créés) :
 //   node scripts/seed-marketplace.mjs            # http://127.0.0.1:3230 par défaut
 //   CONVEX_URL=http://127.0.0.1:3230 node scripts/seed-marketplace.mjs
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi as api } from "convex/server";
+import { demoPhoto } from "./png.mjs";
 
 const url = process.env.CONVEX_URL ?? "http://127.0.0.1:3230";
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) throw new Error(`Seed réservé à une base locale (reçu : ${url})`);
@@ -31,47 +33,17 @@ const signupOrLogin = async (args) => {
   throw new Error(JSON.stringify(result));
 };
 
-// --- Photos de démonstration ---
-const W = 1200, H = 750;
-const svg = (body, sky = "#cfe8f5") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky}"/><stop offset="1" stop-color="#f6efe0"/></linearGradient></defs>
-<rect width="${W}" height="${H}" fill="url(#s)"/>${body}</svg>`;
-const label = (text) => `<rect x="40" y="${H - 90}" rx="14" width="${text.length * 19 + 40}" height="56" fill="#0f3d2e" opacity=".85"/><text x="60" y="${H - 52}" font-family="Arial" font-size="30" font-weight="700" fill="#fff">${text}</text>`;
-const wheel = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222"/><circle cx="${x}" cy="${y}" r="${r * 0.5}" fill="#9aa0a6"/><circle cx="${x}" cy="${y}" r="${r * 0.15}" fill="#444"/>`;
-const tracks = (x, y, w) => `<rect x="${x}" y="${y}" width="${w}" height="70" rx="35" fill="#2b2b2b"/>${Array.from({ length: Math.floor(w / 60) }, (_, i) => `<circle cx="${x + 40 + i * 60}" cy="${y + 35}" r="18" fill="#6b6f73"/>`).join("")}`;
-const ground = `<rect y="520" width="${W}" height="230" fill="#c9a66b"/><rect y="520" width="${W}" height="14" fill="#b38b4d"/><circle cx="1020" cy="120" r="60" fill="#ffd34d"/>`;
-const drawings = {
-  tracteur: (c) => `<rect x="380" y="300" width="300" height="170" rx="18" fill="${c}"/><rect x="560" y="200" width="160" height="150" rx="10" fill="${c}" stroke="#222" stroke-width="6"/><rect x="585" y="225" width="110" height="80" fill="#bfe3f2"/><rect x="420" y="250" width="22" height="60" fill="#333"/>${wheel(470, 500, 70)}${wheel(660, 470, 105)}`,
-  pelle: (c) => `${tracks(260, 470, 420)}<rect x="290" y="340" width="360" height="130" rx="12" fill="${c}"/><rect x="300" y="250" width="150" height="110" rx="10" fill="${c}" stroke="#222" stroke-width="6"/><rect x="320" y="270" width="110" height="70" fill="#bfe3f2"/><path d="M600 360 L820 200 L850 230 L640 390 Z" fill="${c}"/><path d="M820 200 L950 380 L915 395 L800 235 Z" fill="${c}"/><path d="M905 380 l90 10 l-20 70 l-80 -30 z" fill="#555"/>`,
-  chargeuse: (c) => `<rect x="330" y="330" width="380" height="150" rx="16" fill="${c}"/><rect x="380" y="220" width="170" height="140" rx="10" fill="${c}" stroke="#222" stroke-width="6"/><rect x="400" y="240" width="130" height="80" fill="#bfe3f2"/><path d="M700 380 L860 330 L870 360 L710 410 Z" fill="#444"/><path d="M850 300 h120 l-20 150 h-110 z" fill="#555"/>${wheel(420, 495, 75)}${wheel(640, 495, 75)}`,
-  moissonneuse: (c) => `<rect x="300" y="260" width="460" height="230" rx="20" fill="${c}"/><rect x="520" y="170" width="170" height="130" rx="10" fill="${c}" stroke="#222" stroke-width="6"/><rect x="540" y="190" width="130" height="80" fill="#bfe3f2"/><rect x="760" y="400" width="240" height="70" rx="10" fill="#d9a400"/>${Array.from({ length: 8 }, (_, i) => `<rect x="${770 + i * 28}" y="410" width="10" height="50" fill="#8a6a00"/>`).join("")}<rect x="260" y="230" width="140" height="30" fill="#444"/>${wheel(400, 500, 60)}${wheel(660, 480, 90)}`,
-  camion: (c) => `<rect x="180" y="230" width="560" height="260" rx="8" fill="#e9e4d8" stroke="#555" stroke-width="5"/><path d="M745 290 h150 l90 90 v110 h-240z" fill="${c}"/><rect x="790" y="310" width="110" height="70" fill="#bfe3f2"/>${wheel(300, 515, 58)}${wheel(430, 515, 58)}${wheel(860, 515, 58)}`,
-};
-const exterior = (color, kind) => svg(`${ground}${(drawings[kind] ?? drawings.camion)(color)}${label("Extérieur")}`);
-const cabin = (color) => svg(`
-<rect width="${W}" height="${H}" fill="#3b3b3b"/><rect x="80" y="60" width="1040" height="300" rx="30" fill="#bfe3f2"/>
-<rect x="0" y="380" width="${W}" height="370" fill="${color}"/><circle cx="420" cy="520" r="140" fill="none" stroke="#111" stroke-width="34"/>
-<circle cx="420" cy="520" r="30" fill="#111"/><rect x="650" y="440" width="380" height="120" rx="14" fill="#222"/>
-<circle cx="740" cy="500" r="40" fill="#0f3d2e"/><circle cx="900" cy="500" r="40" fill="#0f3d2e"/>${label("Cabine")}`, "#3b3b3b");
-const tyres = (crawler) => svg(`<rect y="560" width="${W}" height="190" fill="#c9a66b"/>
-${crawler ? `${tracks(120, 330, 960)}${tracks(120, 430, 960)}${label("Chenilles")}`
-  : `${[300, 650, 1000].map((x) => `<circle cx="${x}" cy="420" r="160" fill="#1d1d1d"/>${Array.from({ length: 16 }, (_, i) => `<rect x="${x - 10}" y="262" width="20" height="34" fill="#3a3a3a" transform="rotate(${i * 22.5} ${x} 420)"/>`).join("")}<circle cx="${x}" cy="420" r="80" fill="#a7adb3"/><circle cx="${x}" cy="420" r="22" fill="#555"/>`).join("")}${label("Pneus")}`}`);
-const meter = (value, unit) => svg(`
-<rect width="${W}" height="${H}" fill="#1f1f1f"/><circle cx="600" cy="400" r="250" fill="#0b0b0b" stroke="#777" stroke-width="10"/>
-${Array.from({ length: 11 }, (_, i) => `<rect x="596" y="170" width="8" height="40" fill="#eee" transform="rotate(${-135 + i * 27} 600 400)"/>`).join("")}
-<rect x="594" y="230" width="12" height="180" fill="#e63b2e" transform="rotate(40 600 400)"/><circle cx="600" cy="400" r="22" fill="#ddd"/>
-<rect x="440" y="500" width="320" height="70" rx="8" fill="#9fd4a8"/><text x="600" y="548" text-anchor="middle" font-family="Courier New" font-size="44" font-weight="700" fill="#111">${value} ${unit}</text>
-${label("Compteur")}`, "#1f1f1f");
-
+// --- Photos de démonstration : PNG dessinés par scripts/png.mjs ---
+// Envoi contrôlé (audit H4) : PNG, puis inscription de la photo au nom du compte (uploads.register).
 async function upload(token, content) {
   const uploadUrl = await client.mutation(api.trucks.generateUploadUrl, { token });
-  const response = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": "image/svg+xml" }, body: content });
-  return (await response.json()).storageId;
+  const response = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": "image/png" }, body: content });
+  const { storageId } = await response.json();
+  await client.action(api.uploads.register, { token, storageId });
+  return storageId;
 }
-const photosFor = (token, { color, category, vehicleClass, meter: value }) => {
-  const unit = vehicleClass === "machine" ? "h" : "km";
-  return Promise.all([exterior(color, category), cabin(color), tyres(category === "pelle"), meter(value.toLocaleString("fr-FR"), unit)].map((content) => upload(token, content)));
-};
+const photosFor = (token, { color, vehicleClass }) =>
+  Promise.all([0, 1, 2, 3].map((view) => upload(token, demoPhoto(color, vehicleClass, view))));
 
 // --- Annonces ---
 const owner = await signupOrLogin({ role: "owner", phone: "+245 955 000 005", pin: "730291", displayName: "Braima Djaló", companyName: "Djaló Locações", ownerZones: ["bissau", "biombo", "oio"] });

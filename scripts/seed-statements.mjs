@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ConvexHttpClient } from "convex/browser";
 import { anyApi as api } from "convex/server";
+import { demoPhoto } from "./png.mjs";
 
 const url = process.env.CONVEX_URL ?? "http://127.0.0.1:3230";
 if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) throw new Error(`Seed réservé à une base locale (reçu : ${url})`);
@@ -80,10 +81,12 @@ await transport({ by: aminata, carrier: fatu, price: 110000, at: "2026-12-02", p
 await transport({ by: fatu, carrier: mamadu, price: 260000, at: "2026-11-09", pickupZone: "oio", dropoffZone: "bissau" });
 
 // --- Locations et ventes conclues ---
-const photos = async (token, color) => Promise.all(["Extérieur", "Cabine", "Pneus"].map(async (label) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750"><rect width="1200" height="750" fill="#cfe8f5"/><rect y="520" width="1200" height="230" fill="#c9a66b"/><path d="M300 330 h360 l90 70 v110 h-450z" fill="${color}"/><circle cx="400" cy="515" r="55" fill="#222"/><circle cx="680" cy="515" r="55" fill="#222"/><text x="60" y="700" font-family="Arial" font-size="40" font-weight="700" fill="#0f3d2e">${label}</text></svg>`;
+// Envoi contrôlé (audit H4) : PNG puis inscription de la photo (uploads.register).
+const photos = async (token, color) => Promise.all([0, 1, 2].map(async (view) => {
   const uploadUrl = await client.mutation(api.trucks.generateUploadUrl, { token });
-  return (await (await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": "image/svg+xml" }, body: svg })).json()).storageId;
+  const { storageId } = await (await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": "image/png" }, body: demoPhoto(color, "truck", view) })).json();
+  await client.action(api.uploads.register, { token, storageId });
+  return storageId;
 }));
 const fatuListing = await client.mutation(api.trucks.create, {
   token: fatu, name: "Camionnette Mitsubishi L200 à louer", category: "camionnette", vehicleClass: "truck", listingMode: "rental", brand: "Mitsubishi",
