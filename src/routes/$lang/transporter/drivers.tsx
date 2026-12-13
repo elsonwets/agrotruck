@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Copy, Plus, Send } from "lucide-react";
+import { Copy, Plus, Send, Users } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
@@ -47,7 +47,7 @@ function DriversPage() {
     <div className="mt-6 grid gap-3">
       {drivers === undefined && <CardsSkeleton label={t.common.loading} />}
       {drivers?.map((driver) => <DriverCard key={driver._id} driver={driver} trucks={truckOptions} />)}
-      {drivers?.length === 0 && !adding && <EmptyState title={t.fleet.noDrivers} />}
+      {drivers?.length === 0 && !adding && <EmptyState icon={Users} title={t.fleet.noDrivers} />}
     </div>
   </div>;
 }

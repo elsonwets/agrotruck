@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import { ClipboardList, PackageCheck, Scale, Truck } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
-import { Card, PageTitle } from "~/components/ui/card";
+import { Card, PageTitle, StatTile } from "~/components/ui/card";
 import { Input } from "~/components/ui/form";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -35,10 +36,10 @@ function Dashboard() {
   const maxRoute = Math.max(1, ...stats.topRoutes.map((route) => route.count));
 
   const tiles = [
-    [t.admin.missions, stats.missions],
-    [t.admin.tonnes, stats.tonnes.toLocaleString(t.locale)],
-    [t.admin.activeTransporters, stats.activeTransporters],
-    [t.admin.delivered, stats.delivered],
+    [t.admin.missions, stats.missions, ClipboardList],
+    [t.admin.tonnes, stats.tonnes.toLocaleString(t.locale), Scale],
+    [t.admin.activeTransporters, stats.activeTransporters, Truck],
+    [t.admin.delivered, stats.delivered, PackageCheck],
   ] as const;
 
   return <>
@@ -48,12 +49,7 @@ function Dashboard() {
       </label>
     } />
     <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map(([label, value]) => (
-        <Card key={label} className="p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">{label}</p>
-          <p className="mt-2 text-3xl font-bold text-brand-800">{missions === undefined ? "…" : value}</p>
-        </Card>
-      ))}
+      {tiles.map(([label, value, icon]) => <StatTile key={label} label={label} value={missions === undefined ? "…" : value} icon={icon} />)}
     </div>
 
     {waiting.length > 0 && <Link to="/$lang/admin/missions" params={{ lang }} search={{ status: "pending" }}

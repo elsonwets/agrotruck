@@ -9,6 +9,7 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useSession, useToken } from "~/lib/session";
 import { PROFILES, type Lang } from "~/shared/domain";
+import { MessageSquare } from "lucide-react";
 
 export const Route = createFileRoute("/$lang/messages/")({
   head: ({ params }) => privateHead(params.lang, dictFor(params.lang as Lang).messages.title),
@@ -41,7 +42,7 @@ function Inbox() {
         </Link>
       ))}
       {rows === undefined && <CardsSkeleton label={t.common.loading} />}
-      {rows?.length === 0 && <EmptyState title={t.messages.empty} />}
+      {rows?.length === 0 && <EmptyState icon={MessageSquare} title={t.messages.empty} />}
     </div>
   </>;
 }

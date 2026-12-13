@@ -10,6 +10,7 @@ import { VehicleIcon } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
+import { Handshake } from "lucide-react";
 
 
 export const Route = createFileRoute("/$lang/producer/requests")({
@@ -60,7 +61,7 @@ function ClientRequests() {
         </Card>
       ))}
       {requests === undefined && <CardsSkeleton label={t.common.loading} />}
-      {requests?.length === 0 && <EmptyState title={t.client.noRequests} action={browse} />}
+      {requests?.length === 0 && <EmptyState icon={Handshake} title={t.client.noRequests} action={browse} />}
     </div>
   </>;
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer, SearchX } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { MissionCard, missionQuantity, missionRoute, type MissionView } from "~/components/missions/parts";
@@ -83,7 +83,7 @@ function AdminMissions() {
     <div className="mt-5 grid gap-3">
       {visible.map((mission) => <AdminMissionRow key={mission._id} mission={mission} transporters={transporters ?? []} onDone={setMessage} />)}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
-      {missions && visible.length === 0 && <EmptyState title={t.admin.noResults} />}
+      {missions && visible.length === 0 && <EmptyState icon={SearchX} title={t.admin.noResults} />}
     </div>
   </>;
 }
@@ -157,13 +157,20 @@ function MissionPrice({ mission }: { mission: AdminMission }) {
       setBusy(false);
     }
   };
-  return <div data-print-hidden className="w-full rounded-xl bg-canvas p-3">
-    <p className="text-sm font-semibold">{t.admin.missionPriceTitle}</p>
-    {!mission.agreedPrice && <p className="mt-1 text-xs text-muted">{t.admin.missionNoPrice}</p>}
-    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+  // Replié par défaut : une ligne résumée (prix, commission) ; l'éditeur s'ouvre au besoin.
+  const price = draftAmount(draft.agreedPrice), commission = draftAmount(draft.commission);
+  return <details data-print-hidden className="group w-full rounded-xl bg-canvas">
+    <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+      <span className="font-semibold">{t.admin.missionPriceTitle}</span>
+      <span className="tabular text-muted">{price === null ? t.admin.missionNoPrice : `${t.common.price(price)} · ${t.statement.commission} ${commission === null ? "—" : t.common.price(commission)}`}</span>
+      <span className="ml-auto font-semibold text-brand-700 group-open:hidden">{t.common.edit}</span>
+    </summary>
+    <div className="border-t border-line p-3">
+    <div className="grid gap-3 sm:grid-cols-2">
       <CommissionFields id={mission._id} activity="transport" commissionLabel={t.admin.missionCommissionField} value={draft} onChange={setDraft} />
     </div>
     {message && <div className="mt-3"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
     <Button size="sm" variant="secondary" className="mt-3" disabled={busy} onClick={() => void save()}>{t.common.save}</Button>
-  </div>;
+    </div>
+  </details>;
 }

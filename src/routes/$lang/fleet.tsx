@@ -3,7 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import type { FunctionReturnType } from "convex/server";
-import { Scale, ShieldCheck, Star, UserRound } from "lucide-react";
+import { MapPinned, Scale, ShieldCheck, Star, UserRound } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { ProgressBar } from "~/components/fleet/progress-bar";
 import { FleetStatusBadge } from "~/components/fleet/status-badge";
@@ -47,7 +47,7 @@ function PublicFleetPage() {
     </div>
     {shown.length > 0
       ? <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{shown.map((truck) => <LiveCard key={truck._id} truck={truck} />)}</div>
-      : <div className="mt-6"><EmptyState title={t.fleet.publicEmpty} /></div>}
+      : <div className="mt-6"><EmptyState icon={MapPinned} title={t.fleet.publicEmpty} /></div>}
     <p className="mt-10 flex max-w-3xl items-start gap-2 text-sm text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />{t.fleet.privacyNote}</p>
   </div>;
 }

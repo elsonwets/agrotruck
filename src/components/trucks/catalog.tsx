@@ -12,6 +12,7 @@ import { CAPACITY_STEPS, HOURS_STEPS } from "~/shared/marketplace";
 import { isZone, zones, type Zone } from "~/shared/zones";
 import { CategoryPicker } from "./category-picker";
 import { TruckCard } from "./truck-card";
+import { SearchX } from "lucide-react";
 
 export interface CatalogSearch { category?: VehicleType; zone?: Zone; mode?: ListingMode; minCapacity?: number; maxHours?: number }
 
@@ -110,9 +111,9 @@ export function Catalog({ search, lock = {}, pageSize = 12 }: { search: CatalogS
               </div>}
             </>
           : marketMode
-          ? <EmptyState title={t.catalog.emptyTitle} text={t.catalog.emptyText}
+          ? <EmptyState icon={SearchX} title={t.catalog.emptyTitle} text={t.catalog.emptyText}
               action={<Link to="/$lang/signup" params={{ lang }} search={{ profile: "owner" }} className={buttonClass("secondary")}>{t.catalog.ownerCtaButton}</Link>} />
-          : <EmptyState title={t.home.emptyTitle} text={t.home.emptyText}
+          : <EmptyState icon={SearchX} title={t.home.emptyTitle} text={t.home.emptyText}
               action={<Link to="/$lang/producer/new" params={{ lang }} search={{ category: search.category && isVehicleCategory(search.category) ? search.category : undefined }} className={buttonClass("primary")}>{t.home.emptyCta}</Link>} />}
       </div>
     </section>
