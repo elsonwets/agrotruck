@@ -18,9 +18,11 @@ import { visibleOwner } from "./trucks";
 // Demandes de location / achat : le client écrit à AgroTrucks (sans compte), AgroTrucks rappelle les deux parties
 // et prépare le contrat. Le client ne voit jamais le propriétaire ; le propriétaire ne voit jamais le client.
 
-// Même logique anti-abus que la connexion et l'inscription : compteur par numéro + compteur global.
+// Anti-abus par numéro et par annonce. Plus de verrou global : 120 envois de robot bloquaient toutes les demandes
+// du site pendant 10 minutes (audit M1). Convex ne voit pas l'adresse IP : la limite par IP demanderait un relais
+// serveur (voir le rapport d'audit).
 export const DEAL_PHONE_LIMIT: AttemptLimit = { max: 5, windowMinutes: 60, lockMinutes: 60 };
-export const DEAL_GLOBAL_LIMIT: AttemptLimit = { max: 120, windowMinutes: 10, lockMinutes: 10 };
+export const DEAL_TRUCK_LIMIT: AttemptLimit = { max: 30, windowMinutes: 60, lockMinutes: 60 };
 
 type CreateResult = { ok: true; guestToken?: string } | {
   ok: false;
@@ -49,8 +51,8 @@ export const create = mutation({
     if (args.website) return { ok: true };
     const now = Date.now();
     const phoneKey = normalizePhone(args.clientPhone);
-    if (await isLocked(ctx, "deal", now)) return { ok: false, error: "rate_limited" };
     if (phoneKey && (await isLocked(ctx, `deal:${phoneKey}`, now))) return { ok: false, error: "rate_limited" };
+    if (await isLocked(ctx, `deal-truck:${args.truckId}`, now)) return { ok: false, error: "rate_limited" };
 
     const truck = await ctx.db.get("trucks", args.truckId);
     if (!truck || truck.hidden || !isMarketplace(truck.listingMode) || !(await visibleOwner(ctx, truck))) return { ok: false, error: "not_found" };
@@ -70,8 +72,8 @@ export const create = mutation({
     const client = await getSessionUser(ctx, args.token);
     if (client && client._id === truck.ownerId) return { ok: false, error: "own_listing" };
 
-    // Les demandes valides comptent : 5 par numéro et par heure, 120 par 10 minutes pour tout le site.
-    await recordAttempt(ctx, "deal", DEAL_GLOBAL_LIMIT, now);
+    // Les demandes valides comptent : 5 par numéro et 30 par annonce, par heure.
+    await recordAttempt(ctx, `deal-truck:${truck._id}`, DEAL_TRUCK_LIMIT, now);
     await recordAttempt(ctx, `deal:${phoneKey}`, DEAL_PHONE_LIMIT, now);
 
     // Compte connecté : la demande est rattachée à son profil Client (ajouté s'il ne l'avait pas encore).

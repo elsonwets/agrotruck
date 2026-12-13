@@ -127,6 +127,18 @@ describe("location / vente : demandes", () => {
     expect(await t.mutation(api.deals.create, { truckId, ...request })).toEqual({ ok: false, error: "rate_limited" });
   });
 
+  it("audit M1: a flood of requests never blocks the whole site, only the abused listing or number", async () => {
+    const t = convexTest(schema, modules);
+    const { truckId, owner } = await setup(t);
+    const otherTruck = await t.mutation(api.trucks.create, { token: owner, ...rentalInput(await photos(t, 3, owner)), name: "Autre tracteur" });
+    for (let index = 0; index < 30; index++) {
+      expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: `+245 700 000 ${String(index).padStart(3, "0")}` })).toMatchObject({ ok: true });
+    }
+    expect(await t.mutation(api.deals.create, { truckId, ...request, clientPhone: "+245 700 000 999" })).toEqual({ ok: false, error: "rate_limited" });
+    // Les autres annonces et les autres clients ne sont pas touchés.
+    expect(await t.mutation(api.deals.create, { truckId: otherTruck, ...request, clientPhone: "+245 955 333 444" })).toMatchObject({ ok: true });
+  });
+
   it("merges the repeat of a logged-in client into their own open request, keeping its secret link", async () => {
     const t = convexTest(schema, modules);
     const { truckId } = await setup(t);

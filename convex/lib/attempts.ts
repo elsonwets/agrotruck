@@ -10,7 +10,9 @@ import type { MutationCtx } from "../_generated/server";
 export interface AttemptLimit { max: number; windowMinutes: number; lockMinutes: number; maxLockMinutes?: number }
 
 export const LOGIN_LIMIT: AttemptLimit = { max: 5, windowMinutes: 15, lockMinutes: 15, maxLockMinutes: 240 };
-export const SIGNUP_LIMIT: AttemptLimit = { max: 60, windowMinutes: 10, lockMinutes: 10 }; // protection globale anti-robot
+// Inscriptions réussies pour tout le site (anti-robot). Plafond relevé (60 → 300 par 10 min) : le verrou global
+// pouvait bloquer toutes les inscriptions (audit M1) ; un vrai filtre anti-robot demande un relais serveur.
+export const SIGNUP_LIMIT: AttemptLimit = { max: 300, windowMinutes: 10, lockMinutes: 10 };
 
 const MINUTE = 60_000;
 
