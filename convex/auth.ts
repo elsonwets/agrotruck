@@ -7,7 +7,7 @@ import { needsPinUpgrade, newPinError } from "../src/shared/pin";
 import { looksLikePhone } from "../src/shared/contacts";
 import { ensureProfiles } from "./lib/profiles";
 import { clearAttempts, isLocked, LOGIN_LIMIT, recordAttempt, SIGNUP_LIMIT } from "./lib/attempts";
-import { DUMMY_HASH, hashPassword, newSessionToken, sha256, verifyPassword } from "./lib/security";
+import { DUMMY_HASH, hashPassword, needsRehash, newSessionToken, sha256, verifyPassword } from "./lib/security";
 import { ADMIN_SESSION_HOURS, getSessionUser, profilesOf, requireUser, revokeSessions, SESSION_DAYS } from "./lib/session";
 import { vCategory, vLang, vProfile, vZone } from "./lib/validators";
 
@@ -96,6 +96,8 @@ export const login = mutation({
     }
     await clearAttempts(ctx, key);
     if (user.disabled) return { ok: false, error: "disabled" };
+    // Ancienne empreinte (moins d'itérations, sans poivre) : refaite avec les réglages actuels (audit M10).
+    if (needsRehash(user.passwordHash)) await ctx.db.patch("users", user._id, { passwordHash: await hashPassword(args.pin) });
     await ensureProfiles(ctx, user); // ancien compte : profils écrits à la première connexion
     const profiles = profilesOf((await ctx.db.get("users", user._id))!);
     return { ok: true, token: await openSession(ctx, user._id, now, user.role === "admin"), role: user.role, profiles, displayName: user.displayName, pinUpgrade: needsPinUpgrade(args.pin) };

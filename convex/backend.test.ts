@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { convexTest } from "convex-test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import schema from "./schema";
 import { hashPassword } from "./lib/security";
@@ -240,5 +240,33 @@ describe("trucks", () => {
     const summary = await t.mutation(api.trucks.rate, { token: producer, truckId, vehicleQuality: 4, professionalism: 4, reliability: 4 });
     expect(summary).toEqual({ count: 1, vehicleQuality: 4, professionalism: 4, reliability: 4, overall: 4 });
     await expect(t.mutation(api.trucks.rate, { token: transporter, truckId, vehicleQuality: 5, professionalism: 5, reliability: 5 })).rejects.toThrow();
+  });
+});
+
+describe("audit M10 : empreintes des PIN", () => {
+  it("re-hashes an older hash at login, with the pepper when PIN_PEPPER is set", async () => {
+    const t = convexTest(schema, modules);
+    await signup(t, "producer", "+245955000380");
+    const stored = () => t.run(async (ctx) => (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", "245955000380")).unique())!.passwordHash);
+    expect(await stored()).toMatch(/^pbkdf2\$310000\$/);
+    await t.run(async (ctx) => {
+      const user = (await ctx.db.query("users").withIndex("by_phoneKey", (q) => q.eq("phoneKey", "245955000380")).unique())!;
+      const salt = "00112233445566778899aabbccddeeff";
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("582914"), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new Uint8Array(salt.match(/../g)!.map((pair) => parseInt(pair, 16))), iterations: 100_000 }, key, 256);
+      const hex = [...new Uint8Array(bits)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+      await ctx.db.patch("users", user._id, { passwordHash: `pbkdf2$100000$${salt}$${hex}` }); // empreinte d'avant l'audit
+    });
+    vi.stubEnv("PIN_PEPPER", "poivre-de-test");
+    try {
+      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
+      expect(await stored()).toMatch(/^pbkdf2p\$310000\$/);
+      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toMatchObject({ ok: true });
+      expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582915" })).toEqual({ ok: false, error: "invalid_credentials" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    // Sans le poivre, une empreinte poivrée ne peut plus être vérifiée : il ne faut jamais perdre PIN_PEPPER.
+    expect(await t.mutation(api.auth.login, { phone: "+245955000380", pin: "582914" })).toEqual({ ok: false, error: "invalid_credentials" });
   });
 });
