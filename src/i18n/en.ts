@@ -272,6 +272,10 @@ export const en: Dict = {
     rateSubmit: "Send my review",
     rateThanks: "Thank you, your review is saved.",
     details: "See details",
+    regionsCount: (count: number) => plural(count, "region", "regions"),
+    isNew: "New",
+    regionsLabel: "Regions",
+    moreGoods: (count: number) => `+${count}`,
   },
 
   howItWorks: {
@@ -931,6 +935,12 @@ export const en: Dict = {
     toComplete: "To complete",
     requestsBadge: (count: number) => plural(count, "request", "requests"),
     noRequestsBadge: "No requests",
+    fleetTitle: "My fleet",
+    fleetAll: "All my listings",
+    fleetPrice: "Price",
+    fleetRequests: "Requests",
+    fleetCondition: "Condition",
+    completeness: (percent: number) => `Listing ${percent}% complete`,
     payoutShort: { rental: (net: string) => `You receive ${net} per day`, sale: (net: string) => `You receive ${net}` },
     payoutRate: (rate: string) => `after the AgroTrucks commission of ${rate}, due only if the contract goes ahead`,
     requestsPageIntro: "Client requests for your listings. Their contact details stay with AgroTrucks, which calls you.",

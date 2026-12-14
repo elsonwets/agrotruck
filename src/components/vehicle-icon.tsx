@@ -24,8 +24,11 @@ export function VehicleIcon({ category, ...props }: { category: VehicleType } & 
 }
 
 /** Les dessins AgroTrucks (pâte d'argile mate, une pomme de cajou sur chaque chargement), dessinés avec Limora. */
-export type ArtName = VehicleCategory | "sac_cajou";
-const hasArt = (name: VehicleType | ArtName): name is ArtName => name === "sac_cajou" || isVehicleCategory(name);
+// Objets du quotidien (écrans vides, chiffres, étapes d'une mission), même style.
+const OBJECTS = ["sac_cajou", "telephone", "casquette", "cles", "contrat", "loupe", "antenne", "palette", "offre", "poignee_main", "trajet", "entrepot", "argent"] as const;
+export type ObjectArt = (typeof OBJECTS)[number];
+export type ArtName = VehicleCategory | ObjectArt;
+const hasArt = (name: VehicleType | ArtName): name is ArtName => OBJECTS.includes(name as ObjectArt) || isVehicleCategory(name);
 
 export function artSrc(name: ArtName) {
   return `/images/vehicles/${name}.webp`;

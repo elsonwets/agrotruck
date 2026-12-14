@@ -272,6 +272,11 @@ export const fr = {
     rateSubmit: "Envoyer mon avis",
     rateThanks: "Merci, votre avis est enregistré.",
     details: "Voir le détail",
+    // Carte d'annonce : nombre de régions desservies, annonce sans avis, autres marchandises.
+    regionsCount: (count: number) => plural(count, "région", "régions"),
+    isNew: "Nouveau",
+    regionsLabel: "Régions",
+    moreGoods: (count: number) => `+${count}`,
   },
 
   howItWorks: {
@@ -936,6 +941,13 @@ export const fr = {
     toComplete: "À compléter",
     requestsBadge: (count: number) => plural(count, "demande", "demandes"),
     noRequestsBadge: "Aucune demande",
+    // Grille « Ma flotte » de l'accueil propriétaire.
+    fleetTitle: "Ma flotte",
+    fleetAll: "Toutes mes annonces",
+    fleetPrice: "Prix",
+    fleetRequests: "Demandes",
+    fleetCondition: "État",
+    completeness: (percent: number) => `Annonce complète à ${percent} %`,
     payoutShort: { rental: (net: string) => `Vous recevez ${net} par jour`, sale: (net: string) => `Vous recevez ${net}` },
     payoutRate: (rate: string) => `après la commission AgroTrucks de ${rate}, due seulement si le contrat aboutit`,
     requestsPageIntro: "Les demandes des clients pour vos annonces. Leurs coordonnées restent chez AgroTrucks, qui vous appelle.",

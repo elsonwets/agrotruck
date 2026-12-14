@@ -129,3 +129,54 @@ export function RequestCard({ request, photoUrl }: { request: OwnerRequest; phot
     <div className="mt-3"><ThreadDetails title={t.owner.clientMessage} target={{ dealId: request._id, side: "owner" }} /></div>
   </Card>;
 }
+
+// Carte « flotte » de l'accueil propriétaire : le véhicule en grand, son statut en couleur, trois chiffres
+// (prix, demandes, état) et la barre de complétude. Toute la carte ouvre la fiche de l'annonce.
+const MARKET_FIELDS = 5; // catégorie, photos, état, régions, prix (voir missingForMarketplace)
+const statusDot = { danger: "bg-flag-500", harvest: "bg-harvest-400", success: "bg-[#1f9d55]" } as const;
+
+export function FleetCard({ truck, requests }: { truck: OwnerListing; requests: OwnerRequest[] }) {
+  const lang = useLang();
+  const t = useT();
+  const price = mainPrice({ ...truck, priceDay: truck.priceDay ?? null, priceWeek: truck.priceWeek ?? null, priceMonth: truck.priceMonth ?? null, salePrice: truck.salePrice ?? null, negotiable: truck.negotiable ?? false }, t);
+  const incomplete = truck.missing.length > 0;
+  const status = truck.hidden ? { tone: "danger" as const, label: t.owner.hiddenByAdmin } : incomplete ? { tone: "harvest" as const, label: t.owner.toComplete } : { tone: "success" as const, label: t.owner.online };
+  const percent = Math.round(((MARKET_FIELDS - Math.min(MARKET_FIELDS, truck.missing.length)) / MARKET_FIELDS) * 100);
+  const facts: [string, string][] = [
+    [t.owner.fleetPrice, price ?? "—"],
+    [t.owner.fleetRequests, String(requests.length)],
+    [t.owner.fleetCondition, truck.condition ? t.market.conditions[truck.condition] : "—"],
+  ];
+
+  return <Link to="/$lang/owner/listings/$truckId" params={{ lang, truckId: truck._id }}
+    className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)] hover:border-brand-200">
+    <div className="relative aspect-[16/10] overflow-hidden">
+      {truck.photoUrls[0]
+        ? <img src={truck.photoUrls[0]} alt="" width={480} height={300} loading="lazy" decoding="async" className="size-full object-cover" />
+        : <span className="dawn-tile grid size-full place-items-center"><VehicleArt name={truck.category} className="h-[80%] w-auto" /></span>}
+      <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-ink">
+        <span className={cn("size-2 rounded-full", statusDot[status.tone])} aria-hidden="true" />{status.label}
+      </span>
+      <span className="absolute right-3 top-3 rounded-full bg-brand-900/85 px-2.5 py-1 text-xs font-semibold text-white">{t.modes[truck.listingMode]}</span>
+    </div>
+    <div className="flex flex-1 flex-col p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="truncate font-semibold text-ink group-hover:text-brand-700">{truck.name}</h3>
+        {truck.plate && <span className="shrink-0 rounded-md border border-line px-1.5 font-mono text-[11px] font-semibold text-muted">{truck.plate}</span>}
+      </div>
+      <p className="truncate text-xs text-muted">{t.categories[truck.category].label} · {zoneLabels[truck.zone]}</p>
+      <dl className="mt-3 grid grid-cols-3 divide-x divide-line rounded-xl bg-canvas py-2 text-center">
+        {facts.map(([label, value]) => <div key={label} className="min-w-0 px-1.5">
+          <dt className="truncate text-[11px] text-muted">{label}</dt>
+          <dd className={cn("truncate text-sm font-semibold", label === t.owner.fleetRequests && requests.length ? "text-brand-700" : "text-ink")}>{value}</dd>
+        </div>)}
+      </dl>
+      <div className="mt-auto pt-3">
+        <div className="flex items-center justify-between text-[11px] font-medium text-muted"><span>{t.owner.completeness(percent)}</span></div>
+        <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+          <span className={cn("block h-full rounded-full", incomplete ? "bg-harvest-400" : "bg-brand-600")} style={{ width: `${percent}%` }} />
+        </span>
+      </div>
+    </div>
+  </Link>;
+}

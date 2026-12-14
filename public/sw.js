@@ -3,13 +3,13 @@
 // - Pages : réseau d'abord, dernière version en cache sinon (même URL sans paramètres), puis la page « hors ligne ».
 // - Fichiers statiques (/assets, polices, logos, dessins) : cache d'abord.
 // Les données passent par Convex (WebSocket) : elles sont gardées par l'application elle-même (localStorage).
-const CACHE = "agrotrucks-v2";
+const CACHE = "agrotrucks-v3";
 const LANG = new URL(self.location.href).searchParams.get("lang") || "pt";
 const KEY_PAGES = ["", "/offline", "/producer", "/producer/new", "/transporter", "/transporter/missions", "/transporter/trucks", "/profile", "/login"]
   .map((path) => `/${LANG}${path}`);
 const STATIC = ["/manifest.webmanifest", "/brand/agrotruck-icon-192.png", "/brand/agrotruck-mark-transparent.webp", "/fonts/poppins-400.woff2", "/fonts/poppins-600.woff2",
   // Les dessins des véhicules (~125 Ko) : les tableaux de bord et les écrans vides restent illustrés hors ligne.
-  ...["camion", "camionnette", "moto_tricycle", "tracteur", "semi_remorque", "sac_cajou"].map((name) => `/images/vehicles/${name}.webp`)];
+  ...["camion", "camionnette", "moto_tricycle", "tracteur", "semi_remorque", "sac_cajou", "antenne", "telephone", "contrat", "cles", "casquette", "loupe", "poignee_main"].map((name) => `/images/vehicles/${name}.webp`)];
 
 async function cachePage(cache, path) {
   const response = await fetch(path, { cache: "reload", credentials: "same-origin" });

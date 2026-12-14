@@ -272,6 +272,10 @@ export const pt: Dict = {
     rateSubmit: "Enviar a minha avaliação",
     rateThanks: "Obrigado, a sua avaliação foi guardada.",
     details: "Ver o detalhe",
+    regionsCount: (count: number) => plural(count, "região", "regiões"),
+    isNew: "Novo",
+    regionsLabel: "Regiões",
+    moreGoods: (count: number) => `+${count}`,
   },
 
   howItWorks: {
@@ -931,6 +935,12 @@ export const pt: Dict = {
     toComplete: "A completar",
     requestsBadge: (count: number) => plural(count, "pedido", "pedidos"),
     noRequestsBadge: "Nenhum pedido",
+    fleetTitle: "A minha frota",
+    fleetAll: "Todos os meus anúncios",
+    fleetPrice: "Preço",
+    fleetRequests: "Pedidos",
+    fleetCondition: "Estado",
+    completeness: (percent: number) => `Anúncio ${percent}% completo`,
     payoutShort: { rental: (net: string) => `Recebe ${net} por dia`, sale: (net: string) => `Recebe ${net}` },
     payoutRate: (rate: string) => `depois da comissão AgroTrucks de ${rate}, devida só se o contrato for concluído`,
     requestsPageIntro: "Os pedidos dos clientes para os seus anúncios. Os contactos deles ficam com a AgroTrucks, que lhe liga.",

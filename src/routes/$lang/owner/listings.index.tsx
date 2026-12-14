@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { KeyRound, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { ListingCard } from "~/components/owner/parts";
 import { SessionGate } from "~/components/session-gate";
@@ -33,7 +33,7 @@ function OwnerListings() {
   return <>
     <PageTitle title={t.owner.title} intro={t.owner.intro} actions={listings?.length ? add : undefined} />
     {listings === undefined && <CardsSkeleton label={t.common.loading} className="mt-6" />}
-    {listings?.length === 0 && <div className="mt-6"><EmptyState icon={KeyRound} title={t.owner.firstListingTitle} text={t.owner.firstListingText} action={add} /></div>}
+    {listings?.length === 0 && <div className="mt-6"><EmptyState art="cles" title={t.owner.firstListingTitle} text={t.owner.firstListingText} action={add} /></div>}
     {!!listings?.length && <>
       <div className="mt-6"><Tabs label={t.catalog.tabsLabel} value={filter} options={options} onChange={setFilter} /></div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">

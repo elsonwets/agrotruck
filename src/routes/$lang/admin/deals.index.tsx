@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { FileText, Handshake, MessageSquare } from "lucide-react";
+import { FileText, MessageSquare } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
@@ -53,7 +53,7 @@ function AdminDeals() {
     <div className="mt-5 grid gap-4">
       {data?.items.map((deal) => <DealCard key={deal._id} deal={deal} />)}
       {data === undefined && <CardsSkeleton label={t.common.loading} />}
-      {data?.items.length === 0 && <EmptyState icon={Handshake} title={t.market.noDeals} />}
+      {data?.items.length === 0 && <EmptyState art="poignee_main" title={t.market.noDeals} />}
     </div>
   </>;
 }

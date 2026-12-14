@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, SpaceBanner } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -30,7 +30,7 @@ function AvailableMissions() {
   const toDo = assigned?.filter((mission) => mission.status === "assigned" || mission.status === "loaded").length ?? 0;
 
   return <>
-    <PageTitle art="camion" title={t.transporter.availableTitle} intro={t.transporter.availableIntro} />
+    <SpaceBanner image="transporter" title={t.transporter.availableTitle} intro={t.transporter.availableIntro} />
     {toDo > 0 && <Link to="/$lang/transporter/missions" params={{ lang }}
       className="mt-6 flex min-h-14 items-center gap-3 rounded-2xl border border-harvest-300 bg-harvest-100 px-4 py-3 font-semibold hover:border-harvest-400">
       <Truck className="size-5 shrink-0 text-harvest-700" aria-hidden="true" /><span className="flex-1">{t.transporter.toDoBanner(toDo)}</span>

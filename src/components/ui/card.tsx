@@ -33,6 +33,30 @@ export function PageTitle({ title, intro, actions, art }: { title: string; intro
   </div>;
 }
 
+/** Bannière d'accueil d'un espace (producteur, transporteur, propriétaire) : la scène dessinée remplit le bloc,
+ *  le titre et l'action se posent sur son ciel vide à gauche. */
+export function SpaceBanner({ image, title, intro, actions, children }: {
+  image: "producer" | "transporter" | "owner"; title: string; intro?: string; actions?: React.ReactNode; children?: React.ReactNode;
+}) {
+  return <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-[#e9e4dc]">
+    <picture>
+      <source media="(min-width: 768px)" srcSet={`/images/banner-${image}.webp`} />
+      <img src={`/images/banner-${image}-1000.webp`} alt="" width={2000} height={667} decoding="async" fetchPriority="high"
+        className="absolute inset-0 size-full object-cover object-[85%_50%]" />
+    </picture>
+    {/* Voile clair à gauche sur mobile, là où l'image n'a pas assez de ciel pour le texte. */}
+    <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white/85 via-white/55 to-transparent md:from-white/40 md:via-transparent" />
+    <div className="relative flex min-h-48 flex-col justify-center gap-4 p-5 sm:min-h-56 sm:p-8 lg:min-h-64">
+      <div className="max-w-md">
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h1>
+        {intro && <p className="mt-1.5 text-ink/80">{intro}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {children}
+    </div>
+  </section>;
+}
+
 /** En-tête des pages publiques : le texte à gauche, le dessin du véhicule sur le fond de l'aube à droite. */
 export function PageHero({ eyebrow, eyebrowClass = "text-harvest-700", title, intro, art, children }: {
   eyebrow?: string; eyebrowClass?: string; title: string; intro?: string; art: ArtName; children?: React.ReactNode;
@@ -75,11 +99,13 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
 
 // Chiffre clé d'un tableau de bord : icône, grand nombre, libellé court ; lien facultatif ; mis en avant quand il
 // y a quelque chose à faire.
-export function StatTile({ label, value, icon: Icon, highlight, className }: {
-  label: string; value: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; highlight?: boolean; className?: string;
+export function StatTile({ label, value, icon: Icon, art, highlight, className }: {
+  label: string; value: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; art?: ArtName; highlight?: boolean; className?: string;
 }) {
-  return <div className={cn("h-full rounded-[var(--radius-card)] border bg-white p-3 shadow-[var(--shadow-card)] sm:p-5", highlight ? "border-harvest-300" : "border-line", className)}>
-    {Icon && <Icon className={cn("size-5", highlight ? "text-harvest-700" : "text-brand-700")} aria-hidden />}
+  return <div className={cn("relative h-full overflow-hidden rounded-[var(--radius-card)] border bg-white p-3 shadow-[var(--shadow-card)] sm:p-5", highlight ? "border-harvest-300" : "border-line", className)}>
+    {art
+      ? <span className="dawn-tile absolute right-2 top-2 hidden size-14 place-items-center rounded-2xl sm:grid"><VehicleArt name={art} className="size-12" /></span>
+      : Icon && <Icon className={cn("size-5", highlight ? "text-harvest-700" : "text-brand-700")} aria-hidden />}
     <p className="tabular mt-2 text-2xl font-bold text-brand-900 sm:text-3xl">{value}</p>
     <p className="mt-0.5 text-xs font-semibold leading-tight text-muted sm:text-sm">{label}</p>
   </div>;

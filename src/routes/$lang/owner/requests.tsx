@@ -9,7 +9,6 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { awaitsOwnerAnswer, DEAL_STATUSES, type DealStatus } from "~/shared/marketplace";
-import { Inbox } from "lucide-react";
 
 // Filtres partageables : ?truck=<annonce>&status=<statut> (le badge d'une annonce mène ici, filtré sur elle).
 export const Route = createFileRoute("/$lang/owner/requests")({
@@ -47,7 +46,7 @@ function OwnerRequests() {
   return <>
     <PageTitle title={t.space.ownerTabs.requests} intro={t.owner.requestsPageIntro} />
     {requests === undefined && <CardsSkeleton label={t.common.loading} className="mt-6" />}
-    {requests?.length === 0 && <div className="mt-6"><EmptyState icon={Inbox} title={t.owner.noRequests} text={t.owner.noRequestsYet} /></div>}
+    {requests?.length === 0 && <div className="mt-6"><EmptyState art="contrat" title={t.owner.noRequests} text={t.owner.noRequestsYet} /></div>}
     {!!requests?.length && <>
       <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap sm:items-center">
         <label className="text-sm font-semibold sm:w-72">

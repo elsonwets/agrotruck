@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
-import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, SpaceBanner, Tabs } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { getOutbox, OUTBOX_EVENT } from "~/lib/outbox-client";
@@ -44,7 +44,7 @@ function ProducerHome() {
   const offers = withOffers.reduce((sum, mission) => sum + (mission.pendingOffers ?? 0), 0);
 
   return <>
-    <PageTitle art="sac_cajou" title={t.producer.title} actions={<Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary", "lg")}><Plus aria-hidden="true" />{t.producer.newRequest}</Link>} />
+    <SpaceBanner image="producer" title={t.producer.title} actions={<Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary", "lg")}><Plus aria-hidden="true" />{t.producer.newRequest}</Link>} />
     {withOffers[0] && <Link to="/$lang/producer/missions/$missionId" params={{ lang, missionId: withOffers[0]._id }}
       className="mt-6 flex min-h-14 items-center gap-3 rounded-2xl border border-harvest-300 bg-harvest-100 px-4 py-3 font-semibold hover:border-harvest-400">
       <HandCoins className="size-5 shrink-0 text-harvest-700" aria-hidden="true" /><span className="flex-1">{t.producer.offersToCompare(offers)}</span>

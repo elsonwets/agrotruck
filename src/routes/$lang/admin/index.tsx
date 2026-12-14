@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ClipboardList, PackageCheck, Scale, Truck } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { Card, PageTitle, StatTile } from "~/components/ui/card";
@@ -36,10 +35,10 @@ function Dashboard() {
   const maxRoute = Math.max(1, ...stats.topRoutes.map((route) => route.count));
 
   const tiles = [
-    [t.admin.missions, stats.missions, ClipboardList],
-    [t.admin.tonnes, stats.tonnes.toLocaleString(t.locale), Scale],
-    [t.admin.activeTransporters, stats.activeTransporters, Truck],
-    [t.admin.delivered, stats.delivered, PackageCheck],
+    [t.admin.missions, stats.missions, "palette"],
+    [t.admin.tonnes, stats.tonnes.toLocaleString(t.locale), "sac_cajou"],
+    [t.admin.activeTransporters, stats.activeTransporters, "camion"],
+    [t.admin.delivered, stats.delivered, "entrepot"],
   ] as const;
 
   return <>
@@ -49,7 +48,7 @@ function Dashboard() {
       </label>
     } />
     <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {tiles.map(([label, value, icon]) => <StatTile key={label} label={label} value={missions === undefined ? "…" : value} icon={icon} />)}
+      {tiles.map(([label, value, art]) => <StatTile key={label} label={label} value={missions === undefined ? "…" : value} art={art} />)}
     </div>
 
     {waiting.length > 0 && <Link to="/$lang/admin/missions" params={{ lang }} search={{ status: "pending" }}

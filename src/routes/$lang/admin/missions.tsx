@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Download, Printer, SearchX } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { MissionCard, missionQuantity, missionRoute, type MissionView } from "~/components/missions/parts";
@@ -83,7 +83,7 @@ function AdminMissions() {
     <div className="mt-5 grid gap-3">
       {visible.map((mission) => <AdminMissionRow key={mission._id} mission={mission} transporters={transporters ?? []} onDone={setMessage} />)}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
-      {missions && visible.length === 0 && <EmptyState icon={SearchX} title={t.admin.noResults} />}
+      {missions && visible.length === 0 && <EmptyState art="loupe" title={t.admin.noResults} />}
     </div>
   </>;
 }
