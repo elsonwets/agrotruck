@@ -1,4 +1,4 @@
-import { MapPin, Pause, WifiOff } from "lucide-react";
+import { MapPin, Pause, WifiOff } from "~/components/ui/icons";
 import { Button } from "~/components/ui/button";
 import { FormMessage } from "~/components/ui/form";
 import { useT } from "~/lib/i18n";

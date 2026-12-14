@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ChevronRight, MapPin, Truck } from "lucide-react";
+import { ChevronRight, MapPin, Truck } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";

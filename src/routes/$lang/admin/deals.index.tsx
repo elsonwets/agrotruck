@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { FileText, MessageSquare } from "lucide-react";
+import { FileText, MessageSquare } from "~/components/ui/icons";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
@@ -59,7 +59,7 @@ function AdminDeals() {
 }
 
 function Party({ title, lines }: { title: string; lines: (string | null | undefined | false)[] }) {
-  return <div className="rounded-xl bg-canvas p-3">
+  return <div className="border-l-2 border-line pl-3">
     <p className="text-xs font-semibold uppercase tracking-wider text-muted">{title}</p>
     {lines.filter(Boolean).map((line, index) => <p key={index} className={index === 0 ? "font-semibold" : "text-sm"}>{line}</p>)}
   </div>;
@@ -93,13 +93,11 @@ function DealCard({ deal }: { deal: Deal }) {
 
   return <Card className="p-4 sm:p-5">
     <div className="flex flex-wrap items-start gap-4">
-      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-in-4 dawn-tile sm:rounded-in-5">
         {truck?.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={deal.truckCategory} className="size-full p-1" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge tone="brand">{t.modes[deal.kind]}</Badge>
-          <Badge tone="outline">{t.classes[deal.truckClass].one}</Badge>
           <Badge tone={dealTone[deal.status]}>{t.market.status[deal.status]}</Badge>
           {truck && <ConditionBadge condition={truck.condition} />}
           {!truck && <Badge tone="danger">{t.market.vehicleGone}</Badge>}
@@ -107,7 +105,7 @@ function DealCard({ deal }: { deal: Deal }) {
         </div>
         <p className="mt-1.5 font-semibold">{deal.truckName}</p>
         <p className="text-sm text-muted">
-          {t.market.received(t.common.dateTime(deal._creationTime))}
+          {t.modes[deal.kind]} · {t.market.received(t.common.dateTime(deal._creationTime))}
           {truck && ` · ${mainPrice(truck, t) ?? t.market.priceOnRequest}`}
           {deal.startDate && ` · ${t.market.period} : ${t.common.day(deal.startDate)}${deal.endDate ? ` → ${t.common.day(deal.endDate)}` : ""}`}
         </p>
@@ -124,7 +122,7 @@ function DealCard({ deal }: { deal: Deal }) {
       <Party title={t.market.owner} lines={deal.owner ? [deal.owner.company || deal.owner.name, deal.owner.company && deal.owner.name, deal.owner.phone, deal.owner.disabled && t.admin.blocked] : ["—"]} />
     </div>
 
-    {deal.offerMin !== undefined && deal.offerMax !== undefined && <p className="mt-3 rounded-xl border border-harvest-300 bg-harvest-100 p-3 text-sm">
+    {deal.offerMin !== undefined && deal.offerMax !== undefined && <p className="-mx-4 mt-3 border-y border-harvest-200 bg-harvest-50 px-4 py-3 text-sm sm:-mx-5 sm:px-5">
       <span className="font-semibold">{t.owner.offerTitle} :</span> {t.owner.offerRange(t.common.price(deal.offerMin), t.common.price(deal.offerMax))} {t.owner.offerUnit[deal.kind]}
       {" — "}<span className="font-semibold">{t.client.offerStatus[deal.offerStatus ?? "pending"]}</span>
     </p>}

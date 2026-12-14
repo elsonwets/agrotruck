@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useConvex } from "convex/react";
-import { CloudOff, X } from "lucide-react";
+import { CloudOff, X } from "~/components/ui/icons";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 import { getOutbox, OUTBOX_EVENT, OUTBOX_QUEUED_EVENT } from "~/lib/outbox-client";

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Truck } from "lucide-react";
+import { Truck } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import { SharingPanel } from "~/components/fleet/sharing-panel";
 import { Card, CardsSkeleton, EmptyState } from "~/components/ui/card";

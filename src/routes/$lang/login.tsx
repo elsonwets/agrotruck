@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { GuestOnly } from "~/components/session-gate";
 import { ChangePinForm } from "~/components/profiles/change-pin";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "~/components/ui/icons";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { Field, FormMessage, Input, PinInput } from "~/components/ui/form";

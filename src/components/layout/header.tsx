@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, LogOut, Menu, UserRound, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, UserRound, X } from "~/components/ui/icons";
 import { buttonClass } from "~/components/ui/button";
 import { useLang, useT } from "~/lib/i18n";
 import { homePath, useSession } from "~/lib/session";

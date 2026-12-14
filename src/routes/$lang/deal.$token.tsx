@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { Link2, ShieldCheck } from "lucide-react";
+import { Link2, ShieldCheck } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import { ThreadView } from "~/components/messages/thread-view";
 import { dealTone } from "~/components/trucks/market-parts";
@@ -45,7 +45,7 @@ function GuestDeal() {
         <p className="mt-1 text-muted">{t.messages.guestIntro}</p>
       </div>
       <Card className="flex gap-4 p-4">
-        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-in-4 dawn-tile">
           {deal.photoUrl ? <img src={deal.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={deal.truckCategory} className="size-full p-1.5" />}
         </div>
         <div className="min-w-0">

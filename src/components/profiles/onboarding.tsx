@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "~/components/ui/icons";
 import { VehicleArt, type ArtName } from "~/components/vehicle-icon";
 import { Chips, Field, Input, Select } from "~/components/ui/form";
 import { cn } from "~/lib/cn";
@@ -19,8 +19,8 @@ export function ProfileCards({ options, value, onChange }: { options: readonly P
       const art = look[profile];
       const selected = value === profile;
       return <button key={profile} type="button" aria-pressed={selected} onClick={() => onChange(profile)}
-        className={cn("flex items-center gap-4 rounded-2xl border p-4 text-left sm:p-5", selected ? "border-brand-800 bg-brand-50 ring-2 ring-brand-800" : "border-line bg-white hover:border-brand-200")}>
-        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-2xl"><VehicleArt name={art} className="size-14" eager /></span>
+        className={cn("flex items-center gap-4 rounded-[var(--radius-card)] border p-4 text-left sm:p-5", selected ? "border-brand-800 bg-brand-50 ring-2 ring-brand-800" : "border-line bg-white hover:border-brand-200")}>
+        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-in-4 sm:rounded-in-5"><VehicleArt name={art} className="size-14" eager /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold leading-snug sm:text-lg">{t.profiles.cards[profile].title}</span>
           <span className="mt-0.5 block text-sm text-muted">{t.profiles.cards[profile].text}</span>

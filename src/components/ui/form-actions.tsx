@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useBlocker } from "@tanstack/react-router";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Trash2 } from "~/components/ui/icons";
 import { useT } from "~/lib/i18n";
 import { Button } from "./button";
 

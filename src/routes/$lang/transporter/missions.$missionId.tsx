@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
-import { ArrowLeft, MapPinned } from "lucide-react";
+import { ArrowLeft, MapPinned } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionPlaces, missionRoute, type MissionView } from "~/components/missions/parts";

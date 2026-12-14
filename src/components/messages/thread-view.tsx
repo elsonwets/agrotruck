@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
-import { Send } from "lucide-react";
+import { ChevronDown, MessageSquare, Send } from "~/components/ui/icons";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -129,10 +129,11 @@ export function ThreadView({ target, guestToken, className, height = "max-h-96" 
 // Bloc repliable « Messages » avec compteur, pour les listes (demandes, offres).
 export function ThreadDetails({ title, target, guestToken, open }: { title: string; target: ThreadTarget; guestToken?: string; open?: boolean }) {
   const [shown, setShown] = useState(Boolean(open));
-  return <details open={open} onToggle={(event) => setShown(event.currentTarget.open)} className="group rounded-xl border border-line bg-white">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-semibold text-brand-800 [&::-webkit-details-marker]:hidden">
-      {title}<span aria-hidden="true" className="text-muted group-open:rotate-180">⌄</span>
+  // Une rangée à plat sous un filet, pas une boîte dans la carte qui la contient.
+  return <details open={open} onToggle={(event) => setShown(event.currentTarget.open)} className="group border-t border-line">
+    <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-brand-800 [&::-webkit-details-marker]:hidden">
+      <MessageSquare className="size-4 shrink-0" aria-hidden="true" />{title}<ChevronDown aria-hidden="true" className="ml-auto size-4 text-muted group-open:rotate-180" />
     </summary>
-    {shown && <ThreadView target={target} guestToken={guestToken} className="p-3 pt-0" />}
+    {shown && <ThreadView target={target} guestToken={guestToken} className="pb-2" />}
   </details>;
 }

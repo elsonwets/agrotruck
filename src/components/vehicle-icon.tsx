@@ -1,8 +1,8 @@
-import { Construction, Container, Forklift, Motorbike, Shovel, Tractor, Truck, Van, Wheat, type LucideProps } from "lucide-react";
+import { Construction, Container, Forklift, Motorbike, Shovel, Tractor, Truck, Van, Wheat, type IconProps } from "~/components/ui/icons";
 import { cn } from "~/lib/cn";
 import { isVehicleCategory, type VehicleCategory, type VehicleType } from "~/shared/domain";
 
-const icons: Record<VehicleType, React.ComponentType<LucideProps>> = {
+const icons: Record<VehicleType, React.ComponentType<IconProps>> = {
   camion: Truck,
   camionnette: Van,
   moto_tricycle: Motorbike,
@@ -18,7 +18,7 @@ const icons: Record<VehicleType, React.ComponentType<LucideProps>> = {
 };
 
 /** Pictogramme au trait, pour les petites tailles (16–20 px) dans le texte. */
-export function VehicleIcon({ category, ...props }: { category: VehicleType } & LucideProps) {
+export function VehicleIcon({ category, ...props }: { category: VehicleType } & IconProps) {
   const Icon = icons[category];
   return <Icon aria-hidden="true" {...props} />;
 }

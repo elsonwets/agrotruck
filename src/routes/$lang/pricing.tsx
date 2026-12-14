@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, BadgeCheck, FileSignature, Handshake, MessageSquare, Route as RouteIcon, Sprout, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, FileSignature, Handshake, MessageSquare, Route as RouteIcon, Sprout, Wallet } from "~/components/ui/icons";
 import { buttonClass } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
 import { dictFor, type Dict } from "~/i18n";
@@ -89,7 +89,7 @@ function PricingPage() {
                 </Link>
               </div>
               <p className="text-3xl font-bold text-brand-800">{t.pricing.rate(ratePercent(activity))}</p>
-              <div className="rounded-xl bg-canvas p-3 text-sm">
+              <div className="border-t border-line pt-3 text-sm">
                 <p>{exampleText(t, activity)}</p>
                 {(() => {
                   // Le client paie le prix ; la commission est déduite de ce que reçoit le transporteur ou le propriétaire.

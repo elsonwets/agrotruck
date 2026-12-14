@@ -4,7 +4,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, Scale, Star } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Gauge, MapPin, Scale, Star } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Badge, Card } from "~/components/ui/card";
@@ -116,7 +116,6 @@ function TruckPage() {
         </div>}
 
         <div className="mt-8 flex flex-wrap gap-2">
-          <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
           <Badge tone={truck.availability === "available" ? "success" : truck.availability === "in_transit" ? "harvest" : "danger"}>{t.availability[truck.availability]}</Badge>
         </div>
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{truck.name}</h1>
@@ -185,8 +184,6 @@ function MarketplacePage({ truck }: { truck: MarketplaceTruck }) {
         <PhotoGallery photos={truck.photoUrls} name={truck.name} category={truck.category} />
 
         <div className="mt-8 flex flex-wrap items-center gap-2">
-          <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
-          <Badge tone="outline">{t.classes[vehicleClass].one}</Badge>
           <ConditionBadge condition={truck.condition} />
           <Badge tone={truck.availability === "available" ? "success" : truck.availability === "in_transit" ? "harvest" : "danger"}>{t.availability[truck.availability]}</Badge>
         </div>

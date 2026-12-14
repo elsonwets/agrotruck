@@ -47,16 +47,13 @@ function AdminTrucks() {
     <div className="mt-5 grid gap-3">
       {trucks?.map((truck) => (
         <Card key={truck._id} className="flex flex-wrap items-center gap-4 p-4">
-          <span className="dawn-tile grid size-12 shrink-0 place-items-center rounded-xl"><VehicleArt name={truck.category} className="size-10" /></span>
+          <span className="dawn-tile grid size-12 shrink-0 place-items-center rounded-in-4"><VehicleArt name={truck.category} className="size-10" /></span>
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-1.5 font-semibold">{truck.name}
-              <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>
-              {truck.vehicleClass && <Badge tone="outline">{t.classes[truck.vehicleClass].one}</Badge>}
-            </p>
-            <p className="text-sm text-muted">{truck.ownerName} · {t.categories[truck.category].label} · {zoneLabels[truck.zone]} · {t.availability[truck.availability]}</p>
+            <p className="font-semibold">{truck.name}</p>
+            <p className="text-sm text-muted">{truck.ownerName} · {t.modes[truck.listingMode]} · {t.categories[truck.category].label} · {zoneLabels[truck.zone]} · {t.availability[truck.availability]}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {truck.hidden ? <Badge tone="danger">{t.transporter.hidden}</Badge> : <Badge tone="success">{t.transporter.published}</Badge>}
+            {truck.hidden && <Badge tone="danger">{t.transporter.hidden}</Badge>}
             {truck.ownerDisabled && <Badge tone="danger">{t.admin.blocked}</Badge>}
             {!truck.hidden && <Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className={buttonClass("ghost", "sm")}>{t.transporter.viewListing}</Link>}
             <Button size="sm" variant={truck.hidden ? "primary" : "secondary"} onClick={() => void setHidden({ token, truckId: truck._id, hidden: !truck.hidden })}>

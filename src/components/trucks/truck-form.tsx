@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Tractor, Truck as TruckIcon } from "lucide-react";
+import { Tractor, Truck as TruckIcon } from "~/components/ui/icons";
 import { useAction, useMutation } from "convex/react";
-import { Camera, CircleCheck, ShieldCheck, X } from "lucide-react";
+import { Camera, CircleCheck, ShieldCheck, X } from "~/components/ui/icons";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";

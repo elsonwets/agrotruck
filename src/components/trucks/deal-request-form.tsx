@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "convex/react";
-import { CircleCheck, Send } from "lucide-react";
+import { CircleCheck, Send } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { Link } from "@tanstack/react-router";

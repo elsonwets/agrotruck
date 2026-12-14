@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "~/components/ui/icons";
 import { answersFor, emptyAnswers, ProfileCards, ProfileQuestions, StepHeader, type ProfileAnswers } from "~/components/profiles/onboarding";
 import { GuestOnly } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";

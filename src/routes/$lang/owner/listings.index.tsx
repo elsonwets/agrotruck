@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { Plus } from "lucide-react";
+import { Plus } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import { ListingCard } from "~/components/owner/parts";
 import { SessionGate } from "~/components/session-gate";

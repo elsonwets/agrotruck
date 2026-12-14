@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import { answersFor, emptyAnswers, ProfileCards, ProfileQuestions, StepHeader, type ProfileAnswers } from "~/components/profiles/onboarding";
 import { SessionGate } from "~/components/session-gate";

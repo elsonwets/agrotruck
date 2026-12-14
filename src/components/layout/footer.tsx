@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MapPin, MessageCircle } from "lucide-react";
+import { MapPin, MessageCircle } from "~/components/ui/icons";
 import { useLang, useT } from "~/lib/i18n";
 import { Brand } from "./brand";
 import { sectionPath } from "~/components/trucks/marketplace-page";

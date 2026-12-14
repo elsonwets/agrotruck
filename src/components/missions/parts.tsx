@@ -61,7 +61,8 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
         <p className="text-lg font-semibold leading-snug">{missionRoute(mission)}</p>
         <p className="mt-0.5 break-words text-sm text-muted">{missionPlaces(mission)}</p>
       </div>
-      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{pending && <PendingBadge />}<StatusBadge status={mission.status} perspective={perspective} /></div>
+      {/* « Disponible » sur chaque mission de la liste des missions disponibles ne dit rien : statut masqué là. */}
+      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{pending && <PendingBadge />}{!(perspective === "transporter" && mission.status === "pending") && <StatusBadge status={mission.status} perspective={perspective} />}</div>
     </div>
     <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
       {mission.vehicleCategory !== "any" && <VehicleIcon category={mission.vehicleCategory} className="size-4 text-brand-700" />}
@@ -69,8 +70,8 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
       <span>· {t.common.day(mission.neededFrom)}</span>
       {mission.approxKm ? <span>· {t.producer.approxKm(mission.approxKm)}</span> : null}
     </p>
-    {(mission.agreedPrice || (mission.status === "pending" && (mission.pendingOffers || mission.myOffer))) && <p className="mt-2 flex flex-wrap gap-1.5">
-      {mission.agreedPrice !== undefined && <Badge tone="brand">{t.offers.agreedPrice} : {t.common.price(mission.agreedPrice)}</Badge>}
+    {mission.agreedPrice !== undefined && <p className="mt-2 text-sm"><span className="text-muted">{t.offers.agreedPrice} :</span> <span className="font-semibold text-brand-900">{t.common.price(mission.agreedPrice)}</span></p>}
+    {mission.status === "pending" && (mission.pendingOffers || mission.myOffer) && <p className="mt-2 flex flex-wrap gap-1.5">
       {mission.status === "pending" && mission.pendingOffers ? <Badge tone="harvest">{t.offers.count(mission.pendingOffers)}</Badge> : null}
       {mission.status === "pending" && mission.myOffer && mission.myOffer.status !== "withdrawn"
         ? <Badge tone={mission.myOffer.status === "pending" ? "harvest" : "neutral"}>{t.offers.yourOffer} : {t.common.price(mission.myOffer.price)}</Badge> : null}
@@ -78,7 +79,7 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
   </>;
   const art = mission.vehicleCategory === "any" ? "sac_cajou" : mission.vehicleCategory;
   const body = <div className="flex gap-4">
-    <span className="dawn-tile hidden size-16 shrink-0 place-items-center rounded-xl sm:grid"><VehicleArt name={art} className="size-14" /></span>
+    <span className="dawn-tile hidden size-16 shrink-0 place-items-center rounded-in-5 sm:grid"><VehicleArt name={art} className="size-14" /></span>
     <div className="min-w-0 flex-1">{summary}</div>
   </div>;
   return <Card className={pending ? "border-dashed p-4 sm:p-5" : "p-4 hover:border-brand-200 sm:p-5"}>

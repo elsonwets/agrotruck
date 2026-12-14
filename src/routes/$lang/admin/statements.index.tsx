@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ChevronRight, CircleAlert, Download, Search } from "lucide-react";
+import { ChevronRight, CircleAlert, Download, Search } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { periodOf, PeriodPicker, periodText, PrintButton, validateStatementSearch } from "~/components/statement/statement-view";

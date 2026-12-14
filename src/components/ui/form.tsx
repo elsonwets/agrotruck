@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "~/components/ui/icons";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 

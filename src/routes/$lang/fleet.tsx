@@ -3,7 +3,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import type { FunctionReturnType } from "convex/server";
-import { Scale, ShieldCheck, Star, UserRound } from "lucide-react";
+import { Scale, ShieldCheck, Star, UserRound } from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import { ProgressBar } from "~/components/fleet/progress-bar";
 import { FleetStatusBadge } from "~/components/fleet/status-badge";
@@ -58,7 +58,7 @@ function LiveCard({ truck }: { truck: PublicTruck }) {
       </div>
       <FleetStatusBadge status={truck.status} />
     </div>
-    <div className="mx-5 mt-4 aspect-[16/9] overflow-hidden rounded-xl bg-brand-50">
+    <div className="mx-5 mt-4 aspect-[16/9] overflow-hidden rounded-in-5 bg-brand-50">
       {truck.photoUrl
         ? <img src={truck.photoUrl} alt="" loading="lazy" decoding="async" width={640} height={360} className="size-full object-cover" />
         : <VehicleCover category={truck.category} />}

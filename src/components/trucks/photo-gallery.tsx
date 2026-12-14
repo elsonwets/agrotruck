@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Expand, X } from "~/components/ui/icons";
 import { VehicleCover } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";

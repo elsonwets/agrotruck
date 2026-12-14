@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Plus } from "lucide-react";
+import { Plus } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
@@ -31,13 +31,13 @@ function MyTrucks() {
     <div className="mt-6 grid gap-3">
       {trucks?.map((truck) => (
         <Card key={truck._id} className="flex flex-wrap items-center gap-4 p-4">
-          <div className="dawn-tile grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl">
+          <div className="dawn-tile grid size-16 shrink-0 place-items-center overflow-hidden rounded-in-4">
             {truck.photoUrls[0] ? <img src={truck.photoUrls[0]} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={truck.category} className="size-full p-1.5" />}
           </div>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{truck.name}</p>
             <p className="text-sm text-muted">{t.categories[truck.category].label} · {zoneLabels[truck.zone]} · {t.common.tonnes(truck.capacityTons)}</p>
-            <div className="mt-1.5">{truck.hidden ? <Badge tone="danger">{t.transporter.hidden}</Badge> : <Badge tone="success">{t.transporter.published}</Badge>}</div>
+            {truck.hidden && <div className="mt-1.5"><Badge tone="danger">{t.transporter.hidden}</Badge></div>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select aria-label={t.admin.status} value={truck.availability} className="min-h-10 w-44"

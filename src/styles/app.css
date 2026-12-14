@@ -17,7 +17,9 @@
   --color-brand-700: #0f4a38;
   --color-brand-800: #0b3d2e;
   --color-brand-900: #072a20;
+  --color-harvest-50: #fef9e3;
   --color-harvest-100: #fdf3c4;
+  --color-harvest-200: #fae98e;
   --color-harvest-300: #f7dc5c;
   --color-harvest-400: #f2c500;
   --color-harvest-700: #7a6200;
@@ -33,7 +35,7 @@
   --color-dawn-sand: #f4e9d6;
   --color-dawn-earth: #c7652c;
 
-  --radius-card: 1.75rem; /* squircle : un rayon plus grand pour la même douceur visuelle */
+  --radius-card: 2rem; /* squircle : un rayon plus grand pour la même douceur visuelle */
   --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px rgba(20, 32, 27, 0.06);
   /* Ombre des éléments flottants (menus, messages temporaires, confirmations). */
   --shadow-float: 0 12px 32px rgba(20, 32, 27, 0.16);
@@ -74,6 +76,14 @@ body {
 :focus-visible { outline: 3px solid var(--color-harvest-400); outline-offset: 2px; border-radius: 0.5rem; }
 
 /* Tous les arrondis en squircle (super-ellipse). Les navigateurs qui ne le connaissent pas gardent l'arrondi classique. */
+/* Arrondis concentriques : un élément posé dans un bloc prend le rayon du bloc moins la marge qui les sépare
+   (rounded-in-4 dans un bloc p-4, rounded-in-5 dans un bloc p-5…). Les courbes restent parallèles. */
+@utility rounded-in-2 { border-radius: calc(var(--radius-card) - 0.5rem); }
+@utility rounded-in-3 { border-radius: calc(var(--radius-card) - 0.75rem); }
+@utility rounded-in-4 { border-radius: calc(var(--radius-card) - 1rem); }
+@utility rounded-in-5 { border-radius: calc(var(--radius-card) - 1.25rem); }
+@utility rounded-in-6 { border-radius: calc(var(--radius-card) - 1.5rem); }
+
 @supports (corner-shape: squircle) {
   *, *::before, *::after { corner-shape: squircle; }
 }

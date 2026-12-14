@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronDown, WifiOff } from "lucide-react";
+import { ChevronDown, WifiOff } from "~/components/ui/icons";
 import { buttonClass } from "~/components/ui/button";
 import { Card, PageHero } from "~/components/ui/card";
 import { AgroBadge } from "~/components/trucks/market-parts";

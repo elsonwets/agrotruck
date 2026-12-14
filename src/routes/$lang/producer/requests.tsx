@@ -32,22 +32,21 @@ function ClientRequests() {
     <PageTitle title={t.client.requestsTitle} intro={t.client.requestsIntro} />
     <div className="mt-6 grid gap-3">
       {requests?.map((request) => (
-        <Card key={request._id} className="flex flex-wrap gap-4 p-4">
-          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+        <Card key={request._id} className="flex flex-wrap gap-4 overflow-hidden p-4">
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-in-4 dawn-tile">
             {request.photoUrl ? <img src={request.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={request.truckCategory} className="size-full p-1.5" />}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="brand">{t.modes[request.kind]}</Badge>
-              <Badge tone={dealTone[request.status]}>{t.market.status[request.status]}</Badge>
-            </div>
-            <p className="mt-1.5 font-semibold">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="font-semibold">
               {request.slug
                 ? <Link to="/$lang/trucks/$slug" params={{ lang, slug: request.slug }} className="hover:text-brand-700">{request.truckName}</Link>
                 : <>{request.truckName} <span className="text-sm font-normal text-muted">({t.client.listingGone})</span></>}
             </p>
+            <Badge tone={dealTone[request.status]}>{t.market.status[request.status]}</Badge>
+            </div>
             <p className="text-sm text-muted">
-              {t.market.received(t.common.date(request.createdAt))}
+              {t.modes[request.kind]} · {t.market.received(t.common.date(request.createdAt))}
               {request.startDate && ` · ${t.market.period} : ${t.common.day(request.startDate)}${request.endDate ? ` → ${t.common.day(request.endDate)}` : ""}`}
             </p>
             {request.offer && <p className="mt-2 text-sm">
@@ -56,7 +55,7 @@ function ClientRequests() {
             </p>}
             {request.agreedPrice !== null && <p className="mt-1 text-sm"><span className="font-semibold">{t.client.agreedPrice} :</span> {t.common.price(request.agreedPrice)}</p>}
           </div>
-          <div className="w-full"><ThreadDetails title={t.messages.withAgro} target={{ dealId: request._id, side: "client" }} /></div>
+          <div className="-mx-4 -mb-4 w-[calc(100%+2rem)] px-4"><ThreadDetails title={t.messages.withAgro} target={{ dealId: request._id, side: "client" }} /></div>
         </Card>
       ))}
       {requests === undefined && <CardsSkeleton label={t.common.loading} />}

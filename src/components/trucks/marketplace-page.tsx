@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowRight, Tractor, Truck } from "lucide-react";
+import { ArrowRight, Tractor, Truck } from "~/components/ui/icons";
 import { buttonClass } from "~/components/ui/button";
 import { VehicleArt, type ArtName } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
@@ -58,10 +58,11 @@ function SectionPreview({ mode, vehicleClass }: { mode: MarketplaceMode; vehicle
   const t = useT();
   const { data: trucks } = useSuspenseQuery(catalogQuery({}, { mode, vehicleClass }));
   const titleId = `section-${vehicleClass}`;
-  return <section aria-labelledby={titleId} className="rounded-[var(--radius-card)] border border-line bg-white p-5 sm:p-6">
+  // Une section à plat (titre + grille) : les cartes d'annonces ne sont pas posées dans une autre carte.
+  return <section aria-labelledby={titleId} className="border-t border-line pt-8 first:border-t-0 first:pt-0">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex gap-4">
-        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-xl"><VehicleArt name={classArt[vehicleClass]} className="size-14" /></span>
+        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-2xl"><VehicleArt name={classArt[vehicleClass]} className="size-14" /></span>
         <div>
           <h2 id={titleId} className="text-xl font-bold text-ink">{t.nav.sections[mode][vehicleClass]}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t.catalog.sectionText[mode][vehicleClass]}</p>
@@ -102,7 +103,7 @@ export function MarketplacePage({ mode, vehicleClass, search }: { mode: Marketpl
     <MarketplaceSteps />
     {vehicleClass
       ? <div className="mt-10"><Catalog search={search} lock={{ mode, vehicleClass }} /></div>
-      : <div className="mt-10 grid gap-6">{VEHICLE_CLASSES.map((value) => <SectionPreview key={value} mode={mode} vehicleClass={value} />)}</div>}
+      : <div className="mt-10 grid gap-10">{VEHICLE_CLASSES.map((value) => <SectionPreview key={value} mode={mode} vehicleClass={value} />)}</div>}
     <div className="mt-10 flex flex-col items-start justify-between gap-4 rounded-[var(--radius-card)] bg-brand-800 p-6 text-white sm:flex-row sm:items-center">
       <p className="text-lg font-semibold">{t.catalog.ownerCta}</p>
       <Link to="/$lang/signup" params={{ lang }} search={{ profile: "owner" }} className={buttonClass("harvest")}>{t.catalog.ownerCtaButton}</Link>

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import {
   Bell, ChartColumn, CirclePlus, ClipboardList, Inbox, MessageSquare, ExternalLink, Handshake, KeyRound, LayoutDashboard, LogOut, Map as MapIcon, Menu, Package, Route, Search, Tags, Truck, UserRound, Users, X,
-} from "lucide-react";
+} from "~/components/ui/icons";
 import { api } from "../../../convex/_generated/api";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";

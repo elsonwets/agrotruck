@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ArrowLeft, Printer, TriangleAlert } from "lucide-react";
+import { ArrowLeft, Printer, TriangleAlert } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";

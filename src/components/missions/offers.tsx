@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Star } from "lucide-react";
+import { Star } from "~/components/ui/icons";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -38,7 +38,7 @@ export function TruckLine({ truck }: { truck: TruckSummary | null }) {
   const lang = useLang();
   if (!truck) return <p className="text-sm text-muted">{t.offers.noTruck}</p>;
   const body = <>
-    <span className="dawn-tile grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl">
+    <span className="dawn-tile grid size-14 shrink-0 place-items-center overflow-hidden rounded-in-5">
       {truck.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={truck.category} className="size-full p-1" />}
     </span>
     <span className="min-w-0">
@@ -95,7 +95,7 @@ export function OffersPanel({ mission }: { mission: MissionView }) {
             </div>
           </div>
           <div className="mt-3"><TruckLine truck={offer.truck} /></div>
-          {offer.message && <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-sm">{offer.message}</p>}
+          {offer.message && <p className="mt-3 border-l-2 border-brand-200 pl-3 text-sm">{offer.message}</p>}
           <div className="mt-3"><ThreadDetails title={t.messages.askOffer} target={{ offerId: offer._id }} /></div>
           {offer.status === "pending" && <div className="mt-4 grid gap-2 sm:grid-cols-3">
             {confirming === offer._id

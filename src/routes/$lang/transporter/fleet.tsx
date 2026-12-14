@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Search, UserRound } from "lucide-react";
+import { Search, UserRound } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import { FleetMap, type MapMarker } from "~/components/fleet/fleet-map";
 import { ProgressBar } from "~/components/fleet/progress-bar";

@@ -1,4 +1,4 @@
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "~/components/ui/icons";
 import { Badge } from "~/components/ui/card";
 import type { Dict } from "~/i18n";
 import { cn } from "~/lib/cn";
@@ -51,20 +51,20 @@ export function ConditionBadge({ condition, className }: { condition: Condition 
   return <Badge tone={conditionTone[condition]} className={className}>{t.market.conditionBadge(t.market.conditions[condition])}</Badge>;
 }
 
-// Bandeau « Location / vente encadrée par AgroTrucks · contrat ».
+// « Location / vente encadrée par AgroTrucks · contrat » : une ligne de texte avec son bouclier, pas une pastille.
 export function AgroBadge({ short, className }: { short?: boolean; className?: string }) {
   const t = useT();
-  return <span className={cn("inline-flex items-center gap-1.5 rounded-full bg-brand-800 px-3 py-1.5 text-xs font-semibold text-white", className)}>
-    <ShieldCheck className="size-4 shrink-0 text-harvest-300" aria-hidden="true" />{short ? t.market.badgeShort : t.market.badge}
-  </span>;
+  return <p className={cn("flex items-center gap-2 text-sm font-semibold text-brand-800", className)}>
+    <ShieldCheck className="size-5 shrink-0 text-brand-700" aria-hidden="true" />{short ? t.market.badgeShort : t.market.badge}
+  </p>;
 }
 
 // Les 3 étapes de la location / vente encadrée, en tête des pages Location et Vente.
 export function MarketplaceSteps() {
   const t = useT();
   return <div className="mt-8 rounded-[var(--radius-card)] border border-line bg-white p-5 sm:p-6">
-    <AgroBadge />
-    <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+    <AgroBadge className="text-base" />
+    <ol className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
       {t.market.catalogSteps.map((step, index) => (
         <li key={step} className="flex items-center gap-3 text-sm font-semibold text-ink">
           <span className="grid size-8 shrink-0 place-items-center rounded-full bg-harvest-100 text-sm font-bold text-harvest-700">{index + 1}</span>{step}

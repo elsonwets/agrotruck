@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "~/components/ui/icons";
 import { Catalog, catalogQuery, validateCatalogSearch } from "~/components/trucks/catalog";
 import { sectionPath } from "~/components/trucks/marketplace-page";
 import { buttonClass } from "~/components/ui/button";
@@ -57,7 +57,7 @@ function HomePage() {
         <h2 id="steps-title" className="text-xl font-bold text-ink">{t.home.stepsTitle}</h2>
         <ol className="mt-8 grid gap-8 sm:grid-cols-3">
           {t.home.steps.map((step, index) => <li key={step.title} className="flex gap-4 sm:flex-col">
-            <span className="dawn-tile grid size-24 shrink-0 place-items-center overflow-hidden rounded-2xl sm:h-40 sm:w-full"><VehicleArt name={stepArt[index]!} className="size-24 sm:size-44" /></span>
+            <span className="dawn-tile grid size-24 shrink-0 place-items-center overflow-hidden rounded-[var(--radius-card)] sm:h-40 sm:w-full"><VehicleArt name={stepArt[index]!} className="size-24 sm:size-44" /></span>
             <div>
               <p className="font-semibold text-ink">{index + 1}. {step.title}</p>
               <p className="mt-1 text-sm text-muted">{step.text}</p>
@@ -82,8 +82,8 @@ function HomePage() {
         <p className="mt-1 max-w-2xl text-sm text-muted">{t.home.marketText}</p>
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {(["rental", "sale"] as const).flatMap((mode) => VEHICLE_CLASSES.map((vehicleClass) => <li key={`${mode}-${vehicleClass}`}>
-            <Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className="group flex h-full items-center gap-3 rounded-2xl border border-line bg-white p-3 hover:border-brand-200 hover:bg-brand-50">
-              <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-xl"><VehicleArt name={classArt[vehicleClass]} className="size-14" /></span>
+            <Link to={sectionPath(mode, vehicleClass)} params={{ lang }} className="group flex h-full items-center gap-3 rounded-[var(--radius-card)] border border-line bg-white p-3 hover:border-brand-200 hover:bg-brand-50">
+              <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-in-3"><VehicleArt name={classArt[vehicleClass]} className="size-14" /></span>
               <span className="min-w-0">
                 <span className="flex items-center gap-1 font-semibold text-ink">{t.nav.sections[mode][vehicleClass]}<ArrowRight className="size-4 text-brand-700" aria-hidden="true" /></span>
                 <span className="mt-0.5 block text-xs leading-snug text-muted">{t.classes[vehicleClass].hint}</span>

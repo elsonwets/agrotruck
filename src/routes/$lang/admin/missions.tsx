@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { MissionCard, missionQuantity, missionRoute, type MissionView } from "~/components/missions/parts";
@@ -159,13 +159,13 @@ function MissionPrice({ mission }: { mission: AdminMission }) {
   };
   // Replié par défaut : une ligne résumée (prix, commission) ; l'éditeur s'ouvre au besoin.
   const price = draftAmount(draft.agreedPrice), commission = draftAmount(draft.commission);
-  return <details data-print-hidden className="group w-full rounded-xl bg-canvas">
-    <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+  return <details data-print-hidden className="group w-full border-t border-line">
+    <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm [&::-webkit-details-marker]:hidden">
       <span className="font-semibold">{t.admin.missionPriceTitle}</span>
       <span className="tabular text-muted">{price === null ? t.admin.missionNoPrice : `${t.common.price(price)} · ${t.statement.commission} ${commission === null ? "—" : t.common.price(commission)}`}</span>
       <span className="ml-auto font-semibold text-brand-700 group-open:hidden">{t.common.edit}</span>
     </summary>
-    <div className="border-t border-line p-3">
+    <div className="pb-1 pt-2">
     <div className="grid gap-3 sm:grid-cols-2">
       <CommissionFields id={mission._id} activity="transport" commissionLabel={t.admin.missionCommissionField} value={draft} onChange={setDraft} />
     </div>

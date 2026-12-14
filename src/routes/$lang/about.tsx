@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Handshake, MapPin, Smartphone } from "lucide-react";
+import { Handshake, MapPin, Smartphone } from "~/components/ui/icons";
 import { buttonClass } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
 import { dictFor } from "~/i18n";

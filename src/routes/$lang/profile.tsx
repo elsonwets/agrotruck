@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CirclePlus, LogOut, ShieldCheck } from "lucide-react";
+import { CirclePlus, LogOut, ShieldCheck } from "~/components/ui/icons";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";

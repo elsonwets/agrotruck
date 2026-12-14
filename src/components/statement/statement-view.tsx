@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FunctionReturnType } from "convex/server";
-import { CircleAlert, Printer, Scale } from "lucide-react";
+import { CircleAlert, Printer, Scale } from "~/components/ui/icons";
 import type { api } from "../../../convex/_generated/api";
 import { Button } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
@@ -105,16 +105,16 @@ export function StatementView({ data, period, title }: { data: StatementData; pe
 
     {showBalance && <Card className={cn("grid gap-4 p-5 sm:grid-cols-3 sm:items-center print:shadow-none", data.balance >= 0 ? "border-brand-200 bg-brand-50" : "border-harvest-300 bg-harvest-100")}>
       <div className="flex items-center gap-3 sm:col-span-1">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-brand-800"><Scale className="size-6" aria-hidden="true" /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-in-5 bg-white text-brand-800"><Scale className="size-6" aria-hidden="true" /></span>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted">{t.statement.balance}</p>
           <p className={cn("text-3xl font-bold tabular-nums", data.balance >= 0 ? "text-brand-900" : "text-[#a3201b]")}>{data.balance > 0 ? "+" : ""}{t.common.price(data.balance)}</p>
           <p className="text-xs text-muted">{t.statement.balanceHint}</p>
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-3 sm:col-span-2">
-        <div className="rounded-xl bg-white p-3"><dt className="text-xs font-semibold text-muted">{t.statement.received}</dt><dd className="text-lg font-bold tabular-nums text-brand-900">{t.common.price(data.received)}</dd></div>
-        <div className="rounded-xl bg-white p-3"><dt className="text-xs font-semibold text-muted">{t.statement.spent}</dt><dd className="text-lg font-bold tabular-nums">{t.common.price(data.client.spent)}</dd></div>
+      <dl className="grid grid-cols-2 divide-x divide-black/10 border-t border-black/10 pt-4 sm:col-span-2 sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
+        <div className="pr-3"><dt className="text-xs font-semibold text-muted">{t.statement.received}</dt><dd className="text-lg font-bold tabular-nums text-brand-900">{t.common.price(data.received)}</dd></div>
+        <div className="pl-4"><dt className="text-xs font-semibold text-muted">{t.statement.spent}</dt><dd className="text-lg font-bold tabular-nums">{t.common.price(data.client.spent)}</dd></div>
       </dl>
     </Card>}
 

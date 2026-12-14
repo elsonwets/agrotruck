@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Copy, Plus, Send } from "lucide-react";
+import { Copy, Plus, Send } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
@@ -144,7 +144,7 @@ function DriverCard({ driver, trucks }: { driver: Driver; trucks: TruckOption[] 
       </div>
       {driver.disabled && <Badge tone="danger">{t.fleet.disabled}</Badge>}
     </div>
-    {shared && <div className="grid gap-2 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-2">
+    {shared && <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
       <a href={shared.whatsapp} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp")}><Send aria-hidden="true" />{t.fleet.openWhatsapp}</a>
       <Button variant="secondary" onClick={() => copy(shared.url)}><Copy aria-hidden="true" />{copied ? t.fleet.copied : t.fleet.copyLink}</Button>
     </div>}
