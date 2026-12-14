@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { useMutation, useQuery } from "convex/react";
+import { FileText, MessageSquare } from "~/components/ui/icons";
+import type { FunctionReturnType } from "convex/server";
+import { api } from "../../../../convex/_generated/api";
+import { SessionGate } from "~/components/session-gate";
+import { ConditionBadge, dealTone, mainPrice } from "~/components/trucks/market-parts";
+import { Button, buttonClass } from "~/components/ui/button";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { Field, FormMessage, Textarea } from "~/components/ui/form";
+import { VehicleArt } from "~/components/vehicle-icon";
+import { errorMessage } from "~/lib/errors";
+import { useLang, useT } from "~/lib/i18n";
+import { privateHead } from "~/lib/private-route";
+import { useToken } from "~/lib/session";
+import { commissionActivity, DEAL_STATUSES, nextDealStatuses, type DealStatus } from "~/shared/marketplace";
+import { commissionDraft, CommissionFields, draftAmount } from "~/components/admin/commission-fields";
+import { isVehicleClass, VEHICLE_CLASSES, type VehicleClass } from "~/shared/domain";
+import { zoneLabels } from "~/shared/zones";
+
+export const Route = createFileRoute("/$lang/admin/deals/")({
+  validateSearch: (search: Record<string, unknown>): { status?: DealStatus; type?: VehicleClass } => ({
+    status: DEAL_STATUSES.includes(search.status as DealStatus) ? (search.status as DealStatus) : undefined,
+    type: isVehicleClass(search.type) ? search.type : undefined, // camions ou engins
+  }),
+  head: ({ params }) => privateHead(params.lang),
+  component: () => <SessionGate roles={["admin"]}><AdminDeals /></SessionGate>,
+});
+
+type Deal = FunctionReturnType<typeof api.deals.adminList>["items"][number];
+
+// Demandes location / vente : AgroTrucks rappelle le client et le propriétaire, note le prix convenu et sa
+// commission, puis prépare le contrat. Les coordonnées des deux parties ne sont visibles qu'ici.
+function AdminDeals() {
+  const t = useT();
+  const token = useToken();
+  const lang = useLang();
+  const { status, type } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const data = useQuery(api.deals.adminList, { token, status, vehicleClass: type });
+  const classOptions = [["all", t.catalog.allTab] as const, ...VEHICLE_CLASSES.map((value) => [value, t.classes[value].label] as const)];
+  const options = [["all", `${t.market.allStatuses} (${data?.total ?? "…"})`] as const, ...DEAL_STATUSES.map((value) => [value, `${t.market.status[value]} (${data?.counts[value] ?? "…"})`] as const)];
+
+  return <>
+    <PageTitle title={t.market.adminTitle} intro={t.market.adminIntro} />
+    <div className="mt-6 flex flex-wrap gap-3">
+      <Tabs label={t.catalog.tabsLabel} value={type ?? "all"} options={classOptions}
+        onChange={(value) => void navigate({ to: "/$lang/admin/deals", params: { lang }, search: { status, type: value === "all" ? undefined : value }, replace: true })} />
+      <Tabs label={t.admin.status} value={status ?? "all"} options={options}
+        onChange={(value) => void navigate({ to: "/$lang/admin/deals", params: { lang }, search: { type, status: value === "all" ? undefined : value }, replace: true })} />
+    </div>
+    <div className="mt-5 grid gap-4">
+      {data?.items.map((deal) => <DealCard key={deal._id} deal={deal} />)}
+      {data === undefined && <CardsSkeleton label={t.common.loading} />}
+      {data?.items.length === 0 && <EmptyState art="poignee_main" title={t.market.noDeals} />}
+    </div>
+  </>;
+}
+
+function Party({ title, lines }: { title: string; lines: (string | null | undefined | false)[] }) {
+  return <div className="border-l-2 border-line pl-3">
+    <p className="text-xs font-semibold uppercase tracking-wider text-muted">{title}</p>
+    {lines.filter(Boolean).map((line, index) => <p key={index} className={index === 0 ? "font-semibold" : "text-sm"}>{line}</p>)}
+  </div>;
+}
+
+function DealCard({ deal }: { deal: Deal }) {
+  const lang = useLang();
+  const t = useT();
+  const token = useToken();
+  const update = useMutation(api.deals.adminUpdate);
+  // Commission pré-calculée selon la grille (location / vente, camion / engin) ; l'admin peut la modifier.
+  const activity = commissionActivity(deal.kind, deal.truckClass);
+  const [notes, setNotes] = useState(deal.notes);
+  const [price, setPrice] = useState(() => commissionDraft(activity, deal.agreedPrice, deal.commission));
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const truck = deal.truck;
+
+  const save = async (status?: DealStatus) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await update({ token, requestId: deal._id, status, notes, agreedPrice: draftAmount(price.agreedPrice), commission: draftAmount(price.commission) });
+      setMessage({ ok: true, text: t.market.saved });
+    } catch (reason) {
+      setMessage({ ok: false, text: errorMessage(reason, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <Card className="p-4 sm:p-5">
+    <div className="flex flex-wrap items-start gap-4">
+      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-in-4 dawn-tile sm:rounded-in-5">
+        {truck?.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={deal.truckCategory} className="size-full p-1" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={dealTone[deal.status]}>{t.market.status[deal.status]}</Badge>
+          {truck && <ConditionBadge condition={truck.condition} />}
+          {!truck && <Badge tone="danger">{t.market.vehicleGone}</Badge>}
+          {truck?.hidden && <Badge tone="danger">{t.market.listingHidden}</Badge>}
+        </div>
+        <p className="mt-1.5 font-semibold">{deal.truckName}</p>
+        <p className="text-sm text-muted">
+          {t.modes[deal.kind]} · {t.market.received(t.common.dateTime(deal._creationTime))}
+          {truck && ` · ${mainPrice(truck, t) ?? t.market.priceOnRequest}`}
+          {deal.startDate && ` · ${t.market.period} : ${t.common.day(deal.startDate)}${deal.endDate ? ` → ${t.common.day(deal.endDate)}` : ""}`}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {truck && !truck.hidden && <Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className={buttonClass("ghost", "sm")}>{t.market.showListing}</Link>}
+        <Link to="/$lang/admin/deals/$requestId" params={{ lang, requestId: deal._id }} className={buttonClass("primary", "sm")}><MessageSquare aria-hidden="true" />{t.messages.title}</Link>
+        <Link to="/$lang/admin/deals/$requestId/contract" params={{ lang, requestId: deal._id }} className={buttonClass("secondary", "sm")}><FileText aria-hidden="true" />{t.market.contract}</Link>
+      </div>
+    </div>
+
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <Party title={t.market.client} lines={[deal.clientName, deal.clientPhone, deal.clientZone && zoneLabels[deal.clientZone], deal.message && `« ${deal.message} »`]} />
+      <Party title={t.market.owner} lines={deal.owner ? [deal.owner.company || deal.owner.name, deal.owner.company && deal.owner.name, deal.owner.phone, deal.owner.disabled && t.admin.blocked] : ["—"]} />
+    </div>
+
+    {deal.offerMin !== undefined && deal.offerMax !== undefined && <p className="-mx-4 mt-3 border-y border-harvest-200 bg-harvest-50 px-4 py-3 text-sm sm:-mx-5 sm:px-5">
+      <span className="font-semibold">{t.owner.offerTitle} :</span> {t.owner.offerRange(t.common.price(deal.offerMin), t.common.price(deal.offerMax))} {t.owner.offerUnit[deal.kind]}
+      {" — "}<span className="font-semibold">{t.client.offerStatus[deal.offerStatus ?? "pending"]}</span>
+    </p>}
+
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <CommissionFields id={deal._id} activity={activity} commissionLabel={t.market.commission} value={price} onChange={setPrice} />
+      <Field id={`notes-${deal._id}`} label={t.market.notes} className="sm:col-span-2"><Textarea id={`notes-${deal._id}`} rows={2} placeholder={t.market.notesPlaceholder} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
+    </div>
+    {message && <div className="mt-3"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <Button size="sm" variant="secondary" disabled={busy} onClick={() => void save()}>{t.common.save}</Button>
+      {nextDealStatuses(deal.status).length > 0 && <span className="ml-1 text-sm font-semibold text-muted">{t.market.nextStep} :</span>}
+      {nextDealStatuses(deal.status).map((next) => (
+        <Button key={next} size="sm" variant={next === "cancelled" ? "ghost" : "primary"} className={next === "cancelled" ? "text-[#a3201b]" : undefined} disabled={busy} onClick={() => void save(next)}>
+          {t.market.status[next]}
+        </Button>
+      ))}
+    </div>
+    <details className="mt-3 text-sm text-muted">
+      <summary className="cursor-pointer font-semibold">{t.market.history}</summary>
+      <ul className="mt-2 grid gap-1">{deal.history.map((step) => <li key={step.at}>{t.common.dateTime(step.at)} — {t.market.status[step.status]}</li>)}</ul>
+    </details>
+  </Card>;
+}

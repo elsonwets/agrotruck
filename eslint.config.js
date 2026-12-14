@@ -7,6 +7,7 @@ export default tseslint.config(
   { ignores: [".next/**", ".netlify/**", ".output/**", ".vercel/**", ".nitro/**", ".tanstack/**", "node_modules/**", "convex/_generated/**", "src/routeTree.gen.ts", "public/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ["scripts/**/*.mjs"], languageOptions: { globals: globals.node } },
   {
     files: ["**/*.{ts,tsx}"],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },

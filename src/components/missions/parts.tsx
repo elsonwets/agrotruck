@@ -1,20 +1,26 @@
 import { Link } from "@tanstack/react-router";
-import { MessageCircle, Phone } from "lucide-react";
+import type { Id } from "../../../convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
-import { buttonClass } from "~/components/ui/button";
 import { Badge, Card } from "~/components/ui/card";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt, VehicleIcon } from "~/components/vehicle-icon";
 import type { Dict } from "~/i18n";
-import { telUrl, whatsappUrl } from "~/lib/cn";
+import { ThreadView } from "~/components/messages/thread-view";
 import { useT } from "~/lib/i18n";
 import type { MissionStatus } from "~/shared/domain";
 import { zoneLabels } from "~/shared/zones";
 
 export type MissionView = NonNullable<FunctionReturnType<typeof api.missions.get>>;
 
-export function missionRoute(mission: Pick<MissionView, "pickupLocation" | "pickupZone" | "dropoffLocation" | "dropoffZone">) {
-  return `${mission.pickupLocation} (${zoneLabels[mission.pickupZone]}) → ${mission.dropoffLocation} (${zoneLabels[mission.dropoffZone]})`;
+// Trajet en deux niveaux : régions en gros (« Bafatá → Bissau (SAB) »), lieux précis en petit dessous.
+export function missionRoute(mission: Pick<MissionView, "pickupZone" | "dropoffZone">) {
+  return `${zoneLabels[mission.pickupZone]} → ${zoneLabels[mission.dropoffZone]}`;
+}
+
+// Lieux : précis pour le client, l'admin et le transporteur retenu ; ville ou localité pour les autres (audit M4,
+// filtré par Convex).
+export function missionPlaces(mission: Pick<MissionView, "pickupLocation" | "dropoffLocation">) {
+  return `${mission.pickupLocation} → ${mission.dropoffLocation}`;
 }
 
 export function missionQuantity(mission: Pick<MissionView, "quantitySacks" | "quantityKg">, t: Dict) {
@@ -39,7 +45,7 @@ export function PendingBadge() {
 }
 
 type CardMission = Pick<MissionView, "status" | "vehicleCategory" | "pickupLocation" | "pickupZone" | "dropoffLocation" | "dropoffZone" | "productType" | "quantitySacks" | "quantityKg" | "neededFrom">
-  & Partial<Pick<MissionView, "pendingOffers" | "myOffer" | "agreedPrice">>;
+  & Partial<Pick<MissionView, "pendingOffers" | "myOffer" | "agreedPrice" | "approxKm">>;
 
 export function MissionCard({ mission, link, perspective = "producer", pending, children }: {
   mission: CardMission;
@@ -51,24 +57,34 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
   const t = useT();
   const summary = <>
     <div className="flex items-start justify-between gap-3">
-      <p className="font-semibold leading-snug">{missionRoute(mission)}</p>
-      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{pending && <PendingBadge />}<StatusBadge status={mission.status} perspective={perspective} /></div>
+      <div className="min-w-0">
+        <p className="text-lg font-semibold leading-snug">{missionRoute(mission)}</p>
+        <p className="mt-0.5 break-words text-sm text-muted">{missionPlaces(mission)}</p>
+      </div>
+      {/* « Disponible » sur chaque mission de la liste des missions disponibles ne dit rien : statut masqué là. */}
+      <div className="flex shrink-0 flex-wrap justify-end gap-1.5">{pending && <PendingBadge />}{!(perspective === "transporter" && mission.status === "pending") && <StatusBadge status={mission.status} perspective={perspective} />}</div>
     </div>
-    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
       {mission.vehicleCategory !== "any" && <VehicleIcon category={mission.vehicleCategory} className="size-4 text-brand-700" />}
       <span>{t.products[mission.productType]}{missionQuantity(mission, t) && ` · ${missionQuantity(mission, t)}`}</span>
       <span>· {t.common.day(mission.neededFrom)}</span>
+      {mission.approxKm ? <span>· {t.producer.approxKm(mission.approxKm)}</span> : null}
     </p>
-    {(mission.agreedPrice || (mission.status === "pending" && (mission.pendingOffers || mission.myOffer))) && <p className="mt-2 flex flex-wrap gap-1.5">
-      {mission.agreedPrice !== undefined && <Badge tone="brand">{t.offers.agreedPrice} : {t.common.price(mission.agreedPrice)}</Badge>}
+    {mission.agreedPrice !== undefined && <p className="mt-2 text-sm"><span className="text-muted">{t.offers.agreedPrice} :</span> <span className="font-semibold text-brand-900">{t.common.price(mission.agreedPrice)}</span></p>}
+    {mission.status === "pending" && (mission.pendingOffers || mission.myOffer) && <p className="mt-2 flex flex-wrap gap-1.5">
       {mission.status === "pending" && mission.pendingOffers ? <Badge tone="harvest">{t.offers.count(mission.pendingOffers)}</Badge> : null}
       {mission.status === "pending" && mission.myOffer && mission.myOffer.status !== "withdrawn"
         ? <Badge tone={mission.myOffer.status === "pending" ? "harvest" : "neutral"}>{t.offers.yourOffer} : {t.common.price(mission.myOffer.price)}</Badge> : null}
     </p>}
   </>;
-  return <Card className={pending ? "border-dashed p-5" : "p-5 hover:border-brand-200"}>
-    {link ? <Link to={link.to} params={link.params} className="block">{summary}</Link> : summary}
-    {children && <div className="mt-4 flex flex-wrap gap-2">{children}</div>}
+  const art = mission.vehicleCategory === "any" ? "sac_cajou" : mission.vehicleCategory;
+  const body = <div className="flex gap-4">
+    <span className="dawn-tile hidden size-16 shrink-0 place-items-center rounded-in-5 sm:grid"><VehicleArt name={art} className="size-14" /></span>
+    <div className="min-w-0 flex-1">{summary}</div>
+  </div>;
+  return <Card className={pending ? "border-dashed p-4 sm:p-5" : "p-4 hover:border-brand-200 sm:p-5"}>
+    {link ? <Link to={link.to} params={link.params} className="block">{body}</Link> : body}
+    {children && <div className="mt-4 flex flex-wrap gap-2 sm:pl-20">{children}</div>}
   </Card>;
 }
 
@@ -80,6 +96,7 @@ export function MissionFacts({ mission }: { mission: MissionView }) {
     [t.producer.quantity, missionQuantity(mission, t) || "—"],
     [t.producer.date, t.common.day(mission.neededFrom)],
     [t.producer.vehicle, vehicle],
+    ...(mission.approxKm ? [[t.producer.distance, t.producer.approxKm(mission.approxKm)]] : []),
     ...(mission.agreedPrice !== undefined ? [[t.offers.agreedPrice, t.common.price(mission.agreedPrice)]] : []),
   ];
   return <Card className="p-5">
@@ -90,19 +107,19 @@ export function MissionFacts({ mission }: { mission: MissionView }) {
   </Card>;
 }
 
-export function ContactCard({ title, contact, empty }: { title: string; contact: { name: string; phone?: string } | null; empty: string }) {
+// Contact de l'autre partie d'une mission. Les échanges passent par la messagerie du site (fil de la mission),
+// plus par des liens d'appel ou WhatsApp.
+export function ContactCard({ title, contact, empty, missionId }: { title: string; contact: { name: string; phone?: string } | null; empty: string; missionId?: Id<"missions"> }) {
   const t = useT();
   return <Card className="p-5">
     <h2 className="font-semibold text-muted">{title}</h2>
     {contact ? <>
       <p className="mt-1 text-lg font-semibold">{contact.name}</p>
-      {contact.phone ? <>
-        <p className="text-sm text-muted">{contact.phone}</p>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <a href={telUrl(contact.phone)} className={buttonClass("secondary")}><Phone aria-hidden="true" />{t.common.call}</a>
-          <a href={whatsappUrl(contact.phone, "AgroTrucks")} target="_blank" rel="noreferrer" className={buttonClass("whatsapp")}><MessageCircle aria-hidden="true" />{t.common.whatsapp}</a>
-        </div>
-      </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
+      {contact.phone && <p className="text-sm text-muted">{contact.phone}</p>}
+      {/* Fil de la mission : client et transporteur retenu s'écrivent ici (numéros masqués, seul l'admin les voit). */}
+      {missionId
+        ? <div className="mt-4 border-t border-line pt-4"><p className="mb-2 text-sm font-semibold">{t.messages.missionThread}</p><ThreadView target={{ missionId }} /></div>
+        : !contact.phone && <p className="mt-2 text-sm text-muted">{empty}</p>}
     </> : <p className="mt-2 text-sm text-muted">{empty}</p>}
   </Card>;
 }

@@ -1,13 +1,15 @@
 // AgroTrucks — service worker (hors ligne).
 // - Installation : les écrans clés de la langue de l'utilisateur et leurs fichiers sont mis en cache.
 // - Pages : réseau d'abord, dernière version en cache sinon (même URL sans paramètres), puis la page « hors ligne ».
-// - Fichiers statiques (/assets, polices, logos) : cache d'abord.
+// - Fichiers statiques (/assets, polices, logos, dessins) : cache d'abord.
 // Les données passent par Convex (WebSocket) : elles sont gardées par l'application elle-même (localStorage).
-const CACHE = "agrotrucks-v1";
+const CACHE = "agrotrucks-v3";
 const LANG = new URL(self.location.href).searchParams.get("lang") || "pt";
 const KEY_PAGES = ["", "/offline", "/producer", "/producer/new", "/transporter", "/transporter/missions", "/transporter/trucks", "/profile", "/login"]
   .map((path) => `/${LANG}${path}`);
-const STATIC = ["/manifest.webmanifest", "/brand/agrotruck-icon-192.png", "/brand/agrotruck-mark-transparent.webp", "/fonts/poppins-400.woff2", "/fonts/poppins-600.woff2"];
+const STATIC = ["/manifest.webmanifest", "/brand/agrotruck-icon-192.png", "/brand/agrotruck-mark-transparent.webp", "/fonts/poppins-400.woff2", "/fonts/poppins-600.woff2",
+  // Les dessins des véhicules (~125 Ko) : les tableaux de bord et les écrans vides restent illustrés hors ligne.
+  ...["camion", "camionnette", "moto_tricycle", "tracteur", "semi_remorque", "sac_cajou", "antenne", "telephone", "contrat", "cles", "casquette", "loupe", "poignee_main"].map((name) => `/images/vehicles/${name}.webp`)];
 
 async function cachePage(cache, path) {
   const response = await fetch(path, { cache: "reload", credentials: "same-origin" });
@@ -39,7 +41,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then((response) => {
-      if (response.ok && /^\/(fr|en|pt)(\/|$)/.test(url.pathname) && !/^\/(fr|en|pt)\/track\//.test(url.pathname)) {
+      if (response.ok && /^\/(fr|en|pt)(\/|$)/.test(url.pathname) && !/^\/(fr|en|pt)\/(track|deal)\//.test(url.pathname)) {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(url.pathname, copy));
       }
@@ -51,7 +53,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/brand/")) {
+  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/brand/") || url.pathname.startsWith("/images/")) {
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request).then((response) => {
       if (response.ok) { const copy = response.clone(); caches.open(CACHE).then((cache) => cache.put(request, copy)); }
       return response;

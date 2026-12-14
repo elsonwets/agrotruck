@@ -1,9 +1,11 @@
 import { ConvexError, v } from "convex/values";
+import { commissionAmount } from "../src/shared/marketplace";
 import { mutation, query } from "./_generated/server";
 import { transition } from "../src/shared/missions";
 import { isValidPrice, sortOffers } from "../src/shared/offers";
 import { contact, declinePendingOffers, isOfferedTo, truckSummary, view } from "./lib/missionView";
 import { requireUser } from "./lib/session";
+import { maskContacts } from "../src/shared/contacts";
 
 // Offres : les transporteurs de la bonne région et du bon type de véhicule proposent un prix ; le producteur
 // en retient une seule. Chaque mutation est une transaction : une mission ne peut être attribuée qu'une fois.
@@ -22,13 +24,15 @@ export const send = mutation({
     const mission = await ctx.db.get("missions", missionId);
     if (!mission) throw new ConvexError({ code: "not_found" });
     if (mission.status !== "pending") throw new ConvexError({ code: "already_taken" });
+    if (mission.producerId === user._id) throw new ConvexError({ code: "not_offered" }); // pas d'offre sur sa propre mission
     if (!(await isOfferedTo(ctx, mission, user))) throw new ConvexError({ code: "not_offered" });
     if (!isValidPrice(price)) throw new ConvexError({ code: "invalid_price" });
     if (truckId) {
       const truck = await ctx.db.get("trucks", truckId);
-      if (!truck || truck.ownerId !== user._id || truck.hidden) throw new ConvexError({ code: "invalid_truck" });
+      if (!truck || truck.ownerId !== user._id || truck.hidden || truck.listingMode !== "transport") throw new ConvexError({ code: "invalid_truck" });
     }
-    const fields = { price, truckId, message: message?.trim().slice(0, 300) ?? "", status: "pending" as const, updatedAt: Date.now() };
+    // Message de l'offre lu par le client : numéros et liens masqués (audit M7).
+    const fields = { price, truckId, message: maskContacts(message?.trim().slice(0, 300) ?? "").text, status: "pending" as const, updatedAt: Date.now() };
     const existing = await ctx.db.query("offers").withIndex("by_missionId_and_transporterId", (q) => q.eq("missionId", missionId).eq("transporterId", user._id)).unique();
     if (existing) {
       if (existing.status === "accepted" || existing.status === "declined") throw new ConvexError({ code: "offer_closed" });
@@ -58,7 +62,7 @@ export const forMission = query({
   handler: async (ctx, { token, missionId }) => {
     const user = await requireUser(ctx, token, ["producer", "admin"]);
     const mission = await ctx.db.get("missions", missionId);
-    if (!mission || (user.role === "producer" && mission.producerId !== user._id)) return [];
+    if (!mission || (user.role !== "admin" && mission.producerId !== user._id)) return [];
     const offers = await ctx.db.query("offers").withIndex("by_missionId", (q) => q.eq("missionId", missionId)).take(100);
     const visible = offers.filter((offer) => offer.status !== "withdrawn");
     return sortOffers(await Promise.all(visible.map(async (offer) => {
@@ -70,7 +74,7 @@ export const forMission = query({
         status: offer.status,
         updatedAt: offer.updatedAt,
         transporterId: offer.transporterId,
-        transporter: transporter && !transporter.disabled ? contact(transporter, true) : null,
+        transporter: transporter && !transporter.disabled ? contact(transporter, user.role === "admin") : null, // numéro réservé à l'admin
         truck: await truckSummary(ctx, offer.truckId),
       };
     }))).filter((offer) => offer.transporter);
@@ -91,7 +95,7 @@ export const choose = mutation({
     const transporter = await ctx.db.get("users", offer.transporterId);
     if (!transporter || transporter.disabled) throw new ConvexError({ code: "transporter_required" });
 
-    const result = transition(mission, "choose", { userId: user._id, role: user.role }, { transporterId: offer.transporterId });
+    const result = transition(mission, "choose", { userId: user._id, role: "producer" }, { transporterId: offer.transporterId });
     if (!result.ok) throw new ConvexError({ code: result.error });
     await ctx.db.patch("missions", mission._id, {
       status: result.mission.status,
@@ -100,6 +104,7 @@ export const choose = mutation({
       updatedAt: result.mission.updatedAt,
       acceptedOfferId: offer._id,
       agreedPrice: offer.price,
+      commission: commissionAmount("transport", offer.price) ?? undefined, // pré-calculée, modifiable par l'admin
       truckId: offer.truckId,
     });
     await ctx.db.patch("offers", offer._id, { status: "accepted", updatedAt: Date.now() });

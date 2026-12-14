@@ -1,7 +1,10 @@
+import { useState } from "react";
+import { Eye, EyeOff } from "~/components/ui/icons";
 import { cn } from "~/lib/cn";
+import { useT } from "~/lib/i18n";
 
 // 16 px sur mobile : en dessous, iOS zoome sur le champ à chaque saisie.
-const control = "block w-full rounded-xl border border-line bg-white px-4 text-base sm:text-[15px] text-ink placeholder:text-muted/70 hover:border-brand-200 focus:border-brand-600 focus:outline-none disabled:bg-canvas";
+const control = "block w-full rounded-2xl border border-line bg-white px-4 text-base sm:text-[15px] text-ink placeholder:text-muted hover:border-brand-200 focus:border-brand-600 focus:outline-none disabled:bg-canvas";
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(control, "min-h-12", className)} {...props} />;
@@ -39,7 +42,7 @@ export function Chips<T extends string>({ label, options, selected, onToggle, cl
     {options.map((option) => {
       const active = selected.includes(option.id);
       return <button key={option.id} type="button" aria-pressed={active} onClick={() => onToggle(option.id)}
-        className={cn("min-h-10 rounded-full border px-4 text-sm font-medium", active ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white text-ink hover:border-brand-200")}>
+        className={cn("min-h-11 rounded-full border px-4 text-sm font-medium", active ? "border-brand-800 bg-brand-800 text-white" : "border-line bg-white text-ink hover:border-brand-200")}>
         {option.label}
       </button>;
     })}
@@ -47,6 +50,21 @@ export function Chips<T extends string>({ label, options, selected, onToggle, cl
   return label ? <fieldset className={className}><legend className="mb-2 text-sm font-semibold text-ink">{label}</legend>{chips}</fieldset> : <div className={className}>{chips}</div>;
 }
 
+// Message sous un formulaire : erreur (annoncée tout de suite) ou succès.
 export function FormMessage({ tone = "error", children }: { tone?: "error" | "success"; children: React.ReactNode }) {
   return <p role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl px-4 py-3 text-sm", tone === "error" ? "bg-flag-50 text-[#a3201b]" : "bg-brand-50 text-brand-800")}>{children}</p>;
+}
+
+// PIN : clavier numérique, et un bouton pour l'afficher (on se trompe moins en le voyant, surtout au début).
+export function PinInput({ className, ...props }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const t = useT();
+  const [visible, setVisible] = useState(false);
+  return <div className="relative">
+    <input {...props} type={visible ? "text" : "password"} inputMode="numeric" pattern="\d*" spellCheck={false}
+      className={cn(control, "tabular min-h-12 pr-14 tracking-[0.2em]", className)} />
+    <button type="button" onClick={() => setVisible(!visible)} aria-pressed={visible} aria-label={visible ? t.common.hidePin : t.common.showPin}
+      className="absolute inset-y-0 right-0 grid w-12 cursor-pointer place-items-center rounded-r-xl text-muted hover:text-brand-800">
+      {visible ? <EyeOff className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
+    </button>
+  </div>;
 }

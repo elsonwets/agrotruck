@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { LiveTruck } from "~/components/fleet/live-truck";
-import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionRoute, type MissionView } from "~/components/missions/parts";
+import { ContactCard, MissionFacts, MissionHistory, PendingBadge, StatusBadge, missionPlaces, missionRoute, type MissionView } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { OffersPanel, TruckLine } from "~/components/missions/offers";
 import { FormMessage } from "~/components/ui/form";
 import { useCachedQuery } from "~/lib/cached-query";
@@ -46,7 +46,7 @@ function ProducerMission() {
   }, [server, session]);
 
   const back = <Link to="/$lang/producer" params={{ lang }} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700"><ArrowLeft className="size-4" aria-hidden="true" />{t.producer.title}</Link>;
-  if (server === undefined) return <>{back}<p className="mt-6 text-muted">{t.common.loading}</p></>;
+  if (server === undefined) return <>{back}<CardsSkeleton label={t.common.loading} className="mt-6" /></>;
   if (server === null || !session) return <>{back}<div className="mt-6"><EmptyState title={t.producer.notFound} /></div></>;
 
   const mission = local?.mission ?? server;
@@ -71,7 +71,7 @@ function ProducerMission() {
 
   return <div className="mx-auto max-w-3xl">
     {back}
-    <div className="mt-6"><PageTitle title={missionRoute(mission)} actions={<div className="flex gap-1.5">{local && <PendingBadge />}<StatusBadge status={mission.status} /></div>} /></div>
+    <div className="mt-6"><PageTitle title={missionRoute(mission)} intro={missionPlaces(mission)} actions={<div className="flex gap-1.5">{local && <PendingBadge />}<StatusBadge status={mission.status} /></div>} /></div>
     {local && <p className="mt-3 text-sm text-muted">{t.producer.queuedNote}</p>}
 
     <div className="mt-6 grid gap-4">
@@ -80,7 +80,7 @@ function ProducerMission() {
         ? <OffersPanel mission={mission} />
         : <>
             <ContactCard title={t.producer.transporter} contact={mission.transporter}
-              empty={mission.status === "cancelled" ? t.missionStatus.cancelled : t.producer.waitingTransporter} />
+              empty={mission.status === "cancelled" ? t.missionStatus.cancelled : t.producer.waitingTransporter} missionId={mission.transporterId ? mission._id : undefined} />
             {mission.truck && <Card className="p-5"><p className="mb-3 font-semibold text-muted">{t.offers.truck}</p><TruckLine truck={mission.truck} /></Card>}
             {mission.truck && (mission.status === "assigned" || mission.status === "loaded") &&
               <LiveTruck missionId={mission._id} from={mission.pickupZone} to={mission.dropoffZone} />}

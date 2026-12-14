@@ -7,5 +7,7 @@ export default defineConfig({
     environment: "edge-runtime",
     server: { deps: { inline: ["convex-test"] } },
     include: ["src/**/*.test.ts", "convex/**/*.test.ts"],
+    // Hachage des PIN volontairement coûteux (310 000 itérations) : les tests de connexion répétée prennent du temps.
+    testTimeout: 30_000,
   },
 });

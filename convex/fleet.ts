@@ -1,8 +1,8 @@
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { displayStatus, firstName, progress } from "../src/shared/fleet";
-import { currentMission, isFleetOwner, latestPosition, requireFleetOwner } from "./lib/fleet";
-import { getSessionUser } from "./lib/session";
+import { currentMission, isFleetOwner, latestPosition, requireFleetOwner, transportTrucks } from "./lib/fleet";
+import { getSessionUser, hasProfile } from "./lib/session";
 import { card, visibleOwner } from "./trucks";
 
 // Vues de la flotte : tableau de bord du transporteur Pro, et liste publique « Camions en direct » (sans position).
@@ -14,7 +14,7 @@ export const access = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await getSessionUser(ctx, token);
-    return { fleet: Boolean(user && user.role === "transporter" && (await isFleetOwner(ctx, user._id))) };
+    return { fleet: Boolean(user && hasProfile(user, "transporter") && (await isFleetOwner(ctx, user._id))) };
   },
 });
 
@@ -22,7 +22,7 @@ export const overview = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await requireFleetOwner(ctx, token);
-    const trucks = await ctx.db.query("trucks").withIndex("by_ownerId", (q) => q.eq("ownerId", user._id)).take(100);
+    const trucks = await transportTrucks(ctx, user._id);
     return Promise.all(trucks.map(async (truck) => {
       const mission = await currentMission(ctx, truck._id);
       const position = await latestPosition(ctx, truck._id);
@@ -45,6 +45,9 @@ export const overview = query({
 });
 
 // Liste publique : statut, prénom du conducteur et progression arrondie. Jamais de coordonnées ni de téléphone.
+// Audit M6 : ni plaque d'immatriculation, ni trajet ou progression d'un camion chargé (cargaison en route : la
+// plaque et l'itinéraire faciliteraient un vol ciblé). Le trajet reste visible pour un camion en route vers le
+// chargement.
 export const publicList = query({
   args: {},
   handler: async (ctx) => {
@@ -52,19 +55,18 @@ export const publicList = query({
     const cards = [];
     for (const truck of trucks) {
       if (cards.length >= PUBLIC_SIZE) break;
+      if (truck.listingMode !== "transport") continue; // location / vente : pas sur la page « en direct »
       const owner = await visibleOwner(ctx, truck);
       if (!owner) continue;
       const mission = await currentMission(ctx, truck._id);
-      const position = mission?.status === "loaded" ? await latestPosition(ctx, truck._id) : null;
+      const inTransit = mission?.status === "loaded";
       const driver = truck.driverId ? await ctx.db.get("drivers", truck.driverId) : null;
       cards.push({
         ...(await card(ctx, truck, owner)),
-        plate: truck.plate ?? null,
         status: displayStatus(truck.availability, mission?.status ?? null),
         driverName: driver && !driver.disabled ? firstName(driver.name) : null,
-        route: mission ? { pickupZone: mission.pickupZone, dropoffZone: mission.dropoffZone } : null,
-        // Arrondie à 5 % : on ne peut pas en déduire une position précise.
-        progress: mission ? Math.round(progress(mission.pickupZone, mission.dropoffZone, mission.status, position) * 20) / 20 : null,
+        route: mission && !inTransit ? { pickupZone: mission.pickupZone, dropoffZone: mission.dropoffZone } : null,
+        progress: mission && !inTransit ? progress(mission.pickupZone, mission.dropoffZone, mission.status, null) : null,
       });
     }
     return cards;

@@ -9,11 +9,11 @@ const variants: Record<Variant, string> = {
   ghost: "text-brand-800 hover:bg-brand-50",
   harvest: "bg-harvest-400 text-ink hover:bg-harvest-300",
   whatsapp: "bg-[#1f8f4e] text-white hover:bg-[#177a41]",
-  danger: "bg-flag-500 text-white hover:bg-[#c8261f]",
+  danger: "bg-[#c8261f] text-white hover:bg-[#a3201b]", // 5:1 avec le blanc (le rouge du drapeau seul est à 4:1)
 };
 
 const sizes: Record<Size, string> = {
-  sm: "min-h-10 px-3.5 text-sm",
+  sm: "min-h-11 px-4 text-sm", // 44 px : cible tactile minimale
   md: "min-h-12 px-5 text-[15px]",
   lg: "min-h-14 px-6 text-base",
 };
@@ -21,7 +21,7 @@ const sizes: Record<Size, string> = {
 // Classes d'un bouton, utilisables aussi sur un <Link> ou un <a>.
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
+    "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-[24px] font-semibold active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     className,

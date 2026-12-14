@@ -2,12 +2,12 @@ import { useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Copy, Plus, Send } from "lucide-react";
+import { Copy, Plus, Send } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { SessionGate } from "~/components/session-gate";
 import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
@@ -34,7 +34,7 @@ function DriversPage() {
   const trucks = useQuery(api.trucks.mine, { token });
   const [adding, setAdding] = useState(false);
 
-  if (access === undefined) return <p className="text-muted">{t.common.loading}</p>;
+  if (access === undefined) return <CardsSkeleton label={t.common.loading} />;
   if (!access.fleet) return <EmptyState title={t.fleet.needTwoTrucks} text={t.fleet.needTwoTrucksText}
     action={<Link to="/$lang/transporter/trucks/new" params={{ lang }} className={buttonClass("primary")}>{t.transporter.addTruck}</Link>} />;
 
@@ -45,9 +45,9 @@ function DriversPage() {
       actions={!adding && <Button size="sm" onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t.fleet.addDriver}</Button>} />
     {adding && <div className="mt-6"><DriverForm trucks={truckOptions} onDone={() => setAdding(false)} /></div>}
     <div className="mt-6 grid gap-3">
-      {drivers === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {drivers === undefined && <CardsSkeleton label={t.common.loading} />}
       {drivers?.map((driver) => <DriverCard key={driver._id} driver={driver} trucks={truckOptions} />)}
-      {drivers?.length === 0 && !adding && <EmptyState title={t.fleet.noDrivers} />}
+      {drivers?.length === 0 && !adding && <EmptyState art="casquette" title={t.fleet.noDrivers} />}
     </div>
   </div>;
 }
@@ -144,7 +144,7 @@ function DriverCard({ driver, trucks }: { driver: Driver; trucks: TruckOption[] 
       </div>
       {driver.disabled && <Badge tone="danger">{t.fleet.disabled}</Badge>}
     </div>
-    {shared && <div className="grid gap-2 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-2">
+    {shared && <div className="grid gap-2 border-t border-line pt-3 sm:grid-cols-2">
       <a href={shared.whatsapp} target="_blank" rel="noopener noreferrer" className={buttonClass("whatsapp")}><Send aria-hidden="true" />{t.fleet.openWhatsapp}</a>
       <Button variant="secondary" onClick={() => copy(shared.url)}><Copy aria-hidden="true" />{copied ? t.fleet.copied : t.fleet.copyLink}</Button>
     </div>}

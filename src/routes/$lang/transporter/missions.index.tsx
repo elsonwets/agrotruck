@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
-import { EmptyState, PageTitle, Tabs } from "~/components/ui/card";
+import { CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { useCachedQuery } from "~/lib/cached-query";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -23,16 +23,17 @@ function MyMissions() {
   const { data: missions } = useCachedQuery(api.missions.assigned, { token }, `assigned:${session?.userId}`);
   const [tab, setTab] = useState<"current" | "finished">("current");
   const visible = missions?.filter((mission) => (tab === "finished") === isFinished(mission));
+  const count = (finished: boolean) => missions?.filter((mission) => finished === isFinished(mission)).length ?? 0;
 
   return <>
     <PageTitle title={t.transporter.myMissions} />
-    <div className="mt-6"><Tabs label={t.transporter.myMissions} value={tab} onChange={setTab} options={[["current", t.space.toDo], ["finished", t.space.finished]]} /></div>
+    <div className="mt-6"><Tabs label={t.transporter.myMissions} value={tab} onChange={setTab} options={[["current", `${t.space.toDo} (${count(false)})`], ["finished", `${t.space.finished} (${count(true)})`]]} /></div>
     <div className="mt-5 grid gap-3">
       {visible?.map((mission) => (
         <MissionCard key={mission._id} mission={mission} perspective="transporter" link={{ to: "/$lang/transporter/missions/$missionId", params: { lang, missionId: mission._id } }} />
       ))}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
-      {visible?.length === 0 && <EmptyState title={tab === "current" ? t.transporter.noMissions : t.transporter.noFinished} />}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
+      {visible?.length === 0 && <EmptyState art="camion" title={tab === "current" ? t.transporter.noMissions : t.transporter.noFinished} />}
     </div>
   </>;
 }

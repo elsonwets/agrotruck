@@ -17,7 +17,9 @@
   --color-brand-700: #0f4a38;
   --color-brand-800: #0b3d2e;
   --color-brand-900: #072a20;
+  --color-harvest-50: #fef9e3;
   --color-harvest-100: #fdf3c4;
+  --color-harvest-200: #fae98e;
   --color-harvest-300: #f7dc5c;
   --color-harvest-400: #f2c500;
   --color-harvest-700: #7a6200;
@@ -28,15 +30,35 @@
   --color-line: #e3e6e1;
   --color-canvas: #f7f6f1;
   --color-surface: #ffffff;
+  /* L'aube du chargement (image d'en-tête dessinée avec Limora) : ciel, sable, terre latérite. */
+  --color-dawn-sky: #e3ecf3;
+  --color-dawn-sand: #f4e9d6;
+  --color-dawn-earth: #c7652c;
 
-  --radius-card: 1.25rem;
+  --radius-card: 2rem; /* squircle : un rayon plus grand pour la même douceur visuelle */
   --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px rgba(20, 32, 27, 0.06);
+  /* Ombre des éléments flottants (menus, messages temporaires, confirmations). */
+  --shadow-float: 0 12px 32px rgba(20, 32, 27, 0.16);
+  /* Couleurs de texte d'état (contraste AA sur fond blanc et sur leur fond pâle). */
+  --color-danger-ink: #a3201b;
+  --color-success-ink: #16693b;
 }
+
+/* Système de design AgroTrucks (résumé, détails dans le rapport de design) :
+   - couleurs : vert (confiance, action principale), jaune récolte (à faire, mise en avant), rouge du drapeau
+     (danger, rare) ; texte #14201b, secondaire #5b665f (5,6:1 sur le fond) ;
+   - typographie Poppins 400/500/600/700, 16 px minimum dans les champs, chiffres tabulaires pour les montants ;
+   - espacements par pas de 4 px, rayons 12 px (champs, boutons) et 20 px (cartes) ;
+   - cibles tactiles de 44 px minimum, focus jaune visible, aucune animation (téléphones modestes). */
 
 html {
   color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
+
+/* Toucher : pas de délai de double tap, retour visuel discret au lieu du flash gris par défaut. */
+a, button, summary, label, select, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: rgb(11 61 46 / 0.12); }
+.tabular { font-variant-numeric: tabular-nums; }
 
 body {
   background: var(--color-canvas);
@@ -52,6 +74,19 @@ body {
 ::selection { background: var(--color-harvest-300); color: var(--color-ink); }
 
 :focus-visible { outline: 3px solid var(--color-harvest-400); outline-offset: 2px; border-radius: 0.5rem; }
+
+/* Tous les arrondis en squircle (super-ellipse). Les navigateurs qui ne le connaissent pas gardent l'arrondi classique. */
+/* Arrondis concentriques : un élément posé dans un bloc prend le rayon du bloc moins la marge qui les sépare
+   (rounded-in-4 dans un bloc p-4, rounded-in-5 dans un bloc p-5…). Les courbes restent parallèles. */
+@utility rounded-in-2 { border-radius: calc(var(--radius-card) - 0.5rem); }
+@utility rounded-in-3 { border-radius: calc(var(--radius-card) - 0.75rem); }
+@utility rounded-in-4 { border-radius: calc(var(--radius-card) - 1rem); }
+@utility rounded-in-5 { border-radius: calc(var(--radius-card) - 1.25rem); }
+@utility rounded-in-6 { border-radius: calc(var(--radius-card) - 1.5rem); }
+
+@supports (corner-shape: squircle) {
+  *, *::before, *::after { corner-shape: squircle; }
+}
 
 .container-page { width: min(1200px, 100% - 2rem); margin-inline: auto; }
 
@@ -71,5 +106,11 @@ html, body { overflow-x: clip; }
 }
 
 /* Repères numérotés de la carte de flotte (aussi utilisés dans la liste, pour retrouver le même camion). */
+/* Fond des dessins de véhicules : le ciel pâle de l'aube qui descend vers le sable. */
+.dawn-tile { background: linear-gradient(180deg, var(--color-dawn-sky) 0%, var(--color-dawn-sand) 100%); }
+
+/* En-tête de l'accueil : l'image tient tout le bloc, le ciel à gauche porte le titre. */
+.hero-dawn { background: #93b8e6; } /* le haut du ciel de l'image : sur mobile le texte se pose dessus, l'image suit sans couture */
+
 .fleet-pin { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; border: 2px solid #fff; background: var(--color-brand-800); color: #fff; font: 600 13px/1 Poppins, system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 .fleet-pin--stale { background: #8a8f98; }

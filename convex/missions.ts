@@ -1,9 +1,16 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import { commissionAmount } from "../src/shared/marketplace";
+import { publicTown } from "../src/shared/places";
+import { maskContacts } from "../src/shared/contacts";
+import type { Doc, Id } from "./_generated/dataModel";
 import { matchesTransporter, transition } from "../src/shared/missions";
 import { canSee, declinePendingOffers, profileOf, truckCategories, view } from "./lib/missionView";
-import { requireUser } from "./lib/session";
+import { hasProfile, profilesOf, requireUser } from "./lib/session";
+
+// Rôle d'un compte dans une mission donnée (un compte peut être client et transporteur, mais pas sur la même mission).
+export const actingRole = (user: Doc<"users">, mission: Doc<"missions">) =>
+  user.role === "admin" ? "admin" as const : mission.producerId === user._id ? "producer" as const : "transporter" as const;
 import { vCategoryOrAny, vProductType, vZone } from "./lib/validators";
 
 // Missions de transport : le producteur publie, les transporteurs font des offres (offers.ts), le producteur en
@@ -15,9 +22,11 @@ export const create = mutation({
     clientRequestId: v.optional(v.string()),
     vehicleCategory: vCategoryOrAny,
     pickupZone: vZone,
-    pickupLocation: v.string(),
+    pickupLocation: v.string(), // lieu précis (vide : la ville)
+    pickupTown: v.optional(v.string()), // ville ou localité publique (absente sur une demande ancienne rejouée hors ligne)
     dropoffZone: vZone,
     dropoffLocation: v.string(),
+    dropoffTown: v.optional(v.string()),
     productType: vProductType,
     quantitySacks: v.optional(v.number()),
     quantityKg: v.optional(v.number()),
@@ -34,9 +43,14 @@ export const create = mutation({
         return existing._id;
       }
     }
-    const pickupLocation = input.pickupLocation.trim().slice(0, 200);
-    const dropoffLocation = input.dropoffLocation.trim().slice(0, 200);
-    if (!pickupLocation || !dropoffLocation) throw new ConvexError({ code: "invalid_location" });
+    // Lieux et commentaire lus par les transporteurs de la région : numéros et liens masqués (audit M7).
+    // Ville ou localité publique (sans coordonnées ni contact), lieu précis réservé aux parties (audit M4).
+    const pickupTown = publicTown(input.pickupTown ?? undefined, input.pickupZone);
+    const dropoffTown = publicTown(input.dropoffTown ?? undefined, input.dropoffZone);
+    const pickupLocation = maskContacts(input.pickupLocation.trim().slice(0, 200)).text || pickupTown;
+    const dropoffLocation = maskContacts(input.dropoffLocation.trim().slice(0, 200)).text || dropoffTown;
+    if (input.pickupTown === undefined && !input.pickupLocation.trim()) throw new ConvexError({ code: "invalid_location" });
+    if (input.dropoffTown === undefined && !input.dropoffLocation.trim()) throw new ConvexError({ code: "invalid_location" });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.neededFrom)) throw new ConvexError({ code: "invalid_date" });
     const quantitySacks = input.quantitySacks && input.quantitySacks > 0 ? Math.round(input.quantitySacks) : undefined;
     const quantityKg = input.quantityKg && input.quantityKg > 0 ? input.quantityKg : undefined;
@@ -46,9 +60,11 @@ export const create = mutation({
       ...input,
       pickupLocation,
       dropoffLocation,
+      pickupTown,
+      dropoffTown,
       quantitySacks,
       quantityKg,
-      comment: input.comment?.trim().slice(0, 500) ?? "",
+      comment: maskContacts(input.comment?.trim().slice(0, 500) ?? "").text,
       clientRequestId,
       producerId: user._id,
       status: "pending",
@@ -74,7 +90,8 @@ export const available = query({
     const user = await requireUser(ctx, token, ["transporter"]);
     const categories = await truckCategories(ctx, user._id);
     const pending = await ctx.db.query("missions").withIndex("by_status", (q) => q.eq("status", "pending")).order("desc").take(300);
-    const offered = pending.filter((mission) => matchesTransporter(mission, profileOf(user), categories));
+    // Un compte client et transporteur ne voit pas ses propres missions parmi les missions disponibles.
+    const offered = pending.filter((mission) => mission.producerId !== user._id && matchesTransporter(mission, profileOf(user), categories));
     return Promise.all(offered.map((mission) => view(ctx, mission, user)));
   },
 });
@@ -121,12 +138,12 @@ export const act = mutation({
     if (!(await canSee(ctx, mission, user))) throw new ConvexError({ code: "not_found" });
     if (action === "assign") {
       const transporter = transporterId ? await ctx.db.get("users", transporterId) : null;
-      if (!transporter || transporter.role !== "transporter" || transporter.disabled) throw new ConvexError({ code: "transporter_required" });
+      if (!transporter || !hasProfile(transporter, "transporter") || transporter.disabled || transporter._id === mission.producerId) throw new ConvexError({ code: "transporter_required" });
     }
     const now = Date.now();
     // L'heure fournie est gardée si elle est plausible : ni dans le futur, ni avant la création de la mission.
     const when = at !== undefined && at <= now + 60_000 && at >= mission._creationTime ? at : now;
-    const result = transition(mission, action, { userId: user._id, role: user.role }, {
+    const result = transition(mission, action, { userId: user._id, role: actingRole(user, mission) }, {
       at: when, transporterId, comment: comment?.trim().slice(0, 300) || undefined,
     });
     if (!result.ok) throw new ConvexError({ code: result.error });
@@ -149,13 +166,42 @@ export const adminList = query({
   handler: async (ctx, { token }) => {
     const admin = await requireUser(ctx, token, ["admin"]);
     const missions = await ctx.db.query("missions").order("desc").take(500);
-    const transporters = (await ctx.db.query("users").withIndex("by_role", (q) => q.eq("role", "transporter")).take(500)).filter((user) => !user.disabled);
+    const transporters = (await ctx.db.query("users").take(1000)).filter((user) => !user.disabled && profilesOf(user).includes("transporter"));
     const categories = new Map(await Promise.all(transporters.map(async (user) => [user._id, await truckCategories(ctx, user._id)] as const)));
     return Promise.all(missions.map(async (mission) => ({
       ...(await view(ctx, mission, admin)),
       candidateIds: mission.status === "pending"
-        ? transporters.filter((user) => matchesTransporter(mission, profileOf(user), categories.get(user._id))).map((user) => user._id)
+        ? transporters.filter((user) => user._id !== mission.producerId && matchesTransporter(mission, profileOf(user), categories.get(user._id))).map((user) => user._id)
         : undefined,
     })));
+  },
+});
+
+const MAX_AMOUNT = 10_000_000_000;
+const amount = (value: number | null) => {
+  if (value === null) return undefined;
+  if (!Number.isFinite(value) || value < 0 || value > MAX_AMOUNT) throw new ConvexError({ code: "invalid_price" });
+  return Math.round(value);
+};
+
+// Admin : prix convenu et commission AgroTrucks d'une mission (comme pour les demandes de location / vente).
+// Un prix modifié sans commission saisie recalcule la commission à 10 % ; null efface la valeur.
+export const adminSetPrice = mutation({
+  args: {
+    token: v.string(),
+    missionId: v.id("missions"),
+    agreedPrice: v.optional(v.union(v.number(), v.null())),
+    commission: v.optional(v.union(v.number(), v.null())),
+  },
+  handler: async (ctx, { token, missionId, agreedPrice, commission }) => {
+    await requireUser(ctx, token, ["admin"]);
+    const mission = await ctx.db.get("missions", missionId);
+    if (!mission) throw new ConvexError({ code: "not_found" });
+    const patch: Partial<Doc<"missions">> = { updatedAt: Date.now() };
+    if (agreedPrice !== undefined) patch.agreedPrice = amount(agreedPrice);
+    if (commission !== undefined) patch.commission = amount(commission);
+    else if (agreedPrice !== undefined) patch.commission = commissionAmount("transport", patch.agreedPrice) ?? undefined;
+    await ctx.db.patch("missions", missionId, patch);
+    return null;
   },
 });

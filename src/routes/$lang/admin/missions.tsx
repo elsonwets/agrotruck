@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer } from "~/components/ui/icons";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { MissionCard, missionQuantity, missionRoute, type MissionView } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
 import { Button } from "~/components/ui/button";
-import { Card, EmptyState, PageTitle } from "~/components/ui/card";
+import { Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
 import { useT } from "~/lib/i18n";
@@ -15,6 +15,7 @@ import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
 import { MISSION_STATUSES, PRODUCT_TYPES, type MissionStatus, type ProductType } from "~/shared/domain";
 import { filterMissions, toCsv, type MissionFilters } from "~/shared/missions";
+import { commissionDraft, CommissionFields, draftAmount } from "~/components/admin/commission-fields";
 import { zoneLabels, zones, type Zone } from "~/shared/zones";
 
 export const Route = createFileRoute("/$lang/admin/missions")({
@@ -81,8 +82,8 @@ function AdminMissions() {
 
     <div className="mt-5 grid gap-3">
       {visible.map((mission) => <AdminMissionRow key={mission._id} mission={mission} transporters={transporters ?? []} onDone={setMessage} />)}
-      {missions === undefined && <p className="text-muted">{t.common.loading}</p>}
-      {missions && visible.length === 0 && <EmptyState title={t.admin.noResults} />}
+      {missions === undefined && <CardsSkeleton label={t.common.loading} />}
+      {missions && visible.length === 0 && <EmptyState art="loupe" title={t.admin.noResults} />}
     </div>
   </>;
 }
@@ -122,6 +123,8 @@ function AdminMissionRow({ mission, transporters, onDone }: { mission: AdminMiss
       {mission.transporter && <> · {t.producer.transporter} : <span className="font-semibold">{mission.transporter.name}</span> {mission.transporter.phone}</>}
       <span className="text-muted"> · {t.common.date(mission.createdAt)} · {missionQuantity(mission, t)}</span>
     </p>
+    {/* Prix convenu et commission (10 % par défaut, modifiable) : dès qu'un transporteur est retenu. */}
+    {mission.transporterId && <MissionPrice mission={mission} />}
     {mission.status === "pending" && <div data-print-hidden className="flex w-full flex-wrap items-center gap-2">
       {mission.candidateIds?.length === 0 && <p className="w-full text-sm font-semibold text-[#a3201b]">{t.admin.noCandidate}</p>}
       <Select aria-label={t.admin.chooseTransporter} className="min-h-10 w-full sm:w-72" value={choice} onChange={(event) => setChoice(event.target.value)}>
@@ -133,4 +136,41 @@ function AdminMissionRow({ mission, transporters, onDone }: { mission: AdminMiss
     </div>}
     {(mission.status === "pending" || mission.status === "assigned") && <Button data-print-hidden size="sm" variant="ghost" onClick={() => run("cancel")}>{t.admin.cancelMission}</Button>}
   </MissionCard>;
+}
+
+function MissionPrice({ mission }: { mission: AdminMission }) {
+  const t = useT();
+  const token = useToken();
+  const setPrice = useMutation(api.missions.adminSetPrice);
+  const [draft, setDraft] = useState(() => commissionDraft("transport", mission.agreedPrice, mission.commission));
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await setPrice({ token, missionId: mission._id, agreedPrice: draftAmount(draft.agreedPrice), commission: draftAmount(draft.commission) });
+      setMessage({ ok: true, text: t.market.saved });
+    } catch (error) {
+      setMessage({ ok: false, text: errorMessage(error, t) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Replié par défaut : une ligne résumée (prix, commission) ; l'éditeur s'ouvre au besoin.
+  const price = draftAmount(draft.agreedPrice), commission = draftAmount(draft.commission);
+  return <details data-print-hidden className="group w-full border-t border-line">
+    <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm [&::-webkit-details-marker]:hidden">
+      <span className="font-semibold">{t.admin.missionPriceTitle}</span>
+      <span className="tabular text-muted">{price === null ? t.admin.missionNoPrice : `${t.common.price(price)} · ${t.statement.commission} ${commission === null ? "—" : t.common.price(commission)}`}</span>
+      <span className="ml-auto font-semibold text-brand-700 group-open:hidden">{t.common.edit}</span>
+    </summary>
+    <div className="pb-1 pt-2">
+    <div className="grid gap-3 sm:grid-cols-2">
+      <CommissionFields id={mission._id} activity="transport" commissionLabel={t.admin.missionCommissionField} value={draft} onChange={setDraft} />
+    </div>
+    {message && <div className="mt-3"><FormMessage tone={message.ok ? "success" : "error"}>{message.text}</FormMessage></div>}
+    <Button size="sm" variant="secondary" className="mt-3" disabled={busy} onClick={() => void save()}>{t.common.save}</Button>
+    </div>
+  </details>;
 }

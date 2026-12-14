@@ -5,8 +5,9 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 import { DEFAULT_LANG, isLang } from "~/shared/domain";
 import appCss from "~/styles/app.css?url";
 
-// Le jeton du lien conducteur est dans l'URL (/xx/track/<jeton>) : il ne doit pas partir chez Vercel.
-const hideTrackToken = (url: string) => url.replace(/\/track\/[^/?#]+/, "/track/[token]");
+// Les jetons des liens secrets (conducteur /xx/track/<jeton>, suivi d'une demande /xx/deal/<jeton>) sont dans
+// l'URL : ils ne doivent pas partir chez Vercel.
+const hideTrackToken = (url: string) => url.replace(/\/(track|deal)\/[^/?#]+/, "/$1/[token]");
 const scrub = <T extends { url: string; route?: string | null }>(event: T): T => ({
   ...event,
   url: hideTrackToken(event.url),

@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "convex/react";
-import { MessageCircle, Phone, Star } from "lucide-react";
+import { Star } from "~/components/ui/icons";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import { Button, buttonClass } from "~/components/ui/button";
-import { Badge, Card } from "~/components/ui/card";
+import { Button } from "~/components/ui/button";
+import { Badge, Card, CardsSkeleton } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { useCachedQuery } from "~/lib/cached-query";
-import { cn, telUrl, whatsappUrl } from "~/lib/cn";
+import { cn } from "~/lib/cn";
+import { ThreadDetails } from "~/components/messages/thread-view";
+import { PayoutLine } from "~/components/trucks/market-parts";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { isOnline } from "~/lib/outbox-client";
@@ -36,8 +38,8 @@ export function TruckLine({ truck }: { truck: TruckSummary | null }) {
   const lang = useLang();
   if (!truck) return <p className="text-sm text-muted">{t.offers.noTruck}</p>;
   const body = <>
-    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-      {truck.photoUrl ? <img src={truck.photoUrl} alt="" loading="lazy" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-7" />}
+    <span className="dawn-tile grid size-14 shrink-0 place-items-center overflow-hidden rounded-in-5">
+      {truck.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={truck.category} className="size-full p-1" />}
     </span>
     <span className="min-w-0">
       <span className="block truncate font-semibold text-ink">{truck.name}</span>
@@ -79,7 +81,7 @@ export function OffersPanel({ mission }: { mission: MissionView }) {
     <p className="mt-1 text-sm text-muted">{pending.length ? t.offers.intro : t.offers.none}</p>
     {error && <div className="mt-3"><FormMessage>{error}</FormMessage></div>}
     <div className="mt-4 grid gap-3">
-      {offers === undefined && <p className="text-muted">{t.common.loading}</p>}
+      {offers === undefined && <CardsSkeleton label={t.common.loading} />}
       {offers?.map((offer) => (
         <Card key={offer._id} className={cn("p-4 sm:p-5", offer.status !== "pending" && "opacity-70")}>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -93,12 +95,9 @@ export function OffersPanel({ mission }: { mission: MissionView }) {
             </div>
           </div>
           <div className="mt-3"><TruckLine truck={offer.truck} /></div>
-          {offer.message && <p className="mt-3 rounded-xl bg-canvas px-3 py-2 text-sm">{offer.message}</p>}
+          {offer.message && <p className="mt-3 border-l-2 border-brand-200 pl-3 text-sm">{offer.message}</p>}
+          <div className="mt-3"><ThreadDetails title={t.messages.askOffer} target={{ offerId: offer._id }} /></div>
           {offer.status === "pending" && <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            {offer.transporter?.phone && <>
-              <a href={telUrl(offer.transporter.phone)} className={buttonClass("secondary", "md")}><Phone aria-hidden="true" />{t.common.call}</a>
-              <a href={whatsappUrl(offer.transporter.phone, "AgroTrucks")} target="_blank" rel="noreferrer" className={buttonClass("whatsapp", "md")}><MessageCircle aria-hidden="true" />{t.common.whatsapp}</a>
-            </>}
             {confirming === offer._id
               ? <div className="grid gap-2 sm:col-span-3 sm:grid-cols-2">
                   <Button onClick={() => onChoose(offer._id)} disabled={busy}>{t.offers.confirmChoose(t.common.price(offer.price))}</Button>
@@ -155,6 +154,7 @@ export function OfferForm({ mission }: { mission: MissionView }) {
         <Field id="offer-price" label={t.offers.price}>
           <Input id="offer-price" type="number" inputMode="numeric" min="1" step="1" placeholder={t.offers.pricePlaceholder} value={price} onChange={(event) => setPrice(event.target.value)} required />
         </Field>
+        <PayoutLine activity="transport" price={Number(price) || null} className="sm:col-span-2 sm:order-last" />
         <Field id="offer-truck" label={t.offers.truck}>
           <Select id="offer-truck" value={selectedTruck} onChange={(event) => setTruckId(event.target.value)}>
             <option value="">{t.offers.anyTruck}</option>
