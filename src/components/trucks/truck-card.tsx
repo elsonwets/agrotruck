@@ -3,7 +3,7 @@ import { Camera, Gauge, MapPin, Scale, Star } from "lucide-react";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { Badge } from "~/components/ui/card";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleCover, VehicleIcon } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
 import { isMarketplace } from "~/shared/marketplace";
 import { AgroBadge, ConditionBadge, mainPrice } from "./market-parts";
@@ -22,7 +22,7 @@ export function TruckCard({ truck }: { truck: TruckCardData }) {
     <Link to="/$lang/trucks/$slug" params={{ lang, slug: truck.slug }} className="relative block aspect-[16/10] bg-brand-50" tabIndex={-1} aria-hidden="true">
       {truck.photoUrl
         ? <img src={truck.photoUrl} alt="" loading="lazy" decoding="async" width={640} height={400} className="size-full object-cover" />
-        : <span className="grid size-full place-items-center text-brand-200"><VehicleIcon category={truck.category} className="size-16" strokeWidth={1.3} /></span>}
+        : <VehicleCover category={truck.category} />}
       <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">
         <Badge className="bg-white/95 text-brand-800">{t.modes[truck.listingMode]}</Badge>
         <Badge tone={availabilityTone[truck.availability]}>{t.availability[truck.availability]}</Badge>

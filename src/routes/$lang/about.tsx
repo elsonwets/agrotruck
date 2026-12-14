@@ -30,9 +30,12 @@ function AboutPage() {
       </header>
 
       <section className="mt-12 grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <div className="rounded-[var(--radius-card)] bg-brand-800 p-8 text-white">
-          <h2 className="text-2xl font-bold">{t.about.missionTitle}</h2>
-          <p className="mt-4 text-lg text-white/85">{t.about.missionText}</p>
+        <div className="overflow-hidden rounded-[var(--radius-card)] bg-brand-800 text-white">
+          <img src="/images/hero-1200.webp" alt="" width={1200} height={515} loading="lazy" decoding="async" className="aspect-[2/1] w-full object-cover object-[85%_100%]" />
+          <div className="p-8">
+            <h2 className="text-2xl font-bold">{t.about.missionTitle}</h2>
+            <p className="mt-4 text-lg text-white/85">{t.about.missionText}</p>
+          </div>
         </div>
         <div>
           <h2 className="text-xl font-bold">{t.about.valuesTitle}</h2>

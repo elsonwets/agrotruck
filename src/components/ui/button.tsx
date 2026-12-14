@@ -21,7 +21,7 @@ const sizes: Record<Size, string> = {
 // Classes d'un bouton, utilisables aussi sur un <Link> ou un <a>.
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
   return cn(
-    "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-xl font-semibold active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
+    "inline-flex cursor-pointer select-none items-center justify-center gap-2 rounded-[24px] font-semibold active:translate-y-px disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-[1.15em] [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     className,

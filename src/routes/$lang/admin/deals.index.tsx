@@ -9,7 +9,7 @@ import { ConditionBadge, dealTone, mainPrice } from "~/components/trucks/market-
 import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
 import { Field, FormMessage, Textarea } from "~/components/ui/form";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { errorMessage } from "~/lib/errors";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -93,8 +93,8 @@ function DealCard({ deal }: { deal: Deal }) {
 
   return <Card className="p-4 sm:p-5">
     <div className="flex flex-wrap items-start gap-4">
-      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-        {truck?.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-7" />}
+      <div className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+        {truck?.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={deal.truckCategory} className="size-full p-1" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">

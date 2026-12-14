@@ -3,7 +3,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../convex/_generated/api";
 import { Badge, Card } from "~/components/ui/card";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt, VehicleIcon } from "~/components/vehicle-icon";
 import type { Dict } from "~/i18n";
 import { ThreadView } from "~/components/messages/thread-view";
 import { useT } from "~/lib/i18n";
@@ -76,9 +76,14 @@ export function MissionCard({ mission, link, perspective = "producer", pending, 
         ? <Badge tone={mission.myOffer.status === "pending" ? "harvest" : "neutral"}>{t.offers.yourOffer} : {t.common.price(mission.myOffer.price)}</Badge> : null}
     </p>}
   </>;
+  const art = mission.vehicleCategory === "any" ? "sac_cajou" : mission.vehicleCategory;
+  const body = <div className="flex gap-4">
+    <span className="dawn-tile hidden size-16 shrink-0 place-items-center rounded-xl sm:grid"><VehicleArt name={art} className="size-14" /></span>
+    <div className="min-w-0 flex-1">{summary}</div>
+  </div>;
   return <Card className={pending ? "border-dashed p-4 sm:p-5" : "p-4 hover:border-brand-200 sm:p-5"}>
-    {link ? <Link to={link.to} params={link.params} className="block">{summary}</Link> : summary}
-    {children && <div className="mt-4 flex flex-wrap gap-2">{children}</div>}
+    {link ? <Link to={link.to} params={link.params} className="block">{body}</Link> : body}
+    {children && <div className="mt-4 flex flex-wrap gap-2 sm:pl-20">{children}</div>}
   </Card>;
 }
 

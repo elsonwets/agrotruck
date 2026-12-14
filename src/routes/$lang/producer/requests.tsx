@@ -6,7 +6,7 @@ import { SessionGate } from "~/components/session-gate";
 import { buttonClass } from "~/components/ui/button";
 import { Badge, Card, CardsSkeleton, EmptyState, PageTitle } from "~/components/ui/card";
 import { dealTone } from "~/components/trucks/market-parts";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -34,8 +34,8 @@ function ClientRequests() {
     <div className="mt-6 grid gap-3">
       {requests?.map((request) => (
         <Card key={request._id} className="flex flex-wrap gap-4 p-4">
-          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-            {request.photoUrl ? <img src={request.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={request.truckCategory} className="size-8" />}
+          <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+            {request.photoUrl ? <img src={request.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={request.truckCategory} className="size-full p-1.5" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">

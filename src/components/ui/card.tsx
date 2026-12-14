@@ -1,3 +1,4 @@
+import { VehicleArt, type ArtName } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -19,20 +20,42 @@ export function Badge({ tone = "neutral", className, ...props }: React.HTMLAttri
   return <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold", tones[tone], className)} {...props} />;
 }
 
-export function PageTitle({ title, intro, actions }: { title: string; intro?: string; actions?: React.ReactNode }) {
+export function PageTitle({ title, intro, actions, art }: { title: string; intro?: string; actions?: React.ReactNode; art?: ArtName }) {
   return <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="flex items-center gap-4">
+    {art && <span className="dawn-tile hidden size-16 shrink-0 place-items-center rounded-2xl sm:grid"><VehicleArt name={art} className="size-14" eager /></span>}
     <div>
       <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h1>
       {intro && <p className="mt-1.5 max-w-2xl text-muted">{intro}</p>}
+    </div>
     </div>
     {actions}
   </div>;
 }
 
-// État vide : une icône, ce qui se passe, et l'action à faire (« Publiez votre première annonce »).
-export function EmptyState({ title, text, action, icon: Icon }: { title: string; text?: string; action?: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }> }) {
+/** En-tête des pages publiques : le texte à gauche, le dessin du véhicule sur le fond de l'aube à droite. */
+export function PageHero({ eyebrow, eyebrowClass = "text-harvest-700", title, intro, art, children }: {
+  eyebrow?: string; eyebrowClass?: string; title: string; intro?: string; art: ArtName; children?: React.ReactNode;
+}) {
+  return <header className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
+    <div className="max-w-3xl">
+      {eyebrow && <p className={cn("text-xs font-semibold uppercase tracking-wider", eyebrowClass)}>{eyebrow}</p>}
+      <h1 className={cn("text-3xl font-bold tracking-tight sm:text-4xl", eyebrow && "mt-3")}>{title}</h1>
+      {intro && <p className="mt-3 text-lg text-muted">{intro}</p>}
+      {children}
+    </div>
+    <span className="dawn-tile hidden h-48 w-72 place-items-center rounded-[var(--radius-card)] md:grid">
+      <VehicleArt name={art} className="h-40 w-auto drop-shadow-[0_12px_14px_rgba(122,74,36,0.18)]" eager />
+    </span>
+  </header>;
+}
+
+// État vide : un dessin (ou une icône), ce qui se passe, et l'action à faire (« Publiez votre première annonce »).
+export function EmptyState({ title, text, action, icon: Icon, art }: { title: string; text?: string; action?: React.ReactNode; icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>; art?: ArtName }) {
   return <div className="rounded-[var(--radius-card)] border border-dashed border-brand-200 bg-white px-6 py-12 text-center">
-    {Icon && <span className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Icon className="size-7" aria-hidden /></span>}
+    {art
+      ? <span className="dawn-tile mx-auto mb-6 grid size-32 place-items-center rounded-full"><VehicleArt name={art} className="size-24" /></span>
+      : Icon && <span className="dawn-tile mx-auto mb-4 grid size-14 place-items-center rounded-2xl text-brand-700"><Icon className="size-7" aria-hidden /></span>}
     <p className="text-lg font-semibold text-ink">{title}</p>
     {text && <p className="mx-auto mt-2 max-w-md text-muted">{text}</p>}
     {action && <div className="mt-6">{action}</div>}

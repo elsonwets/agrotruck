@@ -1,6 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ChevronRight, MapPin, Search, Truck } from "lucide-react";
+import { ChevronRight, MapPin, Truck } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
@@ -30,7 +30,7 @@ function AvailableMissions() {
   const toDo = assigned?.filter((mission) => mission.status === "assigned" || mission.status === "loaded").length ?? 0;
 
   return <>
-    <PageTitle title={t.transporter.availableTitle} intro={t.transporter.availableIntro} />
+    <PageTitle art="camion" title={t.transporter.availableTitle} intro={t.transporter.availableIntro} />
     {toDo > 0 && <Link to="/$lang/transporter/missions" params={{ lang }}
       className="mt-6 flex min-h-14 items-center gap-3 rounded-2xl border border-harvest-300 bg-harvest-100 px-4 py-3 font-semibold hover:border-harvest-400">
       <Truck className="size-5 shrink-0 text-harvest-700" aria-hidden="true" /><span className="flex-1">{t.transporter.toDoBanner(toDo)}</span>
@@ -51,7 +51,7 @@ function AvailableMissions() {
         </MissionCard>;
       })}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
-      {missions?.length === 0 && !incomplete && <EmptyState icon={Search} title={t.transporter.noAvailable} text={t.transporter.noAvailableHint} />}
+      {missions?.length === 0 && !incomplete && <EmptyState art="camion" title={t.transporter.noAvailable} text={t.transporter.noAvailableHint} />}
     </div>
   </>;
 }

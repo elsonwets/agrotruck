@@ -9,7 +9,6 @@ import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useSession, useToken } from "~/lib/session";
 import { isFinished } from "~/shared/missions";
-import { Route as RouteIcon } from "lucide-react";
 
 export const Route = createFileRoute("/$lang/transporter/missions/")({
   head: ({ params }) => privateHead(params.lang),
@@ -34,7 +33,7 @@ function MyMissions() {
         <MissionCard key={mission._id} mission={mission} perspective="transporter" link={{ to: "/$lang/transporter/missions/$missionId", params: { lang, missionId: mission._id } }} />
       ))}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
-      {visible?.length === 0 && <EmptyState icon={RouteIcon} title={tab === "current" ? t.transporter.noMissions : t.transporter.noFinished} />}
+      {visible?.length === 0 && <EmptyState art="camion" title={tab === "current" ? t.transporter.noMissions : t.transporter.noFinished} />}
     </div>
   </>;
 }

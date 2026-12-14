@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 import { VEHICLE_CATEGORIES, type VehicleType } from "~/shared/domain";
@@ -29,8 +29,8 @@ export function CategoryPicker<T extends VehicleType>({ value, onChange, types =
         return <li key={category} className="min-w-[9.5rem] snap-start sm:min-w-0"><button type="button" aria-pressed={selected} onClick={() => onChange(selected ? undefined : category)}
           className={cn("relative flex size-full flex-col items-start gap-3 rounded-2xl border bg-white p-4 text-left",
             selected ? "border-brand-800 ring-2 ring-brand-800" : "border-line hover:border-brand-200")}>
-          <span className={cn("grid size-12 place-items-center rounded-xl", selected ? "bg-brand-800 text-white" : "bg-brand-50 text-brand-800")}>
-            <VehicleIcon category={category} className="size-7" strokeWidth={1.7} />
+          <span className="dawn-tile grid h-24 w-full place-items-center rounded-xl">
+            <VehicleArt name={category} className="h-24 w-auto scale-110" eager />
           </span>
           <span>
             <span className="block font-semibold text-ink">{t.categories[category].label}</span>

@@ -1,4 +1,5 @@
-import { Check, KeyRound, Package, Truck } from "lucide-react";
+import { Check } from "lucide-react";
+import { VehicleArt, type ArtName } from "~/components/vehicle-icon";
 import { Chips, Field, Input, Select } from "~/components/ui/form";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
@@ -8,21 +9,18 @@ import { zones, type Zone } from "~/shared/zones";
 // Étapes d'accueil communes à l'inscription et à « Ajouter une activité » : choix du profil (grandes cartes),
 // puis les quelques questions propres au profil.
 
-const look: Record<Profile, { icon: typeof Package; tone: string }> = {
-  producer: { icon: Package, tone: "bg-harvest-100 text-harvest-700" },
-  transporter: { icon: Truck, tone: "bg-brand-50 text-brand-800" },
-  owner: { icon: KeyRound, tone: "bg-flag-50 text-[#a3201b]" },
-};
+// Chaque profil a son dessin : le sac de cajou du producteur, le camion du transporteur, le tracteur du loueur ou vendeur.
+const look: Record<Profile, ArtName> = { producer: "sac_cajou", transporter: "camion", owner: "tracteur" };
 
 export function ProfileCards({ options, value, onChange }: { options: readonly Profile[]; value?: Profile; onChange: (profile: Profile) => void }) {
   const t = useT();
   return <div className="grid gap-3">
     {options.map((profile) => {
-      const { icon: Icon, tone } = look[profile];
+      const art = look[profile];
       const selected = value === profile;
       return <button key={profile} type="button" aria-pressed={selected} onClick={() => onChange(profile)}
         className={cn("flex items-center gap-4 rounded-2xl border p-4 text-left sm:p-5", selected ? "border-brand-800 bg-brand-50 ring-2 ring-brand-800" : "border-line bg-white hover:border-brand-200")}>
-        <span className={cn("grid size-14 shrink-0 place-items-center rounded-2xl", tone)}><Icon className="size-7" aria-hidden="true" /></span>
+        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-2xl"><VehicleArt name={art} className="size-14" eager /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold leading-snug sm:text-lg">{t.profiles.cards[profile].title}</span>
           <span className="mt-0.5 block text-sm text-muted">{t.profiles.cards[profile].text}</span>

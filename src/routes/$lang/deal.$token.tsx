@@ -9,7 +9,7 @@ import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, EmptyState } from "~/components/ui/card";
 import { FormMessage } from "~/components/ui/form";
 import { errorMessage } from "~/lib/errors";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
@@ -45,8 +45,8 @@ function GuestDeal() {
         <p className="mt-1 text-muted">{t.messages.guestIntro}</p>
       </div>
       <Card className="flex gap-4 p-4">
-        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-          {deal.photoUrl ? <img src={deal.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={deal.truckCategory} className="size-8" />}
+        <div className="grid size-20 shrink-0 place-items-center overflow-hidden rounded-xl dawn-tile">
+          {deal.photoUrl ? <img src={deal.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={deal.truckCategory} className="size-full p-1.5" />}
         </div>
         <div className="min-w-0">
           <div className="flex flex-wrap gap-1.5"><Badge tone="brand">{t.modes[deal.kind]}</Badge><Badge tone={dealTone[deal.status]}>{t.market.status[deal.status]}</Badge></div>

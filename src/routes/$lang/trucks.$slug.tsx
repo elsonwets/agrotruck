@@ -13,7 +13,7 @@ import { FormMessage } from "~/components/ui/form";
 import { DealRequestForm } from "~/components/trucks/deal-request-form";
 import { AgroBadge, ConditionBadge, mainPrice, secondaryPrices } from "~/components/trucks/market-parts";
 import { PhotoGallery } from "~/components/trucks/photo-gallery";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleCover, VehicleIcon } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
 import { cn } from "~/lib/cn";
 import { errorMessage } from "~/lib/errors";
@@ -104,7 +104,7 @@ function TruckPage() {
         <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-brand-50">
           {truck.photoUrls.length
             ? <img src={truck.photoUrls[photo]} alt={truck.name} width={1200} height={750} className="aspect-[16/10] w-full object-cover" />
-            : <div className="grid aspect-[16/10] place-items-center text-brand-200"><VehicleIcon category={truck.category} className="size-24" strokeWidth={1.2} /><span className="sr-only">{t.truck.noPhoto}</span></div>}
+            : <div className="aspect-[16/10]"><VehicleCover category={truck.category} /><span className="sr-only">{t.truck.noPhoto}</span></div>}
         </div>
         {truck.photoUrls.length > 1 && <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
           {truck.photoUrls.map((url, index) => (

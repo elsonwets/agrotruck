@@ -28,8 +28,12 @@
   --color-line: #e3e6e1;
   --color-canvas: #f7f6f1;
   --color-surface: #ffffff;
+  /* L'aube du chargement (image d'en-tête dessinée avec Limora) : ciel, sable, terre latérite. */
+  --color-dawn-sky: #e3ecf3;
+  --color-dawn-sand: #f4e9d6;
+  --color-dawn-earth: #c7652c;
 
-  --radius-card: 1.25rem;
+  --radius-card: 1.75rem; /* squircle : un rayon plus grand pour la même douceur visuelle */
   --shadow-card: 0 1px 2px rgba(20, 32, 27, 0.04), 0 8px 24px rgba(20, 32, 27, 0.06);
   /* Ombre des éléments flottants (menus, messages temporaires, confirmations). */
   --shadow-float: 0 12px 32px rgba(20, 32, 27, 0.16);
@@ -69,6 +73,11 @@ body {
 
 :focus-visible { outline: 3px solid var(--color-harvest-400); outline-offset: 2px; border-radius: 0.5rem; }
 
+/* Tous les arrondis en squircle (super-ellipse). Les navigateurs qui ne le connaissent pas gardent l'arrondi classique. */
+@supports (corner-shape: squircle) {
+  *, *::before, *::after { corner-shape: squircle; }
+}
+
 .container-page { width: min(1200px, 100% - 2rem); margin-inline: auto; }
 
 /* Mobile : un enfant de grille ne doit jamais s'élargir à la taille de son contenu (ex. rangée défilante des types
@@ -87,5 +96,11 @@ html, body { overflow-x: clip; }
 }
 
 /* Repères numérotés de la carte de flotte (aussi utilisés dans la liste, pour retrouver le même camion). */
+/* Fond des dessins de véhicules : le ciel pâle de l'aube qui descend vers le sable. */
+.dawn-tile { background: linear-gradient(180deg, var(--color-dawn-sky) 0%, var(--color-dawn-sand) 100%); }
+
+/* En-tête de l'accueil : l'image tient tout le bloc, le ciel à gauche porte le titre. */
+.hero-dawn { background: #93b8e6; } /* le haut du ciel de l'image : sur mobile le texte se pose dessus, l'image suit sans couture */
+
 .fleet-pin { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; border: 2px solid #fff; background: var(--color-brand-800); color: #fff; font: 600 13px/1 Poppins, system-ui, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 .fleet-pin--stale { background: #8a8f98; }

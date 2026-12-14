@@ -8,7 +8,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { Button } from "~/components/ui/button";
 import { Badge, Card, CardsSkeleton } from "~/components/ui/card";
 import { Field, FormMessage, Input, Select, Textarea } from "~/components/ui/form";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { useCachedQuery } from "~/lib/cached-query";
 import { cn } from "~/lib/cn";
 import { ThreadDetails } from "~/components/messages/thread-view";
@@ -38,8 +38,8 @@ export function TruckLine({ truck }: { truck: TruckSummary | null }) {
   const lang = useLang();
   if (!truck) return <p className="text-sm text-muted">{t.offers.noTruck}</p>;
   const body = <>
-    <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-50 text-brand-700">
-      {truck.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleIcon category={truck.category} className="size-7" />}
+    <span className="dawn-tile grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl">
+      {truck.photoUrl ? <img src={truck.photoUrl} alt="" width={128} height={128} loading="lazy" decoding="async" className="size-full object-cover" /> : <VehicleArt name={truck.category} className="size-full p-1" />}
     </span>
     <span className="min-w-0">
       <span className="block truncate font-semibold text-ink">{truck.name}</span>

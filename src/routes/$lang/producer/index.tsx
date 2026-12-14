@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronRight, HandCoins, Package, Plus } from "lucide-react";
+import { ChevronRight, HandCoins, Plus } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { MissionCard } from "~/components/missions/parts";
 import { SessionGate } from "~/components/session-gate";
@@ -44,7 +44,7 @@ function ProducerHome() {
   const offers = withOffers.reduce((sum, mission) => sum + (mission.pendingOffers ?? 0), 0);
 
   return <>
-    <PageTitle title={t.producer.title} actions={<Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary", "lg")}><Plus aria-hidden="true" />{t.producer.newRequest}</Link>} />
+    <PageTitle art="sac_cajou" title={t.producer.title} actions={<Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary", "lg")}><Plus aria-hidden="true" />{t.producer.newRequest}</Link>} />
     {withOffers[0] && <Link to="/$lang/producer/missions/$missionId" params={{ lang, missionId: withOffers[0]._id }}
       className="mt-6 flex min-h-14 items-center gap-3 rounded-2xl border border-harvest-300 bg-harvest-100 px-4 py-3 font-semibold hover:border-harvest-400">
       <HandCoins className="size-5 shrink-0 text-harvest-700" aria-hidden="true" /><span className="flex-1">{t.producer.offersToCompare(offers)}</span>
@@ -61,7 +61,7 @@ function ProducerHome() {
       ))}
       {missions === undefined && <CardsSkeleton label={t.common.loading} />}
       {visible?.length === 0 && !(tab === "current" && queued.length) && (
-        <EmptyState icon={Package} title={tab === "current" ? t.producer.empty : t.producer.emptyFinished}
+        <EmptyState art="sac_cajou" title={tab === "current" ? t.producer.empty : t.producer.emptyFinished}
           action={tab === "current" ? <Link to="/$lang/producer/new" params={{ lang }} className={buttonClass("primary")}>{t.producer.newRequest}</Link> : undefined} />
       )}
     </div>

@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowRight, Tractor, Truck } from "lucide-react";
 import { buttonClass } from "~/components/ui/button";
+import { VehicleArt, type ArtName } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 import { useLang, useT } from "~/lib/i18n";
 import { CLASS_SECTIONS, VEHICLE_CLASSES, type VehicleClass } from "~/shared/domain";
@@ -14,6 +15,8 @@ import { TruckCard } from "./truck-card";
 // et de même pour /sale. Chaque rubrique a ses types et ses filtres (charge utile ou heures d'utilisation).
 
 export const classIcons = { truck: Truck, machine: Tractor } as const satisfies Record<VehicleClass, unknown>;
+// Dessins des rubriques : le camion pour les camions, le tracteur pour les engins.
+export const classArt = { truck: "camion", machine: "tracteur" } as const satisfies Record<VehicleClass, ArtName>;
 
 const OVERVIEW_SIZE = 3;
 
@@ -54,12 +57,11 @@ function SectionPreview({ mode, vehicleClass }: { mode: MarketplaceMode; vehicle
   const lang = useLang();
   const t = useT();
   const { data: trucks } = useSuspenseQuery(catalogQuery({}, { mode, vehicleClass }));
-  const Icon = classIcons[vehicleClass];
   const titleId = `section-${vehicleClass}`;
   return <section aria-labelledby={titleId} className="rounded-[var(--radius-card)] border border-line bg-white p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="flex gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-800"><Icon className="size-6" aria-hidden="true" /></span>
+        <span className="dawn-tile grid size-16 shrink-0 place-items-center rounded-xl"><VehicleArt name={classArt[vehicleClass]} className="size-14" /></span>
         <div>
           <h2 id={titleId} className="text-xl font-bold text-ink">{t.nav.sections[mode][vehicleClass]}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted">{t.catalog.sectionText[mode][vehicleClass]}</p>
@@ -81,7 +83,8 @@ export function MarketplacePage({ mode, vehicleClass, search }: { mode: Marketpl
   const lang = useLang();
   const t = useT();
   return <div className="container-page py-12">
-    <header className="max-w-3xl">
+    <header className="grid items-center gap-8 md:grid-cols-[1fr_auto]">
+      <div className="max-w-3xl">
       <p className={cn("text-xs font-semibold uppercase tracking-wider", mode === "rental" ? "text-harvest-700" : "text-flag-500")}>
         {vehicleClass ? <Link to={sectionPath(mode)} params={{ lang }} className="hover:underline">{t.nav[mode]}</Link> : t.nav[mode]}
         {vehicleClass && <span aria-hidden="true"> · {t.classes[vehicleClass].label}</span>}
@@ -90,6 +93,10 @@ export function MarketplacePage({ mode, vehicleClass, search }: { mode: Marketpl
         {vehicleClass ? t.nav.sections[mode][vehicleClass] : mode === "rental" ? t.catalog.rentalTitle : t.catalog.saleTitle}
       </h1>
       <p className="mt-3 text-lg text-muted">{vehicleClass ? t.catalog.sectionText[mode][vehicleClass] : mode === "rental" ? t.catalog.rentalText : t.catalog.saleText}</p>
+      </div>
+      <span className="dawn-tile hidden h-48 w-72 place-items-center rounded-[var(--radius-card)] md:grid">
+        <VehicleArt name={vehicleClass ? classArt[vehicleClass] : mode === "rental" ? "camionnette" : "tracteur"} className="h-40 w-auto drop-shadow-[0_12px_14px_rgba(122,74,36,0.18)]" eager />
+      </span>
     </header>
     <ClassTabs mode={mode} current={vehicleClass} />
     <MarketplaceSteps />

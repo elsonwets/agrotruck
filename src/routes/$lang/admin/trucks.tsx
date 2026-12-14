@@ -5,7 +5,7 @@ import { api } from "../../../../convex/_generated/api";
 import { SessionGate } from "~/components/session-gate";
 import { Button, buttonClass } from "~/components/ui/button";
 import { Badge, Card, CardsSkeleton, EmptyState, PageTitle, Tabs } from "~/components/ui/card";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleArt } from "~/components/vehicle-icon";
 import { useLang, useT } from "~/lib/i18n";
 import { privateHead } from "~/lib/private-route";
 import { useToken } from "~/lib/session";
@@ -47,7 +47,7 @@ function AdminTrucks() {
     <div className="mt-5 grid gap-3">
       {trucks?.map((truck) => (
         <Card key={truck._id} className="flex flex-wrap items-center gap-4 p-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-700"><VehicleIcon category={truck.category} className="size-6" /></span>
+          <span className="dawn-tile grid size-12 shrink-0 place-items-center rounded-xl"><VehicleArt name={truck.category} className="size-10" /></span>
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-center gap-1.5 font-semibold">{truck.name}
               <Badge tone="brand">{t.modes[truck.listingMode]}</Badge>

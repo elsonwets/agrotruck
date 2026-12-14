@@ -3,12 +3,12 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { convexQuery } from "@convex-dev/react-query";
 import type { FunctionReturnType } from "convex/server";
-import { MapPinned, Scale, ShieldCheck, Star, UserRound } from "lucide-react";
+import { Scale, ShieldCheck, Star, UserRound } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { ProgressBar } from "~/components/fleet/progress-bar";
 import { FleetStatusBadge } from "~/components/fleet/status-badge";
-import { EmptyState, Tabs } from "~/components/ui/card";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { EmptyState, PageHero, Tabs } from "~/components/ui/card";
+import { VehicleCover } from "~/components/vehicle-icon";
 import { dictFor } from "~/i18n";
 import { useLang, useT } from "~/lib/i18n";
 import { seo } from "~/lib/seo";
@@ -36,18 +36,14 @@ function PublicFleetPage() {
   const shown = trucks.filter((truck) => filter === "all" || truck.status === filter);
 
   return <div className="container-page py-12">
-    <header className="max-w-3xl">
-      <p className="text-xs font-semibold uppercase tracking-wider text-harvest-700">{t.fleet.publicEyebrow}</p>
-      <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{t.fleet.publicTitle}</h1>
-      <p className="mt-3 text-lg text-muted">{t.fleet.publicIntro}</p>
-    </header>
+    <PageHero eyebrow={t.fleet.publicEyebrow} title={t.fleet.publicTitle} intro={t.fleet.publicIntro} art="semi_remorque" />
     <div className="mt-8">
       <Tabs value={filter} onChange={setFilter} label={t.fleet.filterLabel}
         options={[["all", t.common.all] as const, ...DISPLAY_STATUSES.map((status) => [status, t.fleet.status[status]] as const)]} />
     </div>
     {shown.length > 0
       ? <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">{shown.map((truck) => <LiveCard key={truck._id} truck={truck} />)}</div>
-      : <div className="mt-6"><EmptyState icon={MapPinned} title={t.fleet.publicEmpty} /></div>}
+      : <div className="mt-6"><EmptyState art="semi_remorque" title={t.fleet.publicEmpty} /></div>}
     <p className="mt-10 flex max-w-3xl items-start gap-2 text-sm text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden="true" />{t.fleet.privacyNote}</p>
   </div>;
 }
@@ -65,7 +61,7 @@ function LiveCard({ truck }: { truck: PublicTruck }) {
     <div className="mx-5 mt-4 aspect-[16/9] overflow-hidden rounded-xl bg-brand-50">
       {truck.photoUrl
         ? <img src={truck.photoUrl} alt="" loading="lazy" decoding="async" width={640} height={360} className="size-full object-cover" />
-        : <span className="grid size-full place-items-center text-brand-200"><VehicleIcon category={truck.category} className="size-14" strokeWidth={1.3} /></span>}
+        : <VehicleCover category={truck.category} />}
     </div>
     <div className="flex flex-1 flex-col gap-4 p-5">
       <p className="flex items-center gap-2 text-sm">

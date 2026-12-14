@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
-import { VehicleIcon } from "~/components/vehicle-icon";
+import { VehicleCover } from "~/components/vehicle-icon";
 import { cn } from "~/lib/cn";
 import { useT } from "~/lib/i18n";
 import type { VehicleType } from "~/shared/domain";
@@ -16,8 +16,8 @@ export function PhotoGallery({ photos, name, category }: { photos: string[]; nam
   const go = (step: number) => setIndex((current) => (current + step + count) % count);
 
   if (!count) {
-    return <div className="grid aspect-[16/10] place-items-center rounded-[var(--radius-card)] border border-line bg-brand-50 text-brand-200">
-      <VehicleIcon category={category} className="size-24" strokeWidth={1.2} /><span className="sr-only">{t.truck.noPhoto}</span>
+    return <div className="aspect-[16/10] overflow-hidden rounded-[var(--radius-card)] border border-line">
+      <VehicleCover category={category} /><span className="sr-only">{t.truck.noPhoto}</span>
     </div>;
   }
 
